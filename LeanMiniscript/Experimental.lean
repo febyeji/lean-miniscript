@@ -16,6 +16,7 @@ import LeanMiniscript.Extraction.RefInterp
 import LeanMiniscript.Extraction.Taproot
 import LeanMiniscript.Extraction.TaprootBytes
 import LeanMiniscript.Extraction.TaprootTransaction
+import LeanMiniscript.Extraction.TransactionVerification
 import LeanMiniscript.Psbt.Roles
 import LeanMiniscript.Psbt.Finalizer
 

@@ -62,3 +62,13 @@ and the 32 PSBT CLI cases are executable regression checks.
   [Lean theorem](../LeanMiniscript/Bitcoin/Bip143Proofs.lean),
   [BIP143](https://bips.dev/143/),
   [pinned Core SignatureHash](https://github.com/bitcoin/bitcoin/blob/f13ae519de94394314cd63a27924b0998ac65d45/src/script/interpreter.cpp#L1633-L1684).
+- Rank 3 is covered by `verifyTransactionInput_eq_core` and
+  `verifyTransactionInput_ok_iff`. They identify the indexed scriptSig,
+  prevout script and amount and use concrete ECDSA, Schnorr and hashing
+  functions. A failed context construction and a VerifyScript rejection
+  carry distinct errors. The entry point requires one caller-supplied prevout
+  per transaction input, a uint32 input index in range and 32-byte outpoint
+  hashes, including for BASE spends. The caller supplies the witness and
+  establishes prevout provenance. The fixture theorem identifies the result for every
+  credit/spend pair built by the Core fixture harness.
+  [Transaction verification proofs](../LeanMiniscript/Extraction/TransactionVerificationProofs.lean).

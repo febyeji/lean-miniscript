@@ -96,7 +96,7 @@ lake env lean --run scripts/end_to_end_obligations.lean
 - `script_equivalence_obligations.lean` counts unproved Script and VerifyScript obligations.
 - `core_loop_fallbacks.lean` counts instruction kinds whose representative scripts have no typed reading. `decodeTypedScript?_isSome` proves that every script has one, so the typed executor never runs the modeled Core raw loop.
 - `miniscript_obligations.lean` counts unproved satisfaction, dissatisfaction, non-malleability, and resource-limit obligations of compiled P2WSH and Tapscript Miniscript, stated with Core's VerifyScript.
-- `end_to_end_obligations.lean` checks the propositions and transitive axioms of the PSBT finalization, native Taproot transaction and policy-to-VerifyScript theorems. For sane compiler results, material satisfying the policy produces a final witness that passes the modeled Core verifier. CI requires zero from all five scripts.
+- `end_to_end_obligations.lean` checks the propositions and transitive axioms of the BIP143, transaction-input VerifyScript, PSBT finalization, native Taproot and policy-to-VerifyScript theorems. For sane compiler results, material satisfying the policy produces a final witness that passes the modeled Core verifier. CI requires zero from all five scripts.
 
 A zero obligation count means every listed theorem has the expected type and uses only standard Lean axioms. Read the count even when the command succeeds. Add `--list` for `proved`/`missing`/`sorry` or `typed`/`fallback` entries. The fallback check fails if a Script or VerifyScript obligation is unproved.
 

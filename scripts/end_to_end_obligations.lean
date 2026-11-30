@@ -1,6 +1,7 @@
 import Lean
 import LeanMiniscript.Bitcoin.Bip143Proofs
 import LeanMiniscript.Extraction.PolicyCoreProofs
+import LeanMiniscript.Extraction.TransactionVerificationProofs
 import LeanMiniscript.Psbt.FinalizeAndExtractProofs
 import LeanMiniscript.Psbt.TaprootTransactionProofs
 
@@ -26,6 +27,26 @@ elab "contract% " n:ident " : " ty:term : term => do
   return toExpr name
 
 private def obligations : List Name := [
+  (contract% LeanMiniscript.Extraction.verifyTransactionInput_eq_core :
+    ∀ (flags : CoreVerificationFlags) (tx : Transaction) (spent : Array TxOutput)
+      (index : Nat) (witness : List ByteArray),
+    let signing : TaprootSigHashContext := { transaction := tx, spentOutputs := spent, inputIndex := index }
+    verifyTransactionInput flags tx spent index witness =
+      match TxContext.fromTaproot signing .base with
+      | .error reason => .error (.context reason)
+      | .ok ctx => (coreVerifyScript flags ctx (transactionSignatureOracle tx index spent[index]!.amount)
+          (checkNativeTaprootKeyPath CryptoOracle.pureLeanSchnorr signing)
+          tx.inputs[index]!.scriptSig spent[index]!.scriptPubKey witness).mapError .verification),
+  (contract% LeanMiniscript.Extraction.verifyTransactionInput_ok_iff :
+    ∀ (flags : CoreVerificationFlags) (tx : Transaction) (spent : Array TxOutput)
+      (index : Nat) (witness : List ByteArray),
+    let signing : TaprootSigHashContext := { transaction := tx, spentOutputs := spent, inputIndex := index }
+    verifyTransactionInput flags tx spent index witness = .ok () ↔
+      ∃ ctx input prevout, TxContext.fromTaproot signing .base = .ok ctx ∧
+        tx.inputs[index]? = some input ∧ spent[index]? = some prevout ∧
+        coreVerifyScript flags ctx (transactionSignatureOracle tx index prevout.amount)
+          (checkNativeTaprootKeyPath CryptoOracle.pureLeanSchnorr signing)
+          input.scriptSig prevout.scriptPubKey witness = .ok ()),
   (contract% LeanMiniscript.Bitcoin.Bip143.witnessV0SignatureHash_eq :
     ∀ (tx : Transaction) (index : Nat) (scriptCode : ByteArray) (amount : UInt64) (hashType : UInt32),
       witnessV0SignatureHash tx index scriptCode amount hashType =
@@ -256,6 +277,7 @@ def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
   let env ← importModules #[
     { module := `LeanMiniscript.Bitcoin.Bip143Proofs },
+    { module := `LeanMiniscript.Extraction.TransactionVerificationProofs },
     { module := `LeanMiniscript.Extraction.PolicyCoreProofs },
     { module := `LeanMiniscript.Psbt.FinalizeAndExtractProofs },
     { module := `LeanMiniscript.Psbt.TaprootTransactionProofs }] {}
