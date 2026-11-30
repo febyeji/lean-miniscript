@@ -107,11 +107,14 @@ and the 32 PSBT CLI cases are executable regression checks.
 
 ## Next proof steps
 
-1. **Independent VerifyScript boundary, rank 7 (large).** Define admissible
-   Core flags and the decision relation for scriptSig, scriptPubKey and
-   P2SH redeem execution, including the first error at each stage. Extend
-   it to native and wrapped witness dispatch. The raw/typed loop agreement
-   and the native Taproot verdicts can discharge the execution premises.
+1. **Independent VerifyScript boundary, rank 7 (proved).** On Core-admissible
+   flags, `VerifyBoundary.coreVerifyScript_iff` and `typedVerifyScript_iff`
+   relate each result to a first-error judgment for scriptSig, scriptPubKey,
+   redeem and native/wrapped witness execution. Its rule tree selects the
+   first terminal error or the next execution premise. It shares the byte
+   recognizers and the witness-program verifier with the translation.
+   `nativeTaproot_iff` connects the native transaction verdicts to this judgment.
+   [Boundary rules and proofs](../LeanMiniscript/Extraction/VerifyScriptBoundaryProofs.lean).
 2. **Legacy signature deletion (medium, part of rank 8's signing inputs).**
    Specify FindAndDelete on the post-CODESEPARATOR suffix at decoded opcode
    boundaries. Connect CHECKSIG and CHECKMULTISIG to the BASE serializer,

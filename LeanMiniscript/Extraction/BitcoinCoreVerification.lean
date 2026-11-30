@@ -22,7 +22,7 @@ def coreScriptIsPushOnly (bytes : ByteArray) : Bool :=
 def coreScriptIsP2SH (bytes : ByteArray) : Bool :=
   bytes.size == 23 && bytes[0]! == 0xa9 && bytes[1]! == 0x14 && bytes[22]! == 0x87
 
-private def requireTruthy (stack : Stack) : Except CoreVerificationError Unit :=
+def requireTruthy (stack : Stack) : Except CoreVerificationError Unit :=
   match stack with
   | [] => .error (.script .evalFalse)
   | top :: _ => if castToBool top then .ok () else .error (.script .evalFalse)
