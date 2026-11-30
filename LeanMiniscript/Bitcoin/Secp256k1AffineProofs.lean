@@ -83,7 +83,7 @@ theorem sum_onCurve {x y u v : F} (p : onCurve x y) (q : onCurve u v)
 private theorem residue_mul (a b : Nat) : residue (a * b) = residue a * residue b := by
   apply Fin.ext; simp [residue, Fin.mul_def, Fin.ofNat]
 
-private theorem residue_pow (a e : Nat) : residue (a ^ e) = residue a ^ e := by
+theorem residue_pow (a e : Nat) : residue (a ^ e) = residue a ^ e := by
   induction e with
   | zero => rfl
   | succ e ih => rw [Nat.pow_succ, residue_mul, ih]; rfl
@@ -93,7 +93,7 @@ private theorem sub_value (a b : F) : (a - b).val =
   change (field - b.val + a.val) % field = _
   congr 1; have := b.isLt; omega
 
-private theorem residue_val (x : F) : residue x.val = x := Fin.ext (Nat.mod_eq_of_lt x.isLt)
+theorem residue_val (x : F) : residue x.val = x := Fin.ext (Nat.mod_eq_of_lt x.isLt)
 
 private theorem residue_mod (a : Nat) : residue (a % field) = residue a := Fin.ext (Nat.mod_mod ..)
 
