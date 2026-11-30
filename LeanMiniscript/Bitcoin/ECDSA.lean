@@ -10,7 +10,8 @@ DER compatibility follows Bitcoin Core `src/pubkey.cpp` at
 policy checks are separate. No curve-correctness or oracle-refinement theorem
 is claimed by this executable implementation. -/
 
-private def readLength (bytes : ByteArray) (offset : Nat) : Option (Nat × Nat) := Id.run do
+/-- Read a permissive INTEGER length and the first payload position. -/
+def readLength (bytes : ByteArray) (offset : Nat) : Option (Nat × Nat) := Id.run do
   if offset ≥ bytes.size then return none
   let first := bytes[offset]!.toNat
   if first < 128 then return some (first, offset + 1)
