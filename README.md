@@ -75,6 +75,13 @@ Check `mismatched` and `unsupported` in the summary. Unsupported rows are exclud
 
 ## Equivalence checks
 
+The [proof coverage audit](docs/proof-gaps.md) records theorem hypotheses,
+remaining gaps and their dependencies.
+
+Run `bash scripts/recheck_proofs.sh` after building to replay the proof
+library in a fresh kernel environment and check its transitive axioms. CI
+runs the axiom audit on every PR.
+
 After `lake build`, run:
 
 ```sh

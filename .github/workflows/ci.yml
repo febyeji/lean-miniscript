@@ -21,6 +21,8 @@ jobs:
           auto-config: false
           build: true
           build-args: --wfail
+      - name: Audit proof-library axioms
+        run: lake env lean scripts/proof_axioms.lean
       - name: Check proof obligations and Core loop fallbacks
         shell: bash
         run: |
