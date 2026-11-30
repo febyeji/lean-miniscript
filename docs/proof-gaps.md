@@ -172,20 +172,45 @@ and the 32 PSBT CLI cases are executable regression checks.
    relates LOW_S to the actual parsed scalar.
    [Strict scalar recovery](../LeanMiniscript/Bitcoin/StrictDerScalarProofs.lean).
 
+3. **Hash and wire primitives (rank 8).** `HashBlocks.padding_eq` gives
+   the marker, zero bytes and length field for either byte order, and
+   `padding_blocks` proves the exact block count. `Sha256.schedule_word`
+   connects each of the 64 schedule slots to the FIPS 180-4 recurrence.
+   `round_eq`, `compress_eq` and `hash_eq` cover the registers, feed-forward,
+   arbitrary byte-aligned inputs and big-endian digest. `double_eq` and
+   `tagged_eq` carry that result into transaction signing.
+   `Ripemd160.hash_eq` covers little-endian input words, both 80-round
+   lanes and their final combination against the designers' pseudocode.
+   `Ripemd160.hash160_eq` composes both independent digest specifications.
+   The SHA256 standard domain is fewer than 2^64 bits. Both Lean functions
+   write the low 64 bits of the length for larger inputs.
+   [Hash block proofs](../LeanMiniscript/Bitcoin/HashBlockProofs.lean),
+   [SHA256](../LeanMiniscript/Bitcoin/Sha256Proofs.lean),
+   [FIPS 180-4](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf),
+   [RIPEMD160](../LeanMiniscript/Bitcoin/Ripemd160Proofs.lean),
+   [designers' pseudocode](https://homes.esat.kuleuven.be/~bosselae/ripemd/rmd160.txt).
+   `Wire.unsignedLE_eq` gives each positional base-256 digit.
+   `compactSize_eq` gives the canonical prefix throughout the uint64 domain,
+   and `readSize_iff` characterizes the bytes consumed and the unread suffix.
+   The byte-vector, witness, outpoint, input, output and non-witness
+   transaction serializers agree with concatenations of those wire fields.
+   [Wire proofs](../LeanMiniscript/Bitcoin/WirePrimitiveProofs.lean).
+
 ## Next proof steps
 
-1. **Elliptic-curve group laws (large, rank 8).** Prove the coordinate
-   modulus prime, justify division in the slope formulas, and establish
-   global curve closure and associativity. Prove the even-Y lift is unique
-   and the subgroup order justifies representing −eP by (n−e)P.
-2. **Permissive DER compatibility (medium, rank 8).** Characterize the
+1. **Field and scalar inversion (large, rank 8).** Certify primality of
+   the coordinate modulus p and scalar modulus n. Prove the Fermat inverse
+   for nonzero residues. Discharge the denominator premise of
+   `Affine.sum_onCurve` and identify the scalar power in `EcdsaSpec.Equation`
+   with the multiplicative inverse.
+2. **Curve group and x-only lift (large, rank 8).** Using the coordinate
+   field, establish total curve closure, associativity and uniqueness of
+   the even-Y lift. Prove the generator and parsed keys have order dividing
+   n, justifying (n−e)P as −eP in the BIP340 equation.
+3. **Permissive DER compatibility (medium, rank 8).** Characterize the
    scalar pair returned by Core's historical lax parser on every byte
    string, including long-form lengths, ignored trailing bytes, leading
    zeros and overflow. Strictly encoded inputs are covered.
-3. **Hash and wire primitives (large, rank 8).** Prove the shared SHA256
-   primitive against its compression and padding specification, then
-   derive tagged and double hashes. Check CompactSize and transaction-field
-   encoding against independent wire rules used by the signing messages.
 
 Ranks 9 and 10 depend on extending the compiler targets or the verification
 scope to transaction/block sigop cost.

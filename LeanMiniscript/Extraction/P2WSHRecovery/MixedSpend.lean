@@ -1,7 +1,7 @@
 import LeanMiniscript.Extraction.P2WSHRecovery.MixedMaterial
 import LeanMiniscript.Extraction.CoreFixtureExecution
 import LeanMiniscript.Miniscript.CompileConcreteProofs
-import Init.Internal.Order.While
+import LeanMiniscript.Bitcoin.HashBlockProofs
 
 /-! A signed BIP143 spend of `and_v(v:sha256(H),c:pk_k(K))`. -/
 
@@ -66,34 +66,7 @@ def env : SatEnv where
   nonPreimageFor target := if digest target opening = target.expected then alternate else opening
   txCtx := context
 
--- Express the hash library's padding loop as the bounded sequence of zero
--- bytes before the length field. This lets the kernel evaluate the test vectors.
-private def padZeros (bytes : ByteArray) : Nat → ByteArray
-  | 0 => bytes
-  | n + 1 => padZeros (bytes.push 0) n
-
-private abbrev padStep (_ : Unit) (b : ByteArray) : Id (ForInStep ByteArray) :=
-  if b.size % 64 != 56 then pure (.yield (b.push 0)) else pure (.done b)
-
-private theorem padSteps (b : ByteArray) (n : Nat)
-    (endsAt : (b.size + n) % 64 = 56) (bound : n < 64) :
-    forIn (m := Id) ({} : Lean.Loop) b padStep = padZeros b n := by
-  change Lean.Loop.forIn _ _ _ = _
-  induction n generalizing b with
-  | zero =>
-    rw [Lean.Loop.forIn_eq_of_monadTail]
-    simp only [Nat.add_zero] at endsAt
-    simp [padStep, endsAt, padZeros, pure, bind]
-  | succ n ih =>
-    rw [Lean.Loop.forIn_eq_of_monadTail]
-    have more : b.size % 64 ≠ 56 := by omega
-    simp [padStep, more, pure, bind, padZeros]
-    exact ih (b.push 0) (by rw [ByteArray.size_push]; omega) (by omega)
-
-private theorem padLoop (b : ByteArray) :
-    forIn (m := Id) ({} : Lean.Loop) b padStep =
-      padZeros b ((120 - b.size % 64) % 64) :=
-  padSteps b _ (by omega) (by omega)
+open LeanMiniscript.Bitcoin.HashBlocks (padLoop)
 
 private theorem digest_eq (refines : oracle.RefinesModel) (target : HashLock) (b : ByteArray) :
     target.digest b = digest target b := by
