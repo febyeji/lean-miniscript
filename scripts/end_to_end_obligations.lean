@@ -1,4 +1,5 @@
 import Lean
+import LeanMiniscript.Bitcoin.Bip143Proofs
 import LeanMiniscript.Extraction.PolicyCoreProofs
 import LeanMiniscript.Psbt.FinalizeAndExtractProofs
 import LeanMiniscript.Psbt.TaprootTransactionProofs
@@ -25,6 +26,10 @@ elab "contract% " n:ident " : " ty:term : term => do
   return toExpr name
 
 private def obligations : List Name := [
+  (contract% LeanMiniscript.Bitcoin.Bip143.witnessV0SignatureHash_eq :
+    ∀ (tx : Transaction) (index : Nat) (scriptCode : ByteArray) (amount : UInt64) (hashType : UInt32),
+      witnessV0SignatureHash tx index scriptCode amount hashType =
+        (Bip143.signatureMessage tx index scriptCode amount hashType).map doubleSHA256),
   (contract% LeanMiniscript.Psbt.finalizeWitnessV0_verified :
     ∀ {config decoded index input descriptor fragment final}
       (_result : finalizeWitnessV0 config decoded index input descriptor fragment = .ok final),
@@ -250,6 +255,7 @@ def main (args : List String) : IO UInt32 := do
   unless obligations.Nodup do throw <| IO.userError "duplicate end-to-end obligation"
   initSearchPath (← findSysroot)
   let env ← importModules #[
+    { module := `LeanMiniscript.Bitcoin.Bip143Proofs },
     { module := `LeanMiniscript.Extraction.PolicyCoreProofs },
     { module := `LeanMiniscript.Psbt.FinalizeAndExtractProofs },
     { module := `LeanMiniscript.Psbt.TaprootTransactionProofs }] {}

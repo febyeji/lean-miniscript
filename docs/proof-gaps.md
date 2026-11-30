@@ -48,3 +48,17 @@ several changes.
 The baseline tracks 207 opcode/version obligations, nine script/boundary
 obligations and eight compiled Miniscript obligations. Core's 1,258 fixtures
 and the 32 PSBT CLI cases are executable regression checks.
+
+## Progress since the baseline
+
+- Rank 1 landed in #219. CI runs `collectAxioms` over all project declarations
+  imported by the proof library. `scripts/recheck_proofs.sh` also replays the
+  library and its imports in a fresh kernel environment.
+- Rank 2 is covered by `Bip143.witnessV0SignatureHash_eq`. It equates the
+  executable result, including input validation errors, to double SHA256 over
+  the ten BIP143 fields. The statement quantifies over the amount, scriptCode,
+  transaction, input index and all 32 hash-type bits. SHA256, CompactSize and
+  the low-level wire serializers are shared primitives.
+  [Lean theorem](../LeanMiniscript/Bitcoin/Bip143Proofs.lean),
+  [BIP143](https://bips.dev/143/),
+  [pinned Core SignatureHash](https://github.com/bitcoin/bitcoin/blob/f13ae519de94394314cd63a27924b0998ac65d45/src/script/interpreter.cpp#L1633-L1684).
