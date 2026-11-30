@@ -105,7 +105,7 @@ and the 32 PSBT CLI cases are executable regression checks.
   [Core scan and stack checks](https://github.com/bitcoin/bitcoin/blob/f13ae519de94394314cd63a27924b0998ac65d45/src/script/interpreter.cpp#L1842-L1880),
   [Core annex and leaf dispatch](https://github.com/bitcoin/bitcoin/blob/f13ae519de94394314cd63a27924b0998ac65d45/src/script/interpreter.cpp#L1957-L2001).
 
-## Next proof steps
+## Round 3 results
 
 1. **Independent VerifyScript boundary, rank 7 (proved).** On Core-admissible
    flags, `VerifyBoundary.coreVerifyScript_iff` and `typedVerifyScript_iff`
@@ -125,11 +125,33 @@ and the 32 PSBT CLI cases are executable regression checks.
    check and the opcode run using those signing fields. It takes the reached
    opcode's post-separator offset and decoded frame.
    [Deletion and signing proofs](../LeanMiniscript/Extraction/LegacySignatureDeletionProofs.lean).
-3. **Concrete signature checkers, rank 8 (large).** Start with the BIP340
-   x-only key and signature parsing rules and the Schnorr verification
-   equation, then connect them to the transaction-backed Taproot checker
-   using the rank 5 signing message. ECDSA encoding, curve arithmetic and
-   independent hash specifications are further parts of this rank.
+3. **BIP340 signature checker, part of rank 8 (proved).** `Bip340.verify_iff`
+   equates executable verification to positional big-endian parsing, the
+   x-only lift, coordinate/scalar bounds and a finite even-Y result with
+   the signed x-coordinate. The equation uses the executable group operations
+   for sG + (n−e)P and tagged SHA256 for the challenge. `keyPathChecker_iff`,
+   `nativeKeyPath_iff` and `tapscriptCheck_iff` connect it to the rank 5
+   signing fields, including the annex and the last executed separator.
+   The script opcode theorem covers current-version 32-byte keys.
+   [BIP340 proofs](../LeanMiniscript/Bitcoin/Bip340Proofs.lean),
+   [transaction checker proofs](../LeanMiniscript/Extraction/Bip340TransactionProofs.lean),
+   [BIP340](https://bips.dev/340/).
+
+## Next proof steps
+
+1. **Elliptic-curve arithmetic (large, rank 8).** Relate affine addition,
+   scalar multiplication and modular exponentiation to secp256k1 field and
+   group operations. Prove the even-Y lift is unique and the subgroup order
+   justifies representing −eP by (n−e)P.
+2. **Concrete ECDSA checker (large, rank 8).** Specify DER and public-key
+   parsing and the ECDSA verification equation. Connect signature outcomes
+   to the BASE and BIP143 transaction digests, preserving flag-dependent
+   encoding errors. It can reuse the signing proofs before discharging the
+   underlying curve laws.
+3. **Hash and wire primitives (large, rank 8).** Prove the shared SHA256
+   primitive against its compression and padding specification, then
+   derive tagged and double hashes. Check CompactSize and transaction-field
+   encoding against independent wire rules used by the signing messages.
 
 Ranks 9 and 10 depend on extending the compiler targets or the verification
 scope to transaction/block sigop cost.
