@@ -47,26 +47,16 @@ private theorem wide_overflows (bs : List UInt8) (wide : 32 < (bs.dropWhile (· 
       have : order ≤ 256^32 := by decide
       omega
 
--- Only the short length case is reachable once the 73-byte BIP66 bound holds.
-open Lean in
-local macro "lengthReader" : term =>
-  pure (mkIdent (mkPrivateNameCore `LeanMiniscript.Bitcoin.ECDSA `LeanMiniscript.Bitcoin.ECDSA.readLength))
-
-open Lean in
-local macro "unfoldLengthReader" : tactic => do
-  let id := mkIdent (mkPrivateNameCore `LeanMiniscript.Bitcoin.ECDSA `LeanMiniscript.Bitcoin.ECDSA.readLength)
-  `(tactic| unfold $id:ident)
-
 private theorem shortLength (b : ByteArray) (i : Nat) (hi : i < b.size) (small : b[i]!.toNat < 128) :
-    lengthReader b i = some (b[i]!.toNat, i+1) := by
-  unfoldLengthReader
+    ECDSA.readLength b i = some (b[i]!.toNat, i+1) := by
+  unfold ECDSA.readLength
   simp only [Nat.not_le.mpr hi, if_false, small, if_true, Id.run, pure, Pure.pure]
 
 /-- Core returns the invalid pair when either scalar is out of range. -/
 def checked (r s : Nat) : Nat × Nat :=
   if order ≤ r ∨ order ≤ s then (0,0) else (r,s)
 
-private theorem converted (a b : ByteArray) :
+theorem converted (a b : ByteArray) :
     (let xs := a.data.toList.dropWhile (· == 0)
      let ys := b.data.toList.dropWhile (· == 0)
      if xs.length > 32 || ys.length > 32 then some (0,0)

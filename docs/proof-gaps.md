@@ -223,6 +223,16 @@ and the 32 PSBT CLI cases are executable regression checks.
    [Affine and lift proofs](../LeanMiniscript/Bitcoin/Secp256k1CurveProofs.lean),
    [Jacobian arithmetic and checker equations](../LeanMiniscript/Bitcoin/Secp256k1JacobianProofs.lean).
 
+3. **Permissive DER (rank 8).** `LaxDer.parse_iff` and `reject_iff`
+   characterize the result on every byte string. Long INTEGER lengths
+   skip exactly their leading zeroes and admit up to three significant
+   octets. Both payloads must fit; sequence lengths and trailing bytes
+   follow Core's historical framing. Scalar overflow yields (0,0).
+   `strict_subset` recovers the strict BIP66 scalar pair after removing
+   the hash-type byte. `verify_iff` uses this grammar in the ECDSA checker.
+   [DER grammar and proofs](../LeanMiniscript/Bitcoin/LaxDerProofs.lean),
+   [pinned Core parser](https://github.com/bitcoin/bitcoin/blob/f13ae519de94394314cd63a27924b0998ac65d45/src/pubkey.cpp).
+
 ## Next proof steps
 
 1. **Curve group and subgroup order (large, rank 8).** Prove
@@ -231,10 +241,9 @@ and the 32 PSBT CLI cases are executable regression checks.
    order. To extend the result to every parsed key, bound the number of
    points by 2p+1 and use the absence of a finite point with y = 0 to
    exclude even group order. This would justify (n−e)P as −eP directly.
-2. **Permissive DER compatibility (medium, rank 8).** Characterize the
-   scalar pair returned by Core's historical lax parser on every byte
-   string, including long-form lengths, ignored trailing bytes, leading
-   zeros and overflow. Strictly encoded inputs are covered.
-
-Ranks 9 and 10 depend on extending the compiler targets or the verification
-scope to transaction/block sigop cost.
+2. **Legacy/P2SH compiler targets (rank 9).** Extend the compiler and
+   satisfaction obligations to these targets before claiming coverage
+   beyond witness v0 and Tapscript.
+3. **Transaction and block sigop cost (rank 10).** Extend the present
+   Script-verification scope with transaction-level counting and block
+   aggregation.
