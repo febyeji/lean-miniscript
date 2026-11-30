@@ -5,7 +5,8 @@ namespace LeanMiniscript.Extraction
 
 open LeanMiniscript.Script LeanMiniscript.Bitcoin
 
-private def checkNativeTaprootKeyPath (oracle : CryptoOracle)
+/-- Check signature encoding and the BIP341 digest for a native key-path spend. -/
+def checkNativeTaprootKeyPath (oracle : CryptoOracle)
     (context : TaprootSigHashContext) : CoreKeyPathChecker :=
   fun signature outputKey annex => do
     (checkSchnorrSignatureEncoding signature).mapError .script

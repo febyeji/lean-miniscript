@@ -62,6 +62,7 @@ import LeanMiniscript.Extraction.DescriptorSatisfactionProofs
 import LeanMiniscript.Extraction.RefInterpProofs
 import LeanMiniscript.Extraction.TaprootBytesProofs
 import LeanMiniscript.Extraction.TaprootProofs
+import LeanMiniscript.Extraction.TaprootTransactionProofs
 import LeanMiniscript.Extraction.TapscriptFrameRecovery
 import LeanMiniscript.Extraction.TapscriptThresholdRecovery
 import LeanMiniscript.Extraction.TapscriptMultiAWitnessProofs
@@ -71,6 +72,7 @@ import LeanMiniscript.Psbt.ParseProofs
 import LeanMiniscript.Psbt.CombinerProofs
 import LeanMiniscript.Psbt.FinalizerProofs
 import LeanMiniscript.Psbt.FinalizerVerificationProofs
+import LeanMiniscript.Psbt.TaprootTransactionProofs
 import LeanMiniscript.Psbt.ExtractionProofs
 import LeanMiniscript.Psbt.FinalizeAndExtractProofs
 
