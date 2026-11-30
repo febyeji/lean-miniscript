@@ -76,6 +76,31 @@ private def obligations : List Name := [
            stage.decode = .ok decoded ∧
            decoded.inputs[index]? = some prior ∧
            DescriptorFinalVerified config decoded index prior descriptor ⟨spent.scriptSig, witness⟩)),
+  (contract% LeanMiniscript.Psbt.Psbt.finalize_map_source_context :
+    ∀ {config : FinalizerConfig} {psbt result : Psbt}
+    {descriptors : List (Option OutputDescriptor)} {after : DecodedPsbt} {index : Nat} {map : KeyValueMap}
+    (_finalized : psbt.finalize config descriptors = .ok result) (_written : result.decode = .ok after)
+    (_found : result.inputs[index]? = some map),
+    psbt.inputs[index]? = some map ∨
+      ∃ (d : OutputDescriptor) (source : Psbt) (before : DecodedPsbt) (prior : KeyValueMap) (final : FinalInput),
+        descriptors[index]? = some (some d) ∧ source.decode = .ok before ∧ before.SameContext after ∧
+        before.finalInput config index d = .ok final ∧ map = finalizedInputMap prior final),
+  (contract% LeanMiniscript.Psbt.Psbt.finalizeAndExtract_verified_context :
+    ∀ {config : FinalizerConfig} {psbt : Psbt}
+    {descriptors : List (Option OutputDescriptor)} {bytes : ByteArray}
+    (_completed : psbt.finalizeAndExtract config descriptors = .ok bytes),
+    ∃ (result : Psbt) (after : DecodedPsbt) (tx : WitnessTransaction),
+      psbt.finalize config descriptors = .ok result ∧ result.decode = .ok after ∧
+      after.finalTransaction = .ok tx ∧ bytes = serializeWitnessTransaction tx.transaction tx.witnesses ∧
+      tx.transaction.inputs.size = psbt.inputs.length ∧ tx.witnesses.length = psbt.inputs.length ∧
+      ∀ index, index < psbt.inputs.length → ∃ (spent : TxInput) (witness : List ByteArray),
+        tx.transaction.inputs[index]? = some spent ∧ tx.witnesses[index]? = some witness ∧
+        ((∃ map prior, psbt.inputs[index]? = some map ∧ decodeInput after.global.psbtVersion map = .ok prior ∧
+            prior.isFinalized = true ∧ prior.finalInput = ⟨spent.scriptSig, witness⟩) ∨
+         ∃ (stage : Psbt) (decoded : DecodedPsbt) (prior : InputFields) (descriptor : OutputDescriptor),
+           descriptors[index]? = some (some descriptor) ∧ stage.decode = .ok decoded ∧
+           decoded.SameContext after ∧ decoded.inputs[index]? = some prior ∧
+           DescriptorFinalVerified config decoded index prior descriptor ⟨spent.scriptSig, witness⟩)),
   (contract% LeanMiniscript.Extraction.verifyNativeTaprootTransaction_keyPath_iff :
     ∀ (oracle : CryptoOracle) (flags : CoreVerificationFlags) (tx : Transaction)
       (spent : Array TxOutput) (index : Nat) (output signature : ByteArray) (annex : Option ByteArray)
@@ -156,14 +181,26 @@ private def obligations : List Name := [
       (bytes scriptPubKey : ByteArray) (suffix : List ByteArray) (env : SatEnv)
       (flags : CoreVerificationFlags) (ctx : TxContext)
       (oracles : SignatureVersion → ByteArray → CryptoOracle) (keyPath : CoreKeyPathChecker),
-    PolicyCoreSatisfaction policy sane bytes scriptPubKey suffix env flags ctx oracles keyPath),
+    CompiledScriptBytes sane.checked.fragment bytes →
+      CompiledScriptSpend context bytes scriptPubKey suffix →
+      CompiledScriptRun context env flags ctx oracles bytes →
+      (policy.eval env.material = true ↔ ∃ arguments,
+        satisfyFinal sane.checked.fragment env = some arguments ∧ arguments.ItemsBounded ∧
+        WithinResourceLimits context sane.checked.fragment ∧
+        coreVerifyScript flags ctx oracles keyPath ByteArray.empty scriptPubKey (arguments ++ suffix) = .ok ())),
   (contract% LeanMiniscript.Extraction.compilePolicy_core_satisfy_sound :
     ∀ {context policy} {sane : SaneFragment context}
       (_compiled : compilePolicy context policy = .ok sane)
       (bytes scriptPubKey : ByteArray) (suffix : List ByteArray) (env : SatEnv)
       (flags : CoreVerificationFlags) (ctx : TxContext)
       (oracles : SignatureVersion → ByteArray → CryptoOracle) (keyPath : CoreKeyPathChecker),
-    PolicyCoreSatisfaction policy sane bytes scriptPubKey suffix env flags ctx oracles keyPath),
+    CompiledScriptBytes sane.checked.fragment bytes →
+      CompiledScriptSpend context bytes scriptPubKey suffix →
+      CompiledScriptRun context env flags ctx oracles bytes →
+      (policy.eval env.material = true ↔ ∃ arguments,
+        satisfyFinal sane.checked.fragment env = some arguments ∧ arguments.ItemsBounded ∧
+        WithinResourceLimits context sane.checked.fragment ∧
+        coreVerifyScript flags ctx oracles keyPath ByteArray.empty scriptPubKey (arguments ++ suffix) = .ok ())),
   (contract% LeanMiniscript.Extraction.compilePolicyChecked_core_nonMalleable :
     ∀ {context policy} {sane : SaneFragment context}
       (_compiled : compilePolicyChecked context policy = some sane.checked)

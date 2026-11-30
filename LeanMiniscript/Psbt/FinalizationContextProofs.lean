@@ -344,4 +344,59 @@ theorem Psbt.finalize_preserves_transaction {config : FinalizerConfig} {psbt res
   have same := Psbt.finalize_context read written finalized
   exact ⟨same.unsignedTransaction, same.spentOutputs⟩
 
+private theorem fold_map_source {config : FinalizerConfig} {result : Psbt} {after : DecodedPsbt}
+    {index : Nat} {map : KeyValueMap} (written : result.decode = .ok after)
+    (found : result.inputs[index]? = some map) (descriptors : List (Option OutputDescriptor))
+    (jobs : List (Option OutputDescriptor × Nat)) {stage : Psbt}
+    (scheduled : ∀ d i, (some d, i) ∈ jobs → descriptors[i]? = some (some d))
+    (folded : jobs.foldlM (fun psbt job => match job.1 with
+      | none => pure psbt
+      | some d => psbt.finalizeInput config job.2 d) stage = .ok result) :
+    stage.inputs[index]? = some map ∨
+      ∃ (d : OutputDescriptor) (source : Psbt) (before : DecodedPsbt) (prior : KeyValueMap) (final : FinalInput),
+        descriptors[index]? = some (some d) ∧ source.decode = .ok before ∧ before.SameContext after ∧
+        before.finalInput config index d = .ok final ∧ map = finalizedInputMap prior final := by
+  induction jobs generalizing stage with
+  | nil => cases folded; exact .inl found
+  | cons job jobs ih =>
+    rcases job with ⟨d, i⟩
+    have tail := fun d' j (mem : (some d', j) ∈ jobs) => scheduled d' j (.tail _ mem)
+    cases d with
+    | none =>
+      simp only [List.foldlM_cons, pure, Except.pure, bind, Except.bind] at folded
+      exact ih tail folded
+    | some d =>
+      rw [List.foldlM_cons, bind_eq_ok] at folded
+      obtain ⟨next, step, rest⟩ := folded
+      rcases ih tail rest with inherited | generated
+      · obtain ⟨before, _, read, _, ⟨_, rfl⟩ | ⟨final, produced, range, update⟩⟩ :=
+          Psbt.finalizeInput_spec step
+        · exact .inl inherited
+        · by_cases same : i = index
+          · subst i
+            obtain ⟨nextDecoded, decoded⟩ := Psbt.finalizeInput_decodes step
+            have context := (Psbt.finalizeInput_context read decoded step).trans
+              (finalize_fold_context config jobs decoded written rest)
+            rw [update] at inherited
+            have prior := List.getElem?_eq_getElem range
+            simp [prior] at inherited
+            exact .inr ⟨d, stage, before, stage.inputs[index], final,
+              scheduled d _ (.head _), read, context, produced, inherited.symm⟩
+          · rw [update] at inherited
+            exact .inl (by simpa [List.getElem?_modify, same] using inherited)
+      · exact .inr generated
+
+/-- Each generated map comes from the descriptor at its own list index, in
+the transaction and UTXO context that survives to extraction. -/
+theorem Psbt.finalize_map_source_context {config : FinalizerConfig} {psbt result : Psbt}
+    {descriptors : List (Option OutputDescriptor)} {after : DecodedPsbt} {index : Nat} {map : KeyValueMap}
+    (finalized : psbt.finalize config descriptors = .ok result) (written : result.decode = .ok after)
+    (found : result.inputs[index]? = some map) :
+    psbt.inputs[index]? = some map ∨
+      ∃ (d : OutputDescriptor) (source : Psbt) (before : DecodedPsbt) (prior : KeyValueMap) (final : FinalInput),
+        descriptors[index]? = some (some d) ∧ source.decode = .ok before ∧ before.SameContext after ∧
+        before.finalInput config index d = .ok final ∧ map = finalizedInputMap prior final :=
+  fold_map_source written found descriptors descriptors.zipIdx
+    (fun _ _ h => List.mk_mem_zipIdx_iff_getElem?.mp h) finalized
+
 end LeanMiniscript.Psbt
