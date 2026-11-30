@@ -127,4 +127,31 @@ theorem Psbt.finalizeAndExtract_preserves {config : FinalizerConfig} {psbt : Psb
   exact ⟨{ original with scriptSig := input.finalInput.scriptSig }, input.finalInput.witness,
     scriptSig, witness, valid⟩
 
+/-- The serialized transaction contains the caller's pre-finalized fields or
+the exact scriptSig and witness verified for the descriptor at that input. -/
+theorem Psbt.finalizeAndExtract_verified {config : FinalizerConfig} {psbt : Psbt}
+    {descriptors : List (Option OutputDescriptor)} {bytes : ByteArray}
+    (completed : psbt.finalizeAndExtract config descriptors = .ok bytes) :
+    ∃ (tx : WitnessTransaction) (version : Nat),
+      bytes = serializeWitnessTransaction tx.transaction tx.witnesses ∧
+      tx.transaction.inputs.size = psbt.inputs.length ∧ tx.witnesses.length = psbt.inputs.length ∧
+      ∀ index, index < psbt.inputs.length → ∃ (spent : TxInput) (witness : List ByteArray),
+        tx.transaction.inputs[index]? = some spent ∧ tx.witnesses[index]? = some witness ∧
+        ((∃ map prior, psbt.inputs[index]? = some map ∧ decodeInput version map = .ok prior ∧
+            prior.isFinalized = true ∧ prior.finalInput = ⟨spent.scriptSig, witness⟩) ∨
+         ∃ (stage : Psbt) (decoded : DecodedPsbt) (prior : InputFields) (descriptor : OutputDescriptor),
+           stage.decode = .ok decoded ∧
+           decoded.inputs[index]? = some prior ∧
+           DescriptorFinalVerified config decoded index prior descriptor ⟨spent.scriptSig, witness⟩) := by
+  obtain ⟨_, decoded, tx, _, _, _, _, _, bytesEq, _, _, _, count, length, fields⟩ :=
+    Psbt.finalizeAndExtract_spec completed
+  refine ⟨tx, decoded.global.psbtVersion, bytesEq, count, length, ?_⟩
+  intro index range
+  obtain ⟨input, original, _, _, _, spent, witness, source⟩ := fields index range
+  refine ⟨_, _, spent, witness, ?_⟩
+  rcases source with retained | ⟨stage, before, desc, read, produced, _⟩
+  · exact .inl retained
+  · obtain ⟨prior, found, verified⟩ := DecodedPsbt.finalInput_descriptor_verified produced
+    exact .inr ⟨stage, before, prior, desc, read, found, verified⟩
+
 end LeanMiniscript.Psbt
