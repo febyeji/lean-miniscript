@@ -1,0 +1,50 @@
+# VerifyScript proof coverage
+
+Audit baseline: `dc5a7b2`, after PRs #215–#218. The target is equality of
+the Lean executor and the Lean translation of Core's VerifyScript for every
+input, followed by guarantees for compiled Miniscript. The pinned C++
+interpreter supplies the reference when reviewing that translation.
+
+## What the current theorems quantify over
+
+| Axis | Checked statement at the baseline |
+| --- | --- |
+| Script bytes and flags | `coreVerifyScript_eq_typedVerifyScript` equates the full `Except` results for arbitrary scriptSig, scriptPubKey, witness, `CoreVerificationFlags`, `TxContext`, script oracle family and key-path checker. Both sides use `verifyScriptWith`. This includes bare and P2SH scripts, P2WPKH and P2WSH, both native and nested, and both native Taproot paths. `scriptExecutionAgreement` covers malformed bytes, error order and executed code separators in all three signature versions. |
+| Flag domain | The Lean boundary enables P2SH and WITNESS when CLEANSTACK is set. Pinned Core asserts that CLEANSTACK implies P2SH and WITNESS, and that WITNESS implies P2SH. Comparing to a C++ call requires its flag preconditions. |
+| Taproot dispatch | Both sides share annex removal, control-block verification, unknown-leaf policy and the OP_SUCCESS scan before stack checks. `verifyNativeTaprootTransaction_keyPath_iff` includes an optional tagged annex. The separate transaction script-path acceptance theorem assumes a committed 0xc0 leaf and an annex-free witness. |
+| Signature inputs | `legacySignatureHash`, `witnessV0SignatureHash` and `taprootSignatureHash` compute transaction digests. `taprootSignatureHash_of_message` relates the hash to the implementation's own message. Existing vectors cover concrete transactions. The general executor theorem lets callers supply ECDSA, Schnorr, hashes and the key-path verdict. `CryptoOracle.RefinesModel` is a premise of the compiled-spend theorems. |
+| Script resources | Script execution enforces the 1,000-element combined stack limit, 520-byte element limit, and BASE/v0 limits of 201 operations and 10,000 script bytes. Tapscript starts with serialized witness size plus 50, charging 50 per executed nonempty signature check. OP_SUCCESS bypasses normal execution on the permitted path. `CompiledResourceLimits` covers generated witnesses under the compiled-spend premises. Transaction and block sigop cost accounting is a separate layer. |
+| Policy and Miniscript | `compilePolicyChecked_isSome` covers well-formed policies. The checked result carries its type. Both compilers preserve policy evaluation, including thresholds. For sane outputs, `PolicyCoreSatisfaction` relates material to generated, bounded, accepted witnesses under `CompiledScriptRun`. Dissatisfaction needs a dissatisfiable fragment and a generated dissatisfaction. Uniqueness fixes the spend and assumes `ThirdPartyWitness`, local hash-slot recovery and, for P2WSH, preimage/signature disjointness. |
+| Legacy Miniscript | `ScriptContext` has P2WSH and Tapscript constructors. PSBT supports legacy descriptor checks and nested P2SH-P2WSH. General BASE/bare and P2SH Miniscript types, satisfaction, uniqueness and resource obligations would extend the current BIP379 contexts. |
+| CI | Five counters check the listed propositions or fallback cases. The theorem audits use Lean's transitive `collectAxioms`, the operation behind `#print axioms`. At the baseline a new theorem outside those dependency graphs can escape the allowlist. |
+
+Sources: [whole-script agreement](../LeanMiniscript/Extraction/ScriptEquivalenceProofs.lean),
+[witness dispatch](../LeanMiniscript/Extraction/BitcoinCoreWitness.lean),
+[native Taproot](../LeanMiniscript/Extraction/TaprootTransactionProofs.lean),
+[compiled spend and recovery premises](../LeanMiniscript/Extraction/MiniscriptCompilation.lean),
+[policy compiler proofs](../LeanMiniscript/Policy/CompilerProofs.lean),
+[policy-to-Core statements](../LeanMiniscript/Extraction/PolicyCoreProofs.lean),
+[pinned Core VerifyScript](https://github.com/bitcoin/bitcoin/blob/f13ae519de94394314cd63a27924b0998ac65d45/src/script/interpreter.cpp#L2012-L2131).
+
+## Open work in priority order at the baseline
+
+Estimates describe reviewable proof work. Small fits one focused change,
+medium needs a new specification or adapter and its proof, and large spans
+several changes.
+
+| Rank | Gap and deliverable | Size | Dependencies |
+| --- | --- | --- | --- |
+| 1 | Extend the axiom gate from the obligation lists to the entire proof library and its project dependencies. | Small | Built proof modules and Lean's axiom collector |
+| 2 | Prove witness-v0 sighash against the BIP143 field sequence, including undefined base modes, ANYONECANPAY and SINGLE without an output. | Medium | Transaction serialization and SHA256 primitive |
+| 3 | State VerifyScript agreement on a transaction input, using its scriptSig, the indexed prevout script and amount, and concrete signature checkers across BASE, v0 and Taproot. Account for setup failures. | Medium | Raw/typed agreement, existing transaction hashes and pure Lean ECDSA/Schnorr |
+| 4 | Prove BASE signing serialization against Core's transaction signature serializer, including SINGLE's constant digest, malformed scriptCode and separator removal. | Large | Legacy GetOp cursor, FindAndDelete and transaction wire serialization |
+| 5 | Prove BIP341/342 signing-message agreement for key and script paths, including amount, annex, leaf, hash type and the last executed separator. | Large | Tagged hashing, component serialization and spent-output alignment |
+| 6 | Characterize native transaction script-path verdicts for annexes, upgradeable leaves and OP_SUCCESS, including policy errors. | Medium | Native dispatch, authenticated control block, scanning and serialized witness budget |
+| 7 | Relate shared boundary code to an independently stated VerifyScript decision relation over Core-valid flags. | Large | Flag admissibility and branch-specific success and failure inversions |
+| 8 | Relate concrete ECDSA, Schnorr and hash primitives to independent specifications. Derive transaction-specific material hypotheses where possible. | Large | Curve arithmetic, encoding, sighashes and explicit cryptographic assumptions for witness recovery |
+| 9 | Extend Miniscript guarantees to legacy/bare and P2SH if these are required compiler targets. | Large | New context rules, scriptSig/redeem serialization, legacy signatures and resource limits |
+| 10 | Specify transaction/block sigop cost if the scope grows beyond per-input VerifyScript. | Large | Counting in scriptPubKeys, redeem scripts and v0 witness programs, transaction/block aggregation |
+
+The baseline tracks 207 opcode/version obligations, nine script/boundary
+obligations and eight compiled Miniscript obligations. Core's 1,258 fixtures
+and the 32 PSBT CLI cases are executable regression checks.
