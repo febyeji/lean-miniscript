@@ -209,12 +209,28 @@ and the 32 PSBT CLI cases are executable regression checks.
    [Certificate criterion](../LeanMiniscript/Bitcoin/LucasCertificate.lean),
    [checked certificates](../LeanMiniscript/Bitcoin/Secp256k1PrimeProofs.lean).
 
+2. **Curve arithmetic and x-only lift (rank 8).** Affine addition is
+   closed and commutative on the curve, and binary multiples stay on it.
+   `parsesKey_iff_even_point` characterizes BIP340 parsing by the canonical
+   even point at the encoded x. `even_y_unique` proves uniqueness, and
+   `y_ne_zero` excludes a finite point of order two by the cubic-residue
+   test for −7. Jacobian doubling and mixed addition represent their
+   affine counterparts, including infinity, tangents and vertical lines.
+   `multiple_iff` identifies Jacobian double-and-add with the affine
+   scalar chain. The BIP340 and ECDSA equations accept these same
+   Jacobian representatives. A kernel computation of Z and the
+   representation theorem give `pointMul generator order = none`.
+   [Affine and lift proofs](../LeanMiniscript/Bitcoin/Secp256k1CurveProofs.lean),
+   [Jacobian arithmetic and checker equations](../LeanMiniscript/Bitcoin/Secp256k1JacobianProofs.lean).
+
 ## Next proof steps
 
-1. **Curve group and x-only lift (large, rank 8).** Using the coordinate
-   field, establish total curve closure, associativity and uniqueness of
-   the even-Y lift. Prove the generator and parsed keys have order dividing
-   n, justifying (n−e)P as −eP in the BIP340 equation.
+1. **Curve group and subgroup order (large, rank 8).** Prove
+   associativity and identify binary multiplication with the resulting
+   group action. Then nG = O, G ≠ O and primality give exact generator
+   order. To extend the result to every parsed key, bound the number of
+   points by 2p+1 and use the absence of a finite point with y = 0 to
+   exclude even group order. This would justify (n−e)P as −eP directly.
 2. **Permissive DER compatibility (medium, rank 8).** Characterize the
    scalar pair returned by Core's historical lax parser on every byte
    string, including long-form lengths, ignored trailing bytes, leading
