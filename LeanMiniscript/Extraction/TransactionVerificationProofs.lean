@@ -1,4 +1,5 @@
 import LeanMiniscript.Bitcoin.Bip143Proofs
+import LeanMiniscript.Bitcoin.Bip341Proofs
 import LeanMiniscript.Bitcoin.TaprootControlBlockProofs
 import LeanMiniscript.Extraction.CoreFixtureExecution
 import LeanMiniscript.Extraction.ScriptEquivalenceProofs
@@ -7,6 +8,26 @@ import LeanMiniscript.Extraction.TransactionVerification
 namespace LeanMiniscript.Extraction
 
 open LeanMiniscript.Bitcoin LeanMiniscript.Script
+
+/-- A transaction-backed Tapscript signature opcode hashes the BIP341/342
+fields with its witness annex, leaf and last executed separator position. -/
+theorem signatureHashFor_tapscript_message (ctx : TxContext) (base : TaprootSigHashContext)
+    (request : CoreScriptExecutionRequest) (position : UInt32) (signature : ByteArray)
+    (transaction : ctx.taproot = some base) (version : request.sigVersion = .tapscript) :
+    let signing := { base with
+      annex := request.annex
+      spendPath := .scriptPath request.scriptBytes request.leafVersion position }
+    signatureHashFor (withCodeSeparatorPosition (typedScriptContext ctx request) position) signature =
+      ((Bip341.signatureMessage signing (if signature.size = 65 then signature[64]! else 0)).map
+        (taggedHash "TapSighash")).mapError (fun _ => ScriptError.schnorrSigHashType) := by
+  dsimp only
+  simp only [typedScriptContext, withCodeSeparatorPosition, version, transaction,
+    show (SignatureVersion.tapscript == .tapscript) = true by rfl, ↓reduceIte,
+    Option.map_some, signatureHashFor, Bip341.taprootSignatureHash_eq]
+  cases Bip341.signatureMessage { base with
+          annex := request.annex
+          spendPath := .scriptPath request.scriptBytes request.leafVersion position }
+      (if signature.size = 65 then signature[64]! else 0) <;> rfl
 
 /-- An accepted witness-v0 signature checks against the BIP143 message
 selected by its own final byte and the spent output's amount. -/
