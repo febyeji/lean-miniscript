@@ -241,6 +241,26 @@ and the 32 PSBT CLI cases are executable regression checks.
    order. To extend the result to every parsed key, bound the number of
    points by 2p+1 and use the absence of a finite point with y = 0 to
    exclude even group order. This would justify (n−e)P as −eP directly.
+
+   Two routes remain open. The estimates count independently reviewable
+   PRs through exact generator order and subgroup membership for every key.
+
+   - **Mathlib Weierstrass group (large, estimated 2–3 PRs).** With
+     approval for a pinned proof dependency, map the nonsingular points
+     of y² = x³ + 7 to Mathlib's affine group over `ZMod p`. Prove that
+     the map preserves all addition branches and the binary scalar chain.
+     Transfer associativity, then use finite-group cardinality and the
+     point bound above to identify the subgroup. The first PR would also
+     measure the build and kernel replay cost of the new imports.
+     [Mathlib affine group at Lean v4.32.0](https://github.com/leanprover-community/mathlib4/blob/81a5d257c8e410db227a6665ed08f64fea08e997/Mathlib/AlgebraicGeometry/EllipticCurve/Affine/Point.lean)
+   - **Existing dependencies (very large, estimated 4–6 PRs).** Prove
+     associativity for ordinary secants, then handle tangents, vertical
+     lines and infinity using the certified field inverses. Connect
+     binary multiplication to repeated addition. Prove the cyclic
+     subgroup and counting lemmas needed to deduce exact order and
+     membership. The exceptional addition cases are the largest unknown
+     in this estimate.
+
 2. **Legacy/P2SH compiler targets (rank 9).** Extend the compiler and
    satisfaction obligations to these targets before claiming coverage
    beyond witness v0 and Tapscript.
