@@ -6,8 +6,8 @@ namespace LeanMiniscript.Bitcoin
 /-!
 Executable BIP341/342 signature messages and tagged SHA256. Transaction
 validity, Taproot commitments and Schnorr/secp256k1 verification are separate
-obligations. The Script AST has no CODESEPARATOR; standalone hash callers may
-provide its position explicitly, while Script execution uses 0xffffffff.
+obligations. Script execution supplies the last executed CODESEPARATOR's
+opcode position, initially 0xffffffff.
 -/
 
 inductive SighashError where

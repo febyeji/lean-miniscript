@@ -80,3 +80,12 @@ and the 32 PSBT CLI cases are executable regression checks.
   push. The input scriptCode is the suffix after the opcode's FindAndDelete
   processing. [BASE proofs](../LeanMiniscript/Bitcoin/LegacySigningProofs.lean),
   [Core serializer](https://github.com/bitcoin/bitcoin/blob/f13ae519de94394314cd63a27924b0998ac65d45/src/script/interpreter.cpp#L1264-L1355).
+- Rank 5 is covered by `Bip341.taprootSignatureMessage_eq` and
+  `taprootSignatureHash_eq`. The field specification includes epoch zero,
+  DEFAULT and all six explicit modes, aggregate and current input fields,
+  SINGLE output selection, annex hashing and the BIP342 extension. Both
+  sides use the same transaction-shape validation, low-level wire encoders
+  and cryptographic primitives. `signatureHashFor_tapscript_message` ties
+  the typed opcode's request and last separator position to these fields.
+  [Signing proofs](../LeanMiniscript/Bitcoin/Bip341Proofs.lean),
+  [BIP341](https://bips.dev/341/), [BIP342](https://bips.dev/342/).
