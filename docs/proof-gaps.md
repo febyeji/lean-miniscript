@@ -151,6 +151,20 @@ and the 32 PSBT CLI cases are executable regression checks.
    inverse law, global curve closure, associativity, lift uniqueness and
    the subgroup order remain open.
    [Affine proofs](../LeanMiniscript/Bitcoin/Secp256k1AffineProofs.lean).
+2. **ECDSA checks (rank 8).** `DerPolicy.strict_iff` specifies the two
+   minimally encoded signed DER INTEGERs and the trailing hash-type byte.
+   `low_iff` includes the scalar-overflow case, and `check_eq` preserves
+   the flag-dependent error order. `EcdsaSpec.parsePublicKey_iff`
+   covers compressed keys, uncompressed keys and parity-consistent hybrid
+   keys. `verify_iff` relates every verdict to two affine multiples and
+   the finite sum's x-coordinate modulo the group order. The permissive
+   DER parser supplies the scalar pair and the inverse uses the Fermat
+   exponent. `EcdsaTransaction.check_iff` and `opcodeChecks_eq` apply
+   this equation to the BASE and BIP143 signing fields for every reached
+   CHECKSIG and CHECKMULTISIG candidate.
+   [DER policy](../LeanMiniscript/Script/DerPolicyProofs.lean),
+   [SEC and ECDSA](../LeanMiniscript/Bitcoin/EcdsaProofs.lean),
+   [transaction checks](../LeanMiniscript/Extraction/EcdsaTransactionProofs.lean).
 
 ## Next proof steps
 
@@ -158,11 +172,10 @@ and the 32 PSBT CLI cases are executable regression checks.
    modulus prime, justify division in the slope formulas, and establish
    global curve closure and associativity. Prove the even-Y lift is unique
    and the subgroup order justifies representing −eP by (n−e)P.
-2. **Concrete ECDSA checker (large, rank 8).** Specify DER and public-key
-   parsing and the ECDSA verification equation. Connect signature outcomes
-   to the BASE and BIP143 transaction digests, preserving flag-dependent
-   encoding errors. It can reuse the signing proofs before discharging the
-   underlying curve laws.
+2. **Permissive DER compatibility (medium, rank 8).** Characterize the
+   scalar pair returned by Core's historical lax parser on every byte
+   string, including long-form lengths, ignored trailing bytes, leading
+   zeros and overflow. Connect it to the strict policy's scalar values.
 3. **Hash and wire primitives (large, rank 8).** Prove the shared SHA256
    primitive against its compression and padding specification, then
    derive tagged and double hashes. Check CompactSize and transaction-field
