@@ -1,4 +1,4 @@
-import LeanMiniscript.Psbt.Finalizer
+import LeanMiniscript.Psbt.FinalizerVerificationProofs
 import LeanMiniscript.Psbt.RoleSupport
 
 namespace LeanMiniscript.Psbt.RoleExamples
@@ -138,6 +138,12 @@ private def multisigKeys : List PubKey :=
    PubKey.ofBytes (hex "023add904f3d6dcf59ddb906b0dee23529b7ffb9ed50e5e86151926860221f0e73")]
 private def shWshMultisig : OutputDescriptor := .shWsh (.core (.multi 2 multisigKeys))
 
+example {final} (generated : (decodedOf (role 5)).finalInput {} 1 shWshMultisig = .ok final) :
+    ∃ input, (decodedOf (role 5)).inputs[1]? = some input ∧
+      WitnessV0FinalVerified {} (decodedOf (role 5)) 1 input shWshMultisig
+        (.core (.multi 2 multisigKeys)) final :=
+  DecodedPsbt.finalInput_descriptor_verified generated
+
 -- Input 1 is P2SH-P2WSH: the descriptor finalizer reproduces its official
 -- final scriptSig and witness byte for byte.
 example : (match (role 5).finalizeInput {} 1 shWshMultisig with
@@ -221,6 +227,12 @@ private def scriptTree : OutputDescriptor := .tr nums (some (.branch
 
 -- The official key-path signature verifies against the BIP341 digest and the
 -- tweaked output key, so it becomes the whole witness.
+example {final} (generated : (decodedOf (taproot 1)).finalInput {} 0 keyOnly = .ok final) :
+    ∃ input, (decodedOf (taproot 1)).inputs[0]? = some input ∧
+      TaprootFinalVerified {} (decodedOf (taproot 1)) 0 input
+        (xonly "fe349064c98d6e2a853fa3c9b12bd8b304a19c195c60efa7ee2393046d3fa232") none final :=
+  DecodedPsbt.finalInput_descriptor_verified generated
+
 example : (match (taproot 1).finalizeInput {} 0 keyOnly with
     | .ok psbt => match (decodedOf psbt).inputs[0]?, (decodedOf (taproot 1)).inputs[0]? with
       | some final, some original =>
