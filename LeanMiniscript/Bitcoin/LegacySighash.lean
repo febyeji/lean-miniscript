@@ -15,11 +15,13 @@ inductive LegacySighashError where
 def doubleSHA256 (bytes : ByteArray) : ByteArray :=
   LeanHash160.SHA256.hash (LeanHash160.SHA256.hash bytes)
 
-private def littleEndian (bytes : ByteArray) : Nat :=
+namespace LegacyScript
+
+def littleEndian (bytes : ByteArray) : Nat :=
   bytes.data.toList.foldr (fun byte value => byte.toNat + 256 * value) 0
 
 /-- GetOp's success and cursor, including the cursor left by a malformed push. -/
-private def scriptOpEnd (bytes : ByteArray) (offset : Nat) : Bool × Nat := Id.run do
+def scriptOpEnd (bytes : ByteArray) (offset : Nat) : Bool × Nat := Id.run do
   if offset ≥ bytes.size then return (false, offset)
   let opcode := bytes[offset]!.toNat
   let pos := offset + 1
@@ -32,7 +34,7 @@ private def scriptOpEnd (bytes : ByteArray) (offset : Nat) : Bool × Nat := Id.r
   if length > bytes.size - payload then return (false, payload)
   return (true, payload + length)
 
-private def stripCodeSeparators : Nat → ByteArray → Nat → Nat → ByteArray → Nat × ByteArray
+def stripCodeSeparators : Nat → ByteArray → Nat → Nat → ByteArray → Nat × ByteArray
   | 0, _, _, removed, output => (removed, output)
   | fuel + 1, bytes, offset, removed, output =>
       if offset ≥ bytes.size then (removed, output)
@@ -43,11 +45,13 @@ private def stripCodeSeparators : Nat → ByteArray → Nat → Nat → ByteArra
           stripCodeSeparators fuel bytes next (removed + 1) output
         else stripCodeSeparators fuel bytes next removed (output ++ bytes.extract offset next)
 
+end LegacyScript
+
 /-- Core's BASE scriptCode serialization removes separator opcodes at opcode
 boundaries. Its declared length retains a malformed suffix's original size,
 while emitted bytes stop at the failed GetOp cursor, matching Core's serializer. -/
 def serializeLegacyScriptCode (script : ByteArray) : ByteArray :=
-  let (removed, bytes) := stripCodeSeparators (script.size + 1) script 0 0 ByteArray.empty
+  let (removed, bytes) := LegacyScript.stripCodeSeparators (script.size + 1) script 0 0 ByteArray.empty
   ⟨(compactSize (script.size - removed)).toArray⟩ ++ bytes
 
 /-- Input bounds and wire outpoint widths required by BASE and witness-v0 signing. -/
@@ -58,15 +62,23 @@ def validateLegacyTransaction (tx : Transaction) (inputIndex : Nat) :
     .error .outpointHashSize
   else .ok ()
 
-/-- Legacy signing digest, with all 32 hash-type bits serialized. Undefined
-base types behave as ALL. SINGLE without a matching output returns uint256::ONE
-in wire order, preserving the historical consensus behavior. -/
-def legacySignatureHash (tx : Transaction) (inputIndex : Nat) (scriptCode : ByteArray)
-    (hashType : UInt32) : Except LegacySighashError ByteArray := do
+/-- SINGLE with no corresponding output has a constant digest. All other
+valid inputs commit to a serialized preimage. -/
+inductive LegacySigningData where
+  | hashOne
+  | preimage (bytes : ByteArray)
+
+def LegacySigningData.digest : LegacySigningData → ByteArray
+  | .hashOne => ⟨(1 :: List.replicate 31 0).toArray⟩
+  | .preimage bytes => doubleSHA256 bytes
+
+/-- Select the historical SINGLE result or serialize the BASE signing preimage. -/
+def legacySigningData (tx : Transaction) (inputIndex : Nat) (scriptCode : ByteArray)
+    (hashType : UInt32) : Except LegacySighashError LegacySigningData := do
   validateLegacyTransaction tx inputIndex
   let kind := hashType.toNat % 32
   if kind == 3 && inputIndex ≥ tx.outputs.size then
-    return ⟨(1 :: List.replicate 31 0).toArray⟩
+    return .hashOne
   let anyone := hashType &&& 0x80 != 0
   let indices := if anyone then [inputIndex] else List.range tx.inputs.size
   let inputs := indices.foldl (fun bytes index =>
@@ -86,7 +98,14 @@ def legacySignatureHash (tx : Transaction) (inputIndex : Nat) (scriptCode : Byte
   let message := ⟨(unsignedLE 4 tx.version.toNat ++ compactSize indices.length).toArray⟩ ++
     inputs ++ ⟨(compactSize outputCount).toArray⟩ ++ outputs ++
     ⟨(unsignedLE 4 tx.locktime.toNat ++ unsignedLE 4 hashType.toNat).toArray⟩
-  return doubleSHA256 message
+  return .preimage message
+
+/-- Legacy signing digest, with all 32 hash-type bits serialized. Undefined
+base types behave as ALL. SINGLE without a matching output returns uint256::ONE
+in wire order, preserving the historical consensus behavior. -/
+def legacySignatureHash (tx : Transaction) (inputIndex : Nat) (scriptCode : ByteArray)
+    (hashType : UInt32) : Except LegacySighashError ByteArray :=
+  (legacySigningData tx inputIndex scriptCode hashType).map LegacySigningData.digest
 
 /-- BIP143 signing digest. The supplied amount is committed in every mode;
 scriptCode retains all separator bytes after the last executed separator.

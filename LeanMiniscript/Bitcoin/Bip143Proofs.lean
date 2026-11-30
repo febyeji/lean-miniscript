@@ -1,4 +1,5 @@
 import LeanMiniscript.Bitcoin.LegacySighash
+import LeanMiniscript.Bitcoin.SighashFields
 
 namespace LeanMiniscript.Bitcoin
 
@@ -8,9 +9,7 @@ executor. It builds each component from an ordered list of fields. -/
 
 namespace Bip143
 
-private def concat (fields : List ByteArray) := fields.foldr (· ++ ·) ByteArray.empty
-
-private def uintLE (width n : Nat) : ByteArray := ⟨(unsignedLE width n).toArray⟩
+open SighashFields
 
 private def hashFields (fields : List ByteArray) := doubleSHA256 (concat fields)
 
@@ -36,21 +35,6 @@ def signatureMessage (tx : Transaction) (index : Nat) (scriptCode : ByteArray)
     serializeByteVector scriptCode, uintLE 8 amount.toNat, uintLE 4 input.sequence.toNat, outputs,
     uintLE 4 tx.locktime.toNat, uintLE 4 hashType.toNat]
 
-private theorem foldFields {α : Type} (xs : Array α) (field : α → ByteArray) :
-    xs.foldl (fun bytes x => bytes ++ field x) ByteArray.empty = concat (xs.toList.map field) := by
-  suffices ∀ (items : List α) (acc : ByteArray),
-      items.foldl (fun bytes x => bytes ++ field x) acc = acc ++ concat (items.map field) by
-    rw [← Array.foldl_toList, this, ByteArray.empty_append]
-  intro items
-  induction items with
-  | nil => simp [concat]
-  | cons x xs ih => simp [concat, ih, ByteArray.append_assoc]
-
-private theorem uintLE_append (n m a b : Nat) :
-    ByteArray.mk ((unsignedLE n a ++ unsignedLE m b).toArray) =
-      uintLE n a ++ uintLE m b := by
-  ext1
-  simp [uintLE]
 
 /-- For every 32-bit hash type the witness-v0 signing digest is double
 SHA256 of the BIP143 message, with the same errors for malformed inputs. -/

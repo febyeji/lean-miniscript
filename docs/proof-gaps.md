@@ -72,3 +72,11 @@ and the 32 PSBT CLI cases are executable regression checks.
   establishes prevout provenance. The fixture theorem identifies the result for every
   credit/spend pair built by the Core fixture harness.
   [Transaction verification proofs](../LeanMiniscript/Extraction/TransactionVerificationProofs.lean).
+- Rank 4 is covered by `LegacySigning.legacySigningData_eq` and
+  `legacySignatureHash_eq`. The independent field specification agrees on
+  the preimage bytes, the SINGLE constant and validation errors for every
+  32-bit hash type. `serializeLegacyScriptCode_eq` counts separator opcodes
+  at decoded boundaries and preserves the failed GetOp cursor for a truncated
+  push. The input scriptCode is the suffix after the opcode's FindAndDelete
+  processing. [BASE proofs](../LeanMiniscript/Bitcoin/LegacySigningProofs.lean),
+  [Core serializer](https://github.com/bitcoin/bitcoin/blob/f13ae519de94394314cd63a27924b0998ac65d45/src/script/interpreter.cpp#L1264-L1355).
