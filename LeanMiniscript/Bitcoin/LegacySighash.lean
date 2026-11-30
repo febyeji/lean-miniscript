@@ -50,7 +50,8 @@ def serializeLegacyScriptCode (script : ByteArray) : ByteArray :=
   let (removed, bytes) := stripCodeSeparators (script.size + 1) script 0 0 ByteArray.empty
   ⟨(compactSize (script.size - removed)).toArray⟩ ++ bytes
 
-private def validateLegacyTransaction (tx : Transaction) (inputIndex : Nat) :
+/-- Input bounds and wire outpoint widths required by BASE and witness-v0 signing. -/
+def validateLegacyTransaction (tx : Transaction) (inputIndex : Nat) :
     Except LegacySighashError Unit :=
   if inputIndex ≥ tx.inputs.size then .error .inputIndex
   else if tx.inputs.any (fun input => input.previousOutput.txid.size != 32) then
