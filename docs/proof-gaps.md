@@ -196,18 +196,26 @@ and the 32 PSBT CLI cases are executable regression checks.
    transaction serializers agree with concatenations of those wire fields.
    [Wire proofs](../LeanMiniscript/Bitcoin/WirePrimitiveProofs.lean).
 
+## Round 5
+
+1. **Coordinate and scalar fields (rank 8).** The Lucas–Pratt trees have
+   80 distinct nodes. Every node checks the complete factorization of its
+   predecessor and the modular powers required for a full-order witness.
+   The root witnesses are 3 for p and 7 for n. `field_prime` and
+   `order_prime` exclude every proper divisor greater than one.
+   `field_fermat` and `order_fermat` apply to every nonzero canonical
+   residue. `field_inverse` and `order_inverse` identify the executable
+   modular powers used in slope and ECDSA verification with their inverses.
+   [Certificate criterion](../LeanMiniscript/Bitcoin/LucasCertificate.lean),
+   [checked certificates](../LeanMiniscript/Bitcoin/Secp256k1PrimeProofs.lean).
+
 ## Next proof steps
 
-1. **Field and scalar inversion (large, rank 8).** Certify primality of
-   the coordinate modulus p and scalar modulus n. Prove the Fermat inverse
-   for nonzero residues. Discharge the denominator premise of
-   `Affine.sum_onCurve` and identify the scalar power in `EcdsaSpec.Equation`
-   with the multiplicative inverse.
-2. **Curve group and x-only lift (large, rank 8).** Using the coordinate
+1. **Curve group and x-only lift (large, rank 8).** Using the coordinate
    field, establish total curve closure, associativity and uniqueness of
    the even-Y lift. Prove the generator and parsed keys have order dividing
    n, justifying (n−e)P as −eP in the BIP340 equation.
-3. **Permissive DER compatibility (medium, rank 8).** Characterize the
+2. **Permissive DER compatibility (medium, rank 8).** Characterize the
    scalar pair returned by Core's historical lax parser on every byte
    string, including long-form lengths, ignored trailing bytes, leading
    zeros and overflow. Strictly encoded inputs are covered.
