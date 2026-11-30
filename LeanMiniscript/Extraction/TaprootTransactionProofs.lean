@@ -31,22 +31,20 @@ private theorem native_eq_core {oracle : CryptoOracle} {flags : CoreVerification
   rw [width, first, second]
   simp [context, Except.mapError, bind, Except.bind, coreVerifyScript, verifyScriptWith]
 
-private theorem native_iff_witness {oracle : CryptoOracle} {flags : CoreVerificationFlags}
+/-- At an active native P2TR output, all witness verdicts, including errors,
+pass through the transaction verifier. -/
+theorem verifyNativeTaprootTransaction_eq_witness {oracle : CryptoOracle} {flags : CoreVerificationFlags}
     {tx spent index ctx output witness} (size : output.size = 32) (truth : castToBool output = true)
-    (enabled : flags.witness = true)
+    (enabled : (flags.witness || flags.cleanStack) = true)
     (context : TxContext.fromTaproot { transaction := tx, spentOutputs := spent, inputIndex := index } =
       .ok ctx) :
     verifyNativeTaprootTransaction oracle flags tx spent index ByteArray.empty
-      (⟨#[0x51, 0x20]⟩ ++ output) witness = .ok () ↔
+      (⟨#[0x51, 0x20]⟩ ++ output) witness =
     verifyCoreWitnessProgram (executeCoreScript flags ctx (fun _ _ => oracle)) flags witness 1 output false
-      (checkNativeTaprootKeyPath oracle { transaction := tx, spentOutputs := spent, inputIndex := index }) =
-      .ok () := by
+      (checkNativeTaprootKeyPath oracle { transaction := tx, spentOutputs := spent, inputIndex := index }) := by
   rw [native_eq_core size context]
-  constructor
-  · exact coreVerifyScript_taproot_inversion _ _ _ _ _ _ size truth enabled
-  · intro accepted
-    unfold coreVerifyScript verifyScriptWith
-    apply verifyCoreScripts_taproot _ _ _ _ _ _ size truth enabled accepted
+  unfold coreVerifyScript verifyScriptWith
+  rw [verifyCoreScripts_taproot_eq _ _ _ _ _ _ size truth enabled]
 
 /-- Exact key-path acceptance under WITNESS and TAPROOT. The optional annex
 is the last wire item and contributes to the signature hash. -/
@@ -76,7 +74,7 @@ theorem verifyNativeTaprootTransaction_keyPath_iff
       obtain ⟨positive, byte⟩ := tag a rfl
       rw [getElem!_pos a 0 positive] at byte
       simp [verifyCoreWitnessProgram, size, taproot, positive, byte]
-  rw [native_iff_witness size truth enabled context, dispatch]
+  rw [verifyNativeTaprootTransaction_eq_witness size truth (by simp [enabled]) context, dispatch]
   simp only [checker, checkNativeTaprootKeyPath, base]
   cases encoding : checkSchnorrSignatureEncoding signature with
   | error e => simp [Except.mapError, bind, Except.bind]
@@ -107,7 +105,7 @@ theorem verifyNativeTaprootTransaction_scriptPath_iff
     executeCoreWitnessScript (executeCoreScript flags ctx (fun _ _ => oracle)) flags
       (coreTaprootRequest arguments script control) = .ok () := by
   have size := (taprootCommitment_not_annex commitment).1
-  rw [native_iff_witness size truth enabled context]
+  rw [verifyNativeTaprootTransaction_eq_witness size truth (by simp [enabled]) context]
   exact ⟨verifyCoreWitnessProgram_scriptPath_inversion _ _ _ _ _ _ _ _ taproot commitment,
     verifyCoreWitnessProgram_scriptPath _ _ _ _ _ _ _ _ taproot commitment⟩
 

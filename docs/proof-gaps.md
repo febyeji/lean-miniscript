@@ -89,3 +89,39 @@ and the 32 PSBT CLI cases are executable regression checks.
   the typed opcode's request and last separator position to these fields.
   [Signing proofs](../LeanMiniscript/Bitcoin/Bip341Proofs.lean),
   [BIP341](https://bips.dev/341/), [BIP342](https://bips.dev/342/).
+- Rank 6 is covered by `taprootWitness_cases`,
+  `verifyNativeTaprootTransaction_scriptPath_eq` and
+  `verifyNativeTaprootTransaction_tapscript_scan`. Every wire witness is
+  empty, key-path or script-path after optional annex removal. At an active
+  native P2TR output with a truthy 32-byte program, empty scriptSig and a
+  valid transaction context, the script-path equation returns the exact
+  control-size or commitment error, the upgrade policy verdict for a future
+  leaf, or execution for a committed 0xc0 leaf. The annex contributes to the
+  original witness budget and signing context. An inductive scan specifies
+  the first decoded OP_SUCCESS or BAD_OPCODE read failure. Reaching the end selects the
+  initial stack checks and ordinary script execution.
+  [Transaction verdicts](../LeanMiniscript/Extraction/TaprootScriptPathProofs.lean),
+  [scan equivalence](../LeanMiniscript/Extraction/TapscriptScanProofs.lean),
+  [Core scan and stack checks](https://github.com/bitcoin/bitcoin/blob/f13ae519de94394314cd63a27924b0998ac65d45/src/script/interpreter.cpp#L1842-L1880),
+  [Core annex and leaf dispatch](https://github.com/bitcoin/bitcoin/blob/f13ae519de94394314cd63a27924b0998ac65d45/src/script/interpreter.cpp#L1957-L2001).
+
+## Next proof steps
+
+1. **Independent VerifyScript boundary, rank 7 (large).** Define admissible
+   Core flags and the decision relation for scriptSig, scriptPubKey and
+   P2SH redeem execution, including the first error at each stage. Extend
+   it to native and wrapped witness dispatch. The raw/typed loop agreement
+   and the native Taproot verdicts can discharge the execution premises.
+2. **Legacy signature deletion (medium, part of rank 8's signing inputs).**
+   Specify FindAndDelete on the post-CODESEPARATOR suffix at decoded opcode
+   boundaries. Connect CHECKSIG and CHECKMULTISIG to the BASE serializer,
+   including repeated signatures and the CONST_SCRIPTCODE error. The
+   rank 4 result starts with the scriptCode delivered by those opcodes.
+3. **Concrete signature checkers, rank 8 (large).** Start with the BIP340
+   x-only key and signature parsing rules and the Schnorr verification
+   equation, then connect them to the transaction-backed Taproot checker
+   using the rank 5 signing message. ECDSA encoding, curve arithmetic and
+   independent hash specifications are further parts of this rank.
+
+Ranks 9 and 10 depend on extending the compiler targets or the verification
+scope to transaction/block sigop cost.

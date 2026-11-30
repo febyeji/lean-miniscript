@@ -68,15 +68,14 @@ theorem executeCoreScript_taprootOutput (flags : CoreVerificationFlags) (ctx : T
 
 /-- For a truthy output key, native P2TR verification reduces to its witness
 verifier. Empty scriptSig execution, P2SH exclusion, and cleanstack are proved. -/
-theorem verifyCoreScripts_taproot
+theorem verifyCoreScripts_taproot_eq
     (flags : CoreVerificationFlags) (ctx : TxContext)
     (oracles : SignatureVersion → ByteArray → CryptoOracle)
     (verifyWitness : CoreWitnessVerifier) (output : ByteArray) (witness : List ByteArray)
     (size : output.size = 32) (truth : castToBool output = true)
-    (enabled : flags.witness = true)
-    (accepted : verifyWitness witness 1 output false = .ok ()) :
+    (enabled : (flags.witness || flags.cleanStack) = true) :
     verifyCoreScripts (executeCoreScript flags ctx oracles) verifyWitness flags
-      ByteArray.empty (⟨#[0x51, 0x20]⟩ ++ output) witness = .ok () := by
+      ByteArray.empty (⟨#[0x51, 0x20]⟩ ++ output) witness = verifyWitness witness 1 output false := by
   have empty : executeCoreScript flags ctx oracles { scriptBytes := ByteArray.empty } =
       .ok [] := by
     simp [executeCoreScript, executeCoreRawLoop]
@@ -89,9 +88,21 @@ theorem verifyCoreScripts_taproot
     Bool.false_eq_true, ↓reduceIte, empty, bind, Except.bind, pub]
   change (Except.bind
     (if castToBool output then .ok () else .error (CoreVerificationError.script .evalFalse))
-    _) = .ok ()
-  simp [truth, enabled, decodeCoreWitnessProgram_taproot output size, noP2SH, accepted,
-    ByteArray.size_empty, Except.bind, pure, Except.pure]
+    _) = verifyWitness witness 1 output false
+  simp only [truth, ↓reduceIte, enabled, decodeCoreWitnessProgram_taproot output size, noP2SH,
+    ByteArray.size_empty, Except.bind, Bool.and_false, Bool.false_eq_true]
+  cases verifyWitness witness 1 output false <;> simp [pure, Except.pure]
+
+theorem verifyCoreScripts_taproot
+    (flags : CoreVerificationFlags) (ctx : TxContext)
+    (oracles : SignatureVersion → ByteArray → CryptoOracle)
+    (verifyWitness : CoreWitnessVerifier) (output : ByteArray) (witness : List ByteArray)
+    (size : output.size = 32) (truth : castToBool output = true)
+    (enabled : flags.witness = true)
+    (accepted : verifyWitness witness 1 output false = .ok ()) :
+    verifyCoreScripts (executeCoreScript flags ctx oracles) verifyWitness flags
+      ByteArray.empty (⟨#[0x51, 0x20]⟩ ++ output) witness = .ok () :=
+  (verifyCoreScripts_taproot_eq _ _ _ _ _ _ size truth (by simp [enabled])).trans accepted
 
 /-- No-annex script-path acceptance reaches the complete Core VerifyScript
 entry point with the actual raw executor and commitment verifier. -/
@@ -165,16 +176,7 @@ theorem verifyCoreScripts_of_taproot_dissatisfaction
     simpa [verifyCoreWitnessProgram, size, taproot, List.reverse_append, noAnnex,
       committed, coreTaprootRequest, bind, Except.bind, Except.mapError,
       pure, Except.pure] using failed
-  have empty : executeCoreScript flags ctx oracles { scriptBytes := ByteArray.empty } =
-      .ok [] := by simp [executeCoreScript, executeCoreRawLoop]
-  have pushOnly : coreScriptIsPushOnly ByteArray.empty = true := rfl
-  have pub := executeCoreScript_taprootOutput flags ctx oracles output size
-  simp only [verifyCoreScripts, pushOnly, Bool.not_true, Bool.and_false,
-    Bool.false_eq_true, ↓reduceIte, empty, bind, Except.bind, pub]
-  change (Except.bind
-    (if castToBool output then .ok () else .error (CoreVerificationError.script .evalFalse))
-    _) = .error (.script .evalFalse)
-  simp [outputTruth, enabled, decodeCoreWitnessProgram_taproot output size,
-    witnessFailure, ByteArray.size_empty, Except.bind]
+  rw [verifyCoreScripts_taproot_eq _ _ _ _ _ _ size outputTruth (by simp [enabled])]
+  exact witnessFailure
 
 end LeanMiniscript.Extraction
