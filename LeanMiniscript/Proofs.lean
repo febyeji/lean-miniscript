@@ -69,6 +69,7 @@ import LeanMiniscript.Extraction.TaprootTransactionProofs
 import LeanMiniscript.Extraction.TaprootScriptPathProofs
 import LeanMiniscript.Extraction.VerifyScriptBoundaryProofs
 import LeanMiniscript.Extraction.LegacySignatureDeletionProofs
+import LeanMiniscript.Extraction.Bip340TransactionProofs
 import LeanMiniscript.Extraction.TransactionVerificationProofs
 import LeanMiniscript.Extraction.TapscriptFrameRecovery
 import LeanMiniscript.Extraction.TapscriptThresholdRecovery

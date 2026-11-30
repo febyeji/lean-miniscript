@@ -6,8 +6,8 @@ open Secp256k1
 
 /-- Executable BIP340 verification, accepting arbitrary-length messages.
 The Script boundary passes a 32-byte transaction digest and removes any
-sighash byte first. This implementation has vector coverage, not a proof of
-cryptographic correctness or of refinement of the abstract signature oracle. -/
+sighash byte first. `Bip340.verify_iff` relates this result to BIP340
+parsing and the verification equation over the same curve and hash primitives. -/
 def verify (signature publicKey message : ByteArray) : Bool :=
   if signature.size ≠ 64 || publicKey.size ≠ 32 then false
   else
