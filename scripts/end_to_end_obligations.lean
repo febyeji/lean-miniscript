@@ -28,7 +28,16 @@ private def obligations : List Name := [
   (contract% LeanMiniscript.Psbt.finalizeWitnessV0_verified :
     ∀ {config decoded index input descriptor fragment final}
       (_result : finalizeWitnessV0 config decoded index input descriptor fragment = .ok final),
-    WitnessV0FinalVerified config decoded index input descriptor fragment final),
+    ∃ compiled spent tx witnessScript sane arguments,
+      compileOutputDescriptor descriptor = .ok compiled ∧ decoded.spentOutput index = .ok spent ∧
+      decoded.unsignedTransaction = .ok tx ∧ compiled.witnessScript = some witnessScript ∧
+      (∀ supplied, input.witnessScript = some supplied → supplied = witnessScript) ∧
+      (∀ supplied, input.redeemScript = some supplied → compiled.redeemScript = some supplied) ∧
+      spent.scriptPubKey = compiled.scriptPubKey ∧ checkSaneSurface .p2wsh fragment = .ok sane ∧
+      satisfyFinal sane.checked.fragment (witnessV0Env config tx index input witnessScript spent.amount) =
+        some arguments ∧ final.witness = arguments ++ [witnessScript] ∧
+      final.scriptSig = (compiled.redeemScript.map pushData).getD ByteArray.empty ∧
+      verifyWitnessV0Final config tx index compiled final spent.amount = .ok ()),
   (contract% LeanMiniscript.Psbt.finalizeTaproot_verified :
     ∀ {config decoded index input key tree final}
       (_result : finalizeTaproot config decoded index input (.tr key tree) = .ok final),
