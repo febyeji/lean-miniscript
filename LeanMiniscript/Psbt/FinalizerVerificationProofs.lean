@@ -161,25 +161,6 @@ theorem Psbt.finalizeInput_wpkh_sound {config : FinalizerConfig} {psbt result : 
 
 open LeanMiniscript.Extraction
 
-/-- Generated arguments, script commitments and Core verification for a
-native or P2SH-wrapped witness script. -/
-def WitnessV0FinalVerified (config : FinalizerConfig) (decoded : DecodedPsbt)
-    (index : Nat) (input : InputFields) (descriptor : OutputDescriptor)
-    (fragment : SurfaceFragment) (final : FinalInput) : Prop :=
-  ∃ compiled spent tx witnessScript sane arguments,
-    compileOutputDescriptor descriptor = .ok compiled ∧ decoded.spentOutput index = .ok spent ∧
-    decoded.unsignedTransaction = .ok tx ∧ compiled.witnessScript = some witnessScript ∧
-    spent.scriptPubKey = compiled.scriptPubKey ∧ checkSaneSurface .p2wsh fragment = .ok sane ∧
-    satisfyFinal sane.checked.fragment (witnessV0Env config tx index input witnessScript spent.amount) =
-      some arguments ∧ final.witness = arguments ++ [witnessScript] ∧
-    final.scriptSig = (compiled.redeemScript.map pushData).getD ByteArray.empty ∧
-    verifyWitnessV0Final config tx index compiled final spent.amount = .ok ()
-
-theorem finalizeWitnessV0_verified {config decoded index input descriptor fragment final}
-    (result : finalizeWitnessV0 config decoded index input descriptor fragment = .ok final) :
-    WitnessV0FinalVerified config decoded index input descriptor fragment final :=
-  finalizeWitnessV0_spec result
-
 /-- A key signature verifies against the selected output and transaction. A
 script witness spends a committed leaf with the context and arguments used
 by the descriptor verifier. -/

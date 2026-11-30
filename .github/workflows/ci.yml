@@ -21,6 +21,16 @@ jobs:
           auto-config: false
           build: true
           build-args: --wfail
+      - name: Check proof obligations and Core loop fallbacks
+        shell: bash
+        run: |
+          set -euo pipefail
+          for audit in equivalence_obligations script_equivalence_obligations core_loop_fallbacks \
+              miniscript_obligations end_to_end_obligations; do
+            count=$(lake env lean --run "scripts/${audit}.lean")
+            printf '%s: %s\n' "$audit" "$count"
+            test "$count" = 0
+          done
       - name: Check PSBT CLI against pinned BIP vectors
         run: python3 scripts/test_psbt_cli.py
       - name: Download pinned Bitcoin Core fixtures

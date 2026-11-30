@@ -192,22 +192,25 @@ theorem scriptPath_witness_verified {config : FinalizerConfig} {compiled : Compi
   obtain ⟨leaf, _, generated, _⟩ := prepareDescriptorSatisfaction_spec preparation
   exact ⟨verified, leaf, rfl, generated⟩
 
-theorem finalizeWitnessV0_spec {config : FinalizerConfig} {decoded : DecodedPsbt} {index : Nat}
-    {input : InputFields} {descriptor : OutputDescriptor} {fragment : SurfaceFragment}
-    {final : FinalInput}
+/-- Generated arguments, script commitments and Core verification for a
+native or P2SH-wrapped witness script. -/
+def WitnessV0FinalVerified (config : FinalizerConfig) (decoded : DecodedPsbt)
+    (index : Nat) (input : InputFields) (descriptor : OutputDescriptor)
+    (fragment : SurfaceFragment) (final : FinalInput) : Prop :=
+  ∃ compiled spent tx witnessScript sane arguments,
+    compileOutputDescriptor descriptor = .ok compiled ∧ decoded.spentOutput index = .ok spent ∧
+    decoded.unsignedTransaction = .ok tx ∧ compiled.witnessScript = some witnessScript ∧
+    (∀ supplied, input.witnessScript = some supplied → supplied = witnessScript) ∧
+    (∀ supplied, input.redeemScript = some supplied → compiled.redeemScript = some supplied) ∧
+    spent.scriptPubKey = compiled.scriptPubKey ∧ checkSaneSurface .p2wsh fragment = .ok sane ∧
+    satisfyFinal sane.checked.fragment (witnessV0Env config tx index input witnessScript spent.amount) =
+      some arguments ∧ final.witness = arguments ++ [witnessScript] ∧
+    final.scriptSig = (compiled.redeemScript.map pushData).getD ByteArray.empty ∧
+    verifyWitnessV0Final config tx index compiled final spent.amount = .ok ()
+
+theorem finalizeWitnessV0_verified {config decoded index input descriptor fragment final}
     (finalized : finalizeWitnessV0 config decoded index input descriptor fragment = .ok final) :
-    ∃ compiled spent tx witnessScript sane arguments,
-      compileOutputDescriptor descriptor = .ok compiled ∧
-      decoded.spentOutput index = .ok spent ∧
-      decoded.unsignedTransaction = .ok tx ∧
-      compiled.witnessScript = some witnessScript ∧
-      spent.scriptPubKey = compiled.scriptPubKey ∧
-      checkSaneSurface .p2wsh fragment = .ok sane ∧
-      satisfyFinal sane.checked.fragment
-        (witnessV0Env config tx index input witnessScript spent.amount) = some arguments ∧
-      final.witness = arguments ++ [witnessScript] ∧
-      final.scriptSig = (compiled.redeemScript.map pushData).getD ByteArray.empty ∧
-      verifyWitnessV0Final config tx index compiled final spent.amount = .ok () := by
+    WitnessV0FinalVerified config decoded index input descriptor fragment final := by
   unfold finalizeWitnessV0 prepareFinalization checkFinalizerOutput at finalized
   cases hc : (compileDescriptor descriptor).mapError FinalizeError.role with
   | error error => simp [hc, bind, Except.bind] at finalized
@@ -240,7 +243,19 @@ theorem finalizeWitnessV0_spec {config : FinalizerConfig} {decoded : DecodedPsbt
             have scriptEq : spent.scriptPubKey = compiled.scriptPubKey := by simpa using agree
             split at finalized
             · simp [throw, throwThe, MonadExceptOf.throw] at finalized
-            · cases hn : (checkSaneSurface .p2wsh fragment).mapError FinalizeError.notSane with
+            · rename_i scriptsAgree
+              letI : LawfulBEq ByteArray := {
+                eq_of_beq {a b} h := ByteArray.ext (eq_of_beq (a := a.data) (b := b.data) h)
+                rfl {a} := show (a.data == a.data) = true from BEq.rfl }
+              have witnessEq (supplied) (present : input.witnessScript = some supplied) :
+                  supplied = witnessScript := by
+                simp [present, bne] at scriptsAgree
+                exact scriptsAgree.1
+              have redeemEq (supplied) (present : input.redeemScript = some supplied) :
+                  compiled.redeemScript = some supplied := by
+                simp [present, bne] at scriptsAgree
+                exact scriptsAgree.2
+              cases hn : (checkSaneSurface .p2wsh fragment).mapError FinalizeError.notSane with
               | error error => simp [hn] at finalized
               | ok sane =>
                 have saneEq := mapError_ok hn
@@ -256,7 +271,27 @@ theorem finalizeWitnessV0_spec {config : FinalizerConfig} {decoded : DecodedPsbt
                     simp only [verified, Except.ok.injEq] at finalized
                     subst finalized
                     exact ⟨compiled, spent, tx, witnessScript, sane, arguments, compiledEq, spentEq,
-                      txEq, hw, scriptEq, saneEq, generated, rfl, rfl, verified⟩
+                      txEq, hw, witnessEq, redeemEq, scriptEq, saneEq, generated, rfl, rfl, verified⟩
+
+theorem finalizeWitnessV0_spec {config : FinalizerConfig} {decoded : DecodedPsbt} {index : Nat}
+    {input : InputFields} {descriptor : OutputDescriptor} {fragment : SurfaceFragment}
+    {final : FinalInput}
+    (finalized : finalizeWitnessV0 config decoded index input descriptor fragment = .ok final) :
+    ∃ compiled spent tx witnessScript sane arguments,
+      compileOutputDescriptor descriptor = .ok compiled ∧
+      decoded.spentOutput index = .ok spent ∧
+      decoded.unsignedTransaction = .ok tx ∧
+      compiled.witnessScript = some witnessScript ∧
+      spent.scriptPubKey = compiled.scriptPubKey ∧
+      checkSaneSurface .p2wsh fragment = .ok sane ∧
+      satisfyFinal sane.checked.fragment
+        (witnessV0Env config tx index input witnessScript spent.amount) = some arguments ∧
+      final.witness = arguments ++ [witnessScript] ∧
+      final.scriptSig = (compiled.redeemScript.map pushData).getD ByteArray.empty ∧
+      verifyWitnessV0Final config tx index compiled final spent.amount = .ok () := by
+  obtain ⟨compiled, spent, tx, script, sane, arguments, hc, hs, ht, hw, _, _, rest⟩ :=
+    finalizeWitnessV0_verified finalized
+  exact ⟨compiled, spent, tx, script, sane, arguments, hc, hs, ht, hw, rest⟩
 
 /-- Under the existing satisfaction-environment contracts, the witness-v0
 finalizer's arguments are accepted by the witness script's Miniscript under
