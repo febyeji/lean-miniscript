@@ -3,9 +3,9 @@ import Lean
 namespace LeanMiniscript.Bitcoin.Secp256k1
 
 /-! Executable affine secp256k1 operations for public-input verification.
-These follow the BIP340 reference algorithm. No curve-correctness theorem or
-constant-time signing interface is claimed. Callers of point operations must
-supply canonical on-curve coordinates; `liftX` enforces that at byte boundaries.
+These follow the BIP340 reference algorithm. Callers of point operations
+supply canonical on-curve coordinates. `Secp256k1AffineProofs` relates the
+implementation to operations in the coordinate ring.
 -/
 
 def field : Nat := 0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f
@@ -30,7 +30,7 @@ def powMod (base exponent modulus : Nat) : Nat :=
 termination_by exponent
 decreasing_by omega
 
-private def sub (a b : Nat) : Nat := (a % field + field - b % field) % field
+def sub (a b : Nat) : Nat := (a % field + field - b % field) % field
 
 def pointAdd (a b : Point) : Point :=
   match a, b with
