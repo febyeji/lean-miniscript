@@ -66,6 +66,7 @@ import LeanMiniscript.Extraction.RefInterpProofs
 import LeanMiniscript.Extraction.TaprootBytesProofs
 import LeanMiniscript.Extraction.TaprootProofs
 import LeanMiniscript.Extraction.TaprootTransactionProofs
+import LeanMiniscript.Extraction.TaprootScriptPathProofs
 import LeanMiniscript.Extraction.TransactionVerificationProofs
 import LeanMiniscript.Extraction.TapscriptFrameRecovery
 import LeanMiniscript.Extraction.TapscriptThresholdRecovery
