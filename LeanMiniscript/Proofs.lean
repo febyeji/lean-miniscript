@@ -72,6 +72,7 @@ import LeanMiniscript.Extraction.LegacySignatureDeletionProofs
 import LeanMiniscript.Extraction.Bip340TransactionProofs
 import LeanMiniscript.Bitcoin.Secp256k1AffineProofs
 import LeanMiniscript.Extraction.EcdsaTransactionProofs
+import LeanMiniscript.Bitcoin.StrictDerScalarProofs
 import LeanMiniscript.Extraction.TransactionVerificationProofs
 import LeanMiniscript.Extraction.TapscriptFrameRecovery
 import LeanMiniscript.Extraction.TapscriptThresholdRecovery

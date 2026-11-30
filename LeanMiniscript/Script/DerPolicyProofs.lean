@@ -5,7 +5,7 @@ namespace LeanMiniscript.Script.DerPolicy
 
 open Bitcoin Bitcoin.Secp256k1
 
-/-- The tag, sign and minimality rules for a positive DER INTEGER.
+/-- The tag, sign and minimality rules for a nonnegative DER INTEGER.
 The sign-protecting zero is permitted exactly when the next byte needs it. -/
 def IntegerAt (sig : ByteArray) (tag len : Nat) : Prop :=
   sig[tag]! = 2 ∧ len ≠ 0 ∧ sig[tag+2]! &&& 0x80 = 0 ∧

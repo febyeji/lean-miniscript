@@ -165,6 +165,12 @@ and the 32 PSBT CLI cases are executable regression checks.
    [DER policy](../LeanMiniscript/Script/DerPolicyProofs.lean),
    [SEC and ECDSA](../LeanMiniscript/Bitcoin/EcdsaProofs.lean),
    [transaction checks](../LeanMiniscript/Extraction/EcdsaTransactionProofs.lean).
+   Under BIP66, `StrictDer.parseLaxDER_eq` recovers the positional R and S
+   values after stripping the hash-type byte. It returns (0,0) if either
+   reaches the order. `StrictDer.verify_iff` states the verification
+   equation directly in terms of those two payloads and `low_iff_parsed`
+   relates LOW_S to the actual parsed scalar.
+   [Strict scalar recovery](../LeanMiniscript/Bitcoin/StrictDerScalarProofs.lean).
 
 ## Next proof steps
 
@@ -175,7 +181,7 @@ and the 32 PSBT CLI cases are executable regression checks.
 2. **Permissive DER compatibility (medium, rank 8).** Characterize the
    scalar pair returned by Core's historical lax parser on every byte
    string, including long-form lengths, ignored trailing bytes, leading
-   zeros and overflow. Connect it to the strict policy's scalar values.
+   zeros and overflow. Strictly encoded inputs are covered.
 3. **Hash and wire primitives (large, rank 8).** Prove the shared SHA256
    primitive against its compression and padding specification, then
    derive tagged and double hashes. Check CompactSize and transaction-field
