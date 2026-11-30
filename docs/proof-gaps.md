@@ -137,12 +137,27 @@ and the 32 PSBT CLI cases are executable regression checks.
    [transaction checker proofs](../LeanMiniscript/Extraction/Bip340TransactionProofs.lean),
    [BIP340](https://bips.dev/340/).
 
+## Round 4 results
+
+1. **secp256k1 arithmetic (partial, rank 8).** `powMod_eq` proves binary
+   modular exponentiation for all natural bases, exponents and moduli.
+   `pointAdd_encode` and `pointMul_eq_iff` relate the executable arithmetic
+   to chord and tangent formulas and binary scalar multiplication in
+   `Fin field`. The generator and every parsed BIP340 key satisfy the cubic.
+   `schnorr_iff` states verification using these operations. The slope
+   denominators use the specified Fermat exponent. `sum_onCurve` proves a
+   finite sum stays on the cubic when that power inverts its denominator.
+   Field primality, its
+   inverse law, global curve closure, associativity, lift uniqueness and
+   the subgroup order remain open.
+   [Affine proofs](../LeanMiniscript/Bitcoin/Secp256k1AffineProofs.lean).
+
 ## Next proof steps
 
-1. **Elliptic-curve arithmetic (large, rank 8).** Relate affine addition,
-   scalar multiplication and modular exponentiation to secp256k1 field and
-   group operations. Prove the even-Y lift is unique and the subgroup order
-   justifies representing −eP by (n−e)P.
+1. **Elliptic-curve group laws (large, rank 8).** Prove the coordinate
+   modulus prime, justify division in the slope formulas, and establish
+   global curve closure and associativity. Prove the even-Y lift is unique
+   and the subgroup order justifies representing −eP by (n−e)P.
 2. **Concrete ECDSA checker (large, rank 8).** Specify DER and public-key
    parsing and the ECDSA verification equation. Connect signature outcomes
    to the BASE and BIP143 transaction digests, preserving flag-dependent
