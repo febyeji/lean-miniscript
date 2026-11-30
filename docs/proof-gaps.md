@@ -115,11 +115,16 @@ and the 32 PSBT CLI cases are executable regression checks.
    recognizers and the witness-program verifier with the translation.
    `nativeTaproot_iff` connects the native transaction verdicts to this judgment.
    [Boundary rules and proofs](../LeanMiniscript/Extraction/VerifyScriptBoundaryProofs.lean).
-2. **Legacy signature deletion (medium, part of rank 8's signing inputs).**
-   Specify FindAndDelete on the post-CODESEPARATOR suffix at decoded opcode
-   boundaries. Connect CHECKSIG and CHECKMULTISIG to the BASE serializer,
-   including repeated signatures and the CONST_SCRIPTCODE error. The
-   rank 4 result starts with the scriptCode delivered by those opcodes.
+2. **Legacy signature deletion (proved).** `LegacyDeletion.coreFindAndDelete_eq`
+   matches a byte-boundary specification for every needle, including the
+   empty needle and an undecodable suffix. `removeSignatures_eq` covers
+   multiple occurrences and repeated signatures. `transactionCheck_afterDeletion`
+   connects active BASE CHECKSIG, CHECKMULTISIG and their VERIFY forms to
+   the rank 4 signing fields or the earlier CONST_SCRIPTCODE error.
+   `runtimeStep_afterDeletion` orders the operation charge, the deletion
+   check and the opcode run using those signing fields. It takes the reached
+   opcode's post-separator offset and decoded frame.
+   [Deletion and signing proofs](../LeanMiniscript/Extraction/LegacySignatureDeletionProofs.lean).
 3. **Concrete signature checkers, rank 8 (large).** Start with the BIP340
    x-only key and signature parsing rules and the Schnorr verification
    equation, then connect them to the transaction-backed Taproot checker

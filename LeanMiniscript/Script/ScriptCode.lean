@@ -32,7 +32,8 @@ def readCoreRawInstruction (bytes : ByteArray) (offset : Nat) :
   if begin + size > bytes.size then throw .badOpcode
   return ⟨opcode, bytes.extract begin (begin + size), begin + size⟩
 
-private def findAndDeleteLoop (bytes needle : ByteArray) :
+/-- Accumulator loop of the executable BASE scriptCode deletion. -/
+def findAndDeleteLoop (bytes needle : ByteArray) :
     Nat → Nat → ByteArray → Nat → ByteArray × Nat
   | 0, offset, result, count => (result ++ bytes.extract offset bytes.size, count)
   | fuel + 1, offset, result, count =>
