@@ -563,7 +563,7 @@ def unsignedSat (child : CandidatePair) : Bool :=
 
 /-- Stable sort key for the signed choices. Prefer usable satisfactions with an
     unavailable dissatisfaction, then minimize the extra serialized witness cost. -/
-private def thresholdWeight (sat : SatisfactionCandidate) (dsat : CandidateResult) :
+def thresholdWeight (sat : SatisfactionCandidate) (dsat : CandidateResult) :
     Nat × Int :=
   match dsat with
   | .impossible => (if sat.status == .usable then 0 else 2, 0)
