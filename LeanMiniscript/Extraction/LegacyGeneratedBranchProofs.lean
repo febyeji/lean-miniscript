@@ -134,11 +134,9 @@ inductive KeyBranchProgram : CoreFragment → Bool → Prop where
       (tail : ∀ w (m : w ∈ xs), KeyBranchProgram ((keyThresholdBody w).get (wrapped w m)) true) :
       KeyBranchProgram (.thresh k (x :: xs)) true
 
-theorem thresholdChildMem {k xs x child} (m : child ∈ x :: xs) :
-    ∀ e ∈ compileConcrete child, e ∈ compileConcrete (.thresh k (x :: xs)) := by
+theorem thresholdChildPrefix {xs x child} (m : child ∈ x :: xs) :
+    ∀ e ∈ compileConcrete child, e ∈ compileThreshWithKeyHash concreteKeyHash (x :: xs) := by
   intro e he
-  change e ∈ (compileConcrete x ++ compileThreshTailWithKeyHash concreteKeyHash xs) ++ _
-  apply List.mem_append_left
   rcases List.mem_cons.mp m with rfl | hm
   · exact List.mem_append_left _ he
   · apply List.mem_append_right
@@ -150,6 +148,10 @@ theorem thresholdChildMem {k xs x child} (m : child ∈ x :: xs) :
       rcases List.mem_cons.mp hm with rfl | h
       · exact List.mem_append_left _ (List.mem_append_left _ he)
       · exact List.mem_append_right _ (ih h)
+
+theorem thresholdChildMem {k xs x child} (m : child ∈ x :: xs) :
+    ∀ e ∈ compileConcrete child, e ∈ compileConcrete (.thresh k (x :: xs)) :=
+  fun e h => List.mem_append_left _ (thresholdChildPrefix m e h)
 
 private theorem wrappedBody {w child} (h : keyThresholdBody w = some child) :
     w = .a child ∨ ∃ k, child = .c (.pk_k k) ∧ w = .s child := by
