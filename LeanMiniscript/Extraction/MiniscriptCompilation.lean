@@ -68,7 +68,7 @@ namespace LeanMiniscript.Extraction
 open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
 
 /-- The serialized fragment and the digest widths on its PKH compiler inputs. -/
-def CompiledScriptBytes (fragment : CoreFragment) (bytes : ByteArray) : Prop :=
+def CompiledScriptBytes [PrimitiveModel] (fragment : CoreFragment) (bytes : ByteArray) : Prop :=
   serializeScript (compile fragment) = .ok bytes ∧
     ∀ k ∈ fragment.keyHashInputs, (modelKeyHash k).size = 20
 
@@ -120,7 +120,7 @@ def compiledScriptContext (context : ScriptContext) (ctx : TxContext) (bytes : B
 * `env` has the transaction context Core gives `bytes`
   (`compiledScriptContext`);
 * the oracle Core uses for `bytes` refines the model's cryptography. -/
-def CompiledScriptRun (context : ScriptContext) (env : SatEnv)
+def CompiledScriptRun [PrimitiveModel] (context : ScriptContext) (env : SatEnv)
     (flags : CoreVerificationFlags) (ctx : TxContext)
     (oracles : SignatureVersion → ByteArray → CryptoOracle) (bytes : ByteArray) : Prop :=
   flags.witness = true ∧ (context = .tapscript → flags.taproot = true) ∧
@@ -141,7 +141,7 @@ after seeing the satisfaction `arguments`, with signatures checked under
   `arguments`;
 * an item of `other` whose HASH160 is that of a key of `fragment` is that
   key. -/
-def ThirdPartyWitness (fragment : CoreFragment) (txCtx : TxContext)
+def ThirdPartyWitness [PrimitiveModel] (fragment : CoreFragment) (txCtx : TxContext)
     (arguments other : Witness) : Prop :=
   let valid := fun (item : StackElement) (key : PubKey) =>
     verifySigFor checkSig checkSchnorrSig txCtx item key.bytes = true
@@ -157,14 +157,14 @@ def ThirdPartyWitness (fragment : CoreFragment) (txCtx : TxContext)
     a third party that opens a lock of the fragment is the environment's
     preimage for that lock. The same bytes may serve several roles when the
     corresponding lookups agree. -/
-def LocalHashSlotRecovery (fragment : CoreFragment) (env : SatEnv)
+def LocalHashSlotRecovery [PrimitiveModel] (fragment : CoreFragment) (env : SatEnv)
     (arguments : Witness) : Prop :=
   ∀ item ∈ arguments, ThirdPartyWitness fragment env.txCtx arguments [item] →
     ∀ lock ∈ fragment.hashLocks, lock.Matches item → env.preimageFor lock = some item
 
 /-- A reusable preimage published by this spend cannot pass an encoded
     signature check for any key of the fragment under the spend's flags. -/
-def LocalPreimageSignatureDisjoint (fragment : CoreFragment) (env : SatEnv)
+def LocalPreimageSignatureDisjoint [PrimitiveModel] (fragment : CoreFragment) (env : SatEnv)
     (flags : ScriptFlags) (arguments : Witness) : Prop :=
   ∀ item ∈ arguments, ThirdPartyWitness fragment env.txCtx arguments [item] →
     (∃ lock ∈ fragment.hashLocks, env.preimageFor lock = some item) →

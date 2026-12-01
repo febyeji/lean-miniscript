@@ -806,6 +806,18 @@ the slot and role checks used by `transaction_unique`.
 [Compiled transaction obligations](../LeanMiniscript/Extraction/CompiledOracleTraceProofs.lean),
 [material checks](../LeanMiniscript/Extraction/WitnessMaterialProofs.lean).
 
+With the transaction oracle selected as the relational model,
+`NativeTransaction.compiledBytes` derives the PKH width and serialization
+from the concrete compiler. `generatorMaterial` turns the finite transaction
+check into `SatEnv.Sound` and encoding soundness for the restricted
+environment, preserving both candidate rows. `ThirdPartyKnowledge.witness`
+derives the witness contract from signature reuse and key binding, secrecy
+for undisclosed lock openings, and second-preimage assumptions for disclosed
+openings and key hashes. The hash-slot and P2WSH signature-role checks use
+the same provider and oracle. These material and compilation theorems apply
+before the compiled-spend execution and recovery inductions.
+[Native transaction material](../LeanMiniscript/Extraction/NativeTransactionMaterialProofs.lean).
+
 ## Next proof steps
 
 1. **Reached transaction primitives (rank 8).** Each ECDSA, Schnorr and

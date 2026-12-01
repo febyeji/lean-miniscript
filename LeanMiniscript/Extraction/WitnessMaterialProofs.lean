@@ -75,6 +75,10 @@ def thirdPartyCheck (o : CryptoOracle) (ctx : TxContext) (root : CoreFragment)
     (root.hashLocks.all fun l => !opens o l b || disclosed args b) &&
     (root.keys.all fun k => decide (o.hash160 b ≠ o.hash160 k.bytes ∨ b = k.bytes))
 
+section
+
+variable [PrimitiveModel]
+
 /-- The minimum pointwise correspondence needed to transfer the material
 checks to the existing abstract witness contract. -/
 structure AgreesOn (o : CryptoOracle) (ctx : TxContext) (root : CoreFragment) (items : Witness) : Prop where
@@ -243,6 +247,8 @@ theorem disjoint_of_nonDER {env : SatEnv} {root args f}
     rw [DerPolicy.check_eq]
     simp [width, enforced, invalid]
   simp [checkSigWithEncoding, checkSigEncodingFor, version, checkECDSAEncoding, rejected, bind, Except.bind]
+
+end
 
 /-- Fixed-input non-malleability with executable third-party, slot and
 signature-role checks. The compiled-run contract supplies agreement with

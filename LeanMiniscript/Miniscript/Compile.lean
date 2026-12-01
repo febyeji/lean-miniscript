@@ -143,19 +143,21 @@ def compileThreshTailWithKeyHash
         compileThreshTailWithKeyHash keyHash fragments
 end
 
-/-- Abstract key-HASH160 boundary used by the formal compiler. -/
+variable [PrimitiveModel]
+
+/-- HASH160 of the serialized key under the selected Script primitives. -/
 def modelKeyHash (key : PubKey) : Hash160 :=
   Hash160.ofBytes (hash160 key.bytes)
 
-/-- Formal compiler instantiated with the model's abstract HASH160 operation. -/
+/-- Compile with the selected model's HASH160 operation. -/
 def compile : CoreFragment → Script :=
   compileWithKeyHash modelKeyHash
 
-/-- Compile threshold children with the model's abstract HASH160 operation. -/
+/-- Compile threshold children with the selected HASH160 operation. -/
 def compileThresh : List CoreFragment → Script :=
   compileThreshWithKeyHash modelKeyHash
 
-/-- Compile threshold tails with the model's abstract HASH160 operation. -/
+/-- Compile threshold tails with the selected HASH160 operation. -/
 def compileThreshTail : List CoreFragment → Script :=
   compileThreshTailWithKeyHash modelKeyHash
 
