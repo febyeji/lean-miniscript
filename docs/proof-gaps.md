@@ -233,37 +233,57 @@ and the 32 PSBT CLI cases are executable regression checks.
    [DER grammar and proofs](../LeanMiniscript/Bitcoin/LaxDerProofs.lean),
    [pinned Core parser](https://github.com/bitcoin/bitcoin/blob/f13ae519de94394314cd63a27924b0998ac65d45/src/pubkey.cpp).
 
+## Round 6
+
+1. **Proof-only Mathlib dependency.** The checked Lucas certificates imply
+   Mathlib's `Nat.Prime` for p and n. CI checks the executable facade and
+   the four CLI import closures for Mathlib. The axiom audit selects each
+   declaration by its project module and checks the axioms of the entire
+   proof term, including lemmas imported from Mathlib.
+   [Prime bridge](../LeanMiniscript/Bitcoin/Secp256k1MathlibProofs.lean),
+   [runtime import check](../scripts/runtime_imports.lean).
+2. **Affine group (rank 8, proved).** Every finite point on the cubic is
+   nonsingular because its y coordinate is nonzero and p is odd.
+   `coordinates_add` matches every branch of the Weierstrass group law.
+   `affine_add_assoc` proves associativity on all on-curve triples,
+   including infinity. `multiple_iff` and `pointMul_group` identify the
+   binary chain and executable multiplication with the group action.
+   [Group transfer and checker equations](../LeanMiniscript/Bitcoin/Secp256k1GroupProofs.lean).
+3. **Generator order and cofactor (rank 8, proved).** The nonzero generator
+   is killed by n, so its order divides the certified prime n and equals
+   n. Encoding a finite point by x and the parity of y bounds the number
+   of group elements by 2p+1 < 3n. A group of even order would have a
+   point of order two, whose y would have to vanish. Thus the only
+   possible multiple of n is n itself. `card_curve` and `generator_spans`
+   give cofactor one and membership for every parsed BIP340 and SEC key.
+   Schnorr verification now uses sG − eP, and ECDSA uses inversion in
+   `ZMod order`. These equations apply to the transaction checkers for
+   BASE, witness v0, Taproot key path and current-version Tapscript keys.
+   [Order and signature equations](../LeanMiniscript/Bitcoin/Secp256k1SubgroupProofs.lean),
+   [transaction checker specializations](../LeanMiniscript/Extraction/GroupSignatureProofs.lean).
+
 ## Next proof steps
 
-1. **Curve group and subgroup order (large, rank 8).** Prove
-   associativity and identify binary multiplication with the resulting
-   group action. Then nG = O, G ≠ O and primality give exact generator
-   order. To extend the result to every parsed key, bound the number of
-   points by 2p+1 and use the absence of a finite point with y = 0 to
-   exclude even group order. This would justify (n−e)P as −eP directly.
+1. **Compiled transaction witness material (rank 8, large).** Specialize
+   the compiled-spend recovery premises to the transaction-bound signing
+   equations and verified hash functions. The current `RefinesModel`
+   premise requires pointwise equality with the abstract signature
+   checkers for every signature, key and hash. A transaction-specific
+   proof can state the checks reached by the compiled script and which
+   signatures and preimages the supplier must provide. The non-malleability
+   theorem also has explicit assumptions about third-party material.
+   [Compiled-spend premises](../LeanMiniscript/Extraction/MiniscriptCompilation.lean),
+   [oracle refinement](../LeanMiniscript/Script/CryptoOracle.lean).
+2. **Legacy/bare and P2SH Miniscript (rank 9, large).** Extend the
+   compiler contexts and generated scriptSig/redeem witnesses, then prove
+   satisfaction, dissatisfaction, non-malleability and resource bounds
+   for those targets.
+3. **Transaction and block sigop cost (rank 10, large).** Specify counting
+   in scriptPubKeys, redeem scripts and witness programs. Lift those
+   counts to transactions and blocks for a scope beyond per-input
+   VerifyScript.
 
-   Two routes remain open. The estimates count independently reviewable
-   PRs through exact generator order and subgroup membership for every key.
-
-   - **Mathlib Weierstrass group (large, estimated 2–3 PRs).** With
-     approval for a pinned proof dependency, map the nonsingular points
-     of y² = x³ + 7 to Mathlib's affine group over `ZMod p`. Prove that
-     the map preserves all addition branches and the binary scalar chain.
-     Transfer associativity, then use finite-group cardinality and the
-     point bound above to identify the subgroup. The first PR would also
-     measure the build and kernel replay cost of the new imports.
-     [Mathlib affine group at Lean v4.32.0](https://github.com/leanprover-community/mathlib4/blob/81a5d257c8e410db227a6665ed08f64fea08e997/Mathlib/AlgebraicGeometry/EllipticCurve/Affine/Point.lean)
-   - **Existing dependencies (very large, estimated 4–6 PRs).** Prove
-     associativity for ordinary secants, then handle tangents, vertical
-     lines and infinity using the certified field inverses. Connect
-     binary multiplication to repeated addition. Prove the cyclic
-     subgroup and counting lemmas needed to deduce exact order and
-     membership. The exceptional addition cases are the largest unknown
-     in this estimate.
-
-2. **Legacy/P2SH compiler targets (rank 9).** Extend the compiler and
-   satisfaction obligations to these targets before claiming coverage
-   beyond witness v0 and Tapscript.
-3. **Transaction and block sigop cost (rank 10).** Extend the present
-   Script-verification scope with transaction-level counting and block
-   aggregation.
+Rank 7's first-error decision relation is proved on Core-admissible flags.
+It shares the byte recognizers and witness-program verifier with the Core
+translation. Independently specifying these shared premises would extend
+the boundary comparison. [Boundary proof](../LeanMiniscript/Extraction/VerifyScriptBoundaryProofs.lean).
