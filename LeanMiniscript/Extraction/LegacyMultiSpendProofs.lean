@@ -1,4 +1,5 @@
 import LeanMiniscript.Extraction.LegacySpendObligations
+import LeanMiniscript.Extraction.LegacyExecutionFrameProofs
 import LeanMiniscript.Miniscript.SatisfactionGeneratedProofs.Multisig
 import LeanMiniscript.Extraction.BoundaryByteProofs
 
@@ -204,12 +205,11 @@ private def frame (k : Nat) (keys : List PubKey) (s : Stack) : CheckMultiSigOper
   {pubkeys := (keys.map PubKey.bytes).reverse, signatures := s.take k,
    dummy := (s.drop k).head?, rest := (s.drop k).tail}
 
-private theorem decode_frame {k keys t} (c : Compiled t (.multi k keys)) (s : Stack) (f : ScriptFlags) :
+private theorem decode_frame {k : Nat} {keys : List PubKey}
+    (threshold : k ≤ keys.length) (keyBound : keys.length ≤ 20) (s : Stack) (f : ScriptFlags) :
     decodeCheckMultiSigOperands f
       (scriptNat keys.length :: (keys.map PubKey.bytes).reverse ++ scriptNat k :: s) =
     if s.length < k then .error .stackUnderflow else .ok (frame k keys s) := by
-  have keyBound := (multi_params c).2.2.1
-  have threshold := (multi_params c).2.1
   have nd := decodeScriptNum_scriptNat_multi_count keys.length f keyBound
   have kd := decodeScriptNum_scriptNat_multi_count k f (threshold.trans keyBound)
   have keyInt : ¬(20 : Int) < keys.length := by omega
@@ -254,7 +254,7 @@ private theorem lastOpcode {t k keys} (c : Compiled t (.multi k keys)) (s : Stac
     dsimp [ops, frame]
     simp
     omega
-  have decoded := decode_frame c s f.script
+  have decoded := decode_frame (multi_params c).2.1 (multi_params c).2.2.1 s f.script
   by_cases under : s.length < k
   · simp [under] at decoded
     simp +decide [evaluateScriptCodeRuntime, runtimeStep, chargeOperations, chargedOperationCount, opcodeKeyCount,
@@ -307,5 +307,82 @@ theorem execute_multi {t k keys} (c : Compiled t (.multi k keys)) (f : CoreVerif
   split
   · rfl
   · exact lastOpcode c s f ctx o (by omega)
+
+private theorem Pushes.segment {code vals} (pushes : Pushes code vals) {t root} (s : Spend t root)
+    (st : RuntimeState) (active : st.conditions.all id = true)
+    (room : st.stack.length + st.altStack.length + vals.length ≤ 1000) :
+    runSegment ⟨s.oracles .base, s.compiled.bytes⟩ s.flags.script s.context code st =
+      .ok {st with stack := vals.reverse ++ st.stack} := by
+  induction pushes generalizing st with
+  | nil => simp [runSegment]
+  | data width _ ih | number width _ ih =>
+    have stepRoom : ¬1000 < st.stack.length + 1 + st.altStack.length := by simp at room; omega
+    have small := Nat.not_lt.mpr (width.le.trans (by decide : 76 ≤ 520))
+    simp only [List.length_cons] at room
+    simp [runSegment, runtimeStep, chargeOperations, ScriptCodeOracles.forStep, removeSignatures,
+      runtimeInstruction, executeRuntimeElement, ScriptElement.pushSize, ScriptElement.underTimelockFlags,
+      prepareValidationWeight, evaluate, checkRuntimeStack, active, stepRoom, small, maxStackSize,
+      maxScriptElementSize, bind, Except.bind, pure, Except.pure]
+    apply ih <;> first | exact active | (simp; omega)
+
+/-- An active multisig child consumes its signatures and historical dummy
+above both protected stacks. The BASE charge includes every public key,
+also when the compiler fuses the trailing VERIFY. -/
+theorem BaseFrame.multi {t root} (s : Spend t root) {k : Nat} {keys : List PubKey}
+    (allowed : fragmentAllowed (.multi k keys) = true) (sigs : Stack) (count : sigs.length = k)
+    (value verify : Bool) (verified : verify = true → value = true)
+    (clean : removeSignatures s.compiled.bytes sigs = (s.compiled.bytes, 0))
+    (matchKeys : checkMultiSigFor (s.oracles .base s.compiled.bytes).checkSig s.flags.script s.context
+      sigs (keys.map PubKey.bytes).reverse = .ok value)
+    (nullFail : value = true ∨ nullFailSatisfied s.flags.script sigs) :
+    BaseFrame s (compileConcrete (if verify then .v (.multi k keys) else .multi k keys))
+      (sigs ++ [falseElement]) (if verify then [] else [boolToElement value])
+      (1 + keys.length) (k + keys.length + 3) := by
+  obtain ⟨_, threshold, bound, valid⟩ : 1 ≤ k ∧ k ≤ keys.length ∧ keys.length ≤ 20 ∧
+      ∀ j ∈ keys, KeyEncoding.validatePublicKey j.bytes = true := by simpa [fragmentAllowed, and_assoc] using allowed
+  have packed : Pushes (multiPrefix k keys) (literals k keys) :=
+    .number (countSize (threshold.trans bound)) (keysPush (.number (countSize bound) .nil) valid)
+  have code : compileConcrete (.multi k keys) = multiPrefix k keys ++ [.op .OP_CHECKMULTISIG] := by
+    simp [compileConcrete, compileWithKeyHash, multiPrefix, List.append_assoc]
+  have layout : compileConcrete (if verify then .v (.multi k keys) else .multi k keys) =
+      multiPrefix k keys ++ [.op (if verify then .OP_CHECKMULTISIGVERIFY else .OP_CHECKMULTISIG)] := by
+    cases verify with
+    | false => exact code
+    | true =>
+      change compileVerify (compileConcrete (.multi k keys)) = _
+      rw [code, compileVerify_append_singleton]
+      rfl
+  intro st active room fits
+  let args := sigs ++ falseElement :: st.stack
+  let input := scriptNat keys.length :: (keys.map PubKey.bytes).reverse ++ scriptNat k :: args
+  let operands : CheckMultiSigOperands := ⟨(keys.map PubKey.bytes).reverse, sigs, some falseElement, st.stack⟩
+  have pushes := packed.segment s {st with stack := args} active (by simp [args, literals, count]; omega)
+  have pushed : (literals k keys).reverse ++ args = input := by simp [literals, input, List.reverse_append, List.append_assoc]
+  have dec : decodeCheckMultiSigOperands s.flags.script input = .ok operands := by
+    rw [show input = _ from rfl, decode_frame threshold bound args s.flags.script]
+    simp [args, frame, operands, ← count, -List.head?_drop, -List.tail_drop]
+  have dummy : checkMultiSigDummy s.flags.script (some falseElement) = .ok () := by
+    simp [checkMultiSigDummy, nullDummySatisfied, stackElementEq, falseElement]
+  have nd := decodeScriptNum_scriptNat_multi_count keys.length s.flags.script bound
+  have small : ¬(20 : Int) < keys.length := by omega
+  have budget := Nat.not_lt.mpr fits
+  have stackRoom : ¬1000 < st.stack.length + (1 + st.altStack.length) := by omega
+  rw [layout, runSegment_append]
+  rw [List.append_assoc]
+  change (runSegment _ _ _ _ {st with stack := args}).bind _ = _
+  rw [pushes, pushed]
+  have dec' := dec
+  dsimp only [input] at dec'
+  cases verify <;> simp_all only [Bool.false_eq_true, ↓reduceIte, List.nil_append, List.cons_append]
+  all_goals
+    simp +decide [runSegment, runtimeStep, chargeOperations, chargedOperationCount, opcodeKeyCount, multisigKeyCount,
+      ScriptCodeOracles.forStep, instructionSignatures, runtimeInstruction, executeRuntimeElement,
+      prepareValidationWeight, ScriptElement.underTimelockFlags, evaluate, checkRuntimeStack, input,
+      decodeCheckMultiSigOperandsFor, show s.context.sigVersion = .base from rfl, active, nd, small,
+      maxOpsPerScript, maxPubKeysPerMultiSig, maxStackSize,
+      show ¬(keys.length : Int) < 0 by omega,
+      show ¬201 < st.operationCount + 1 by omega, budget, dec', operands, clean, matchKeys, nullFail, dummy,
+      stackRoom, show ¬1000 < st.stack.length + st.altStack.length by omega, Nat.add_assoc,
+      Except.map, bind, Except.bind, pure, Except.pure]
 
 end LeanMiniscript.Miniscript.Legacy
