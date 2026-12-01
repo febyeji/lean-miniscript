@@ -116,23 +116,14 @@ theorem generated_pk_check {t root} (s : Spend t root) (run : Run s) (k : PubKey
     (member : k ∈ root.keys) (value : Bool) (sig : ByteArray)
     (selected : if value then s.env.signatureFor k = some sig else sig = falseElement) :
     pkCheck s.flags.script s.context s.oracles s.compiled.bytes sig k.bytes = .ok value := by
-  have clean : coreFindAndDelete s.compiled.bytes (coreSignaturePush sig) = (s.compiled.bytes,0) := by
-    cases value
-    · exact run.scriptCode sig (.inl selected)
-    · exact run.scriptCode sig (.inr ⟨k,member,selected⟩)
-  have checked : checkSigWithEncoding (s.oracles .base s.compiled.bytes).checkSig
-      (s.oracles .base s.compiled.bytes).checkSchnorrSig s.flags.script s.context sig k.bytes = .ok value := by
-    cases value with
-    | true =>
-      obtain ⟨valid, enc⟩ := run.signature k member sig selected
-      have ok := (pk_transaction_iff s.tx s.i.val s.amount s.flags.script s.context
-        s.compiled.bytes sig k.bytes).mpr (by simp [clean, valid, enc])
-      simpa [pkCheck, clean, Spend.context, Spend.oracles] using ok
-    | false =>
-      change sig = falseElement at selected
-      subst sig
-      exact checkSigWithEncoding_empty (ctx := s.context) (run.emptyEncoding k member) rfl
-  simpa [pkCheck, clean, Spend.context] using checked
+  cases value with
+  | false =>
+    change sig = falseElement at selected
+    exact selected ▸ run.emptyCheck k member
+  | true =>
+    have clean := run.scriptCode sig (.inr ⟨k, member, selected⟩)
+    obtain ⟨valid, enc⟩ := run.signature k member sig selected
+    exact (pk_transaction_iff ..).mpr (by simp [clean, valid, enc])
 
 /-- A selected transaction signature consumes one slot in a fused guard.
 The final CHECKSIG leaves the Boolean result in place. -/

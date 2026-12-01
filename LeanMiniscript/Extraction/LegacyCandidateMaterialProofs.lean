@@ -38,7 +38,7 @@ theorem checkedOpening_iff {t f} (s : Spend t f) (l : HashLock) (b : ByteArray) 
 /-- Empty signatures and selected nonpreimages are inputs to the negative
 rows. These checks inspect the keys and locks occurring in the fragment. -/
 def Spend.defaultsOK {t f} (s : Spend t f) : Bool :=
-  (coreFindAndDelete s.compiled.bytes (coreSignaturePush falseElement)).2 == 0 &&
+  decide (s.flags.script.constScriptCode = true → (coreFindAndDelete s.compiled.bytes (coreSignaturePush falseElement)).2 = 0) &&
   f.keys.all (fun k => (checkSigEncodingFor s.flags.script .base falseElement k.bytes).isOk) &&
   f.hashLocks.all fun l => let b := s.env.nonPreimageFor l
     b.size == 32 && !WitnessMaterial.opens (s.oracles .base s.compiled.bytes) l b
@@ -52,23 +52,23 @@ theorem checkedEnv_run {t f} (s : Spend t f) (defaults : s.defaultsOK = true)
     (ops : dissatisfactionOpsWithinLimit .p2wsh f = true) :
     Run {s with env := s.checkedEnv} := by
   simp only [Spend.defaultsOK, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, okUnit,
-    Bool.not_eq_true'] at defaults
+    Bool.not_eq_true', decide_eq_true_eq] at defaults
   refine ⟨rfl, admissible, p2sh, locks, keys, mal, ops, ?_, defaults.1.2, ?_, ?_, defaults.2⟩
   · intro k _ sig sel
     have h := (checkedSignature_iff s k sig).mp sel
     exact ⟨h.2.2.2, h.2.1⟩
   · intro sig used
     have zero : (coreFindAndDelete s.compiled.bytes (coreSignaturePush sig)).2 = 0 := by
-      rcases used with rfl | ⟨k,_,sel⟩
-      · exact defaults.1.1
+      rcases used with ⟨rfl, on⟩ | ⟨k,_,sel⟩
+      · exact defaults.1.1 on
       · exact ((checkedSignature_iff s k sig).mp sel).2.2.1
     exact Prod.ext (LegacyDeletion.unchanged_of_zero _ _ zero) zero
   · intro l _ b sel
     exact ((checkedOpening_iff s l b).mp sel).2
 
 theorem defaultsOK_of_run {t f} (s : Spend t f) (run : Run s) : s.defaultsOK = true := by
-  simp only [Spend.defaultsOK, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, okUnit, Bool.not_eq_true']
-  exact ⟨⟨congrArg Prod.snd (run.scriptCode _ (.inl rfl)), run.emptyEncoding⟩, run.nonpreimages⟩
+  simp only [Spend.defaultsOK, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, okUnit, Bool.not_eq_true', decide_eq_true_eq]
+  exact ⟨⟨fun on => congrArg Prod.snd (run.scriptCode _ (.inl ⟨rfl, on⟩)), run.emptyEncoding⟩, run.nonpreimages⟩
 
 /-- Screening preserves the full pair of candidates, including the witness
 bytes, flags and selected threshold rows, for an existing valid run. -/

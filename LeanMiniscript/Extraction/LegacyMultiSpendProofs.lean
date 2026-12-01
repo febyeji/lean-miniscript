@@ -332,8 +332,8 @@ also when the compiler fuses the trailing VERIFY. -/
 theorem BaseFrame.multi {t root} (s : Spend t root) {k : Nat} {keys : List PubKey}
     (allowed : fragmentAllowed (.multi k keys) = true) (sigs : Stack) (count : sigs.length = k)
     (value verify : Bool) (verified : verify = true → value = true)
-    (clean : removeSignatures s.compiled.bytes sigs = (s.compiled.bytes, 0))
-    (matchKeys : checkMultiSigFor (s.oracles .base s.compiled.bytes).checkSig s.flags.script s.context
+    (fixed : s.flags.script.constScriptCode = true → (removeSignatures s.compiled.bytes sigs).2 = 0)
+    (matchKeys : checkMultiSigFor (s.oracles .base (removeSignatures s.compiled.bytes sigs).1).checkSig s.flags.script s.context
       sigs (keys.map PubKey.bytes).reverse = .ok value)
     (nullFail : value = true ∨ nullFailSatisfied s.flags.script sigs) :
     BaseFrame s (compileConcrete (if verify then .v (.multi k keys) else .multi k keys))
@@ -372,6 +372,11 @@ theorem BaseFrame.multi {t root} (s : Spend t root) {k : Nat} {keys : List PubKe
   rw [List.append_assoc]
   change (runSegment _ _ _ _ {st with stack := args}).bind _ = _
   rw [pushes, pushed]
+  obtain ⟨code, countDeleted, deleted⟩ :
+      ∃ code n, removeSignatures s.compiled.bytes sigs = (code, n) := ⟨_, _, rfl⟩
+  rw [deleted] at matchKeys fixed
+  have guard : ¬(0 < countDeleted ∧ s.flags.script.constScriptCode = true) :=
+    fun ⟨pos, on⟩ => (Nat.ne_of_gt pos) (fixed on)
   have dec' := dec
   dsimp only [input] at dec'
   cases verify <;> simp_all only [Bool.false_eq_true, ↓reduceIte, List.nil_append, List.cons_append]
@@ -382,7 +387,7 @@ theorem BaseFrame.multi {t root} (s : Spend t root) {k : Nat} {keys : List PubKe
       decodeCheckMultiSigOperandsFor, show s.context.sigVersion = .base from rfl, active, nd, small,
       maxOpsPerScript, maxPubKeysPerMultiSig, maxStackSize,
       show ¬(keys.length : Int) < 0 by omega,
-      show ¬201 < st.operationCount + 1 by omega, budget, dec', operands, clean, matchKeys, nullFail, dummy,
+      show ¬201 < st.operationCount + 1 by omega, budget, dec', operands, deleted, guard, matchKeys, nullFail, dummy,
       stackRoom, show ¬1000 < st.stack.length + st.altStack.length by omega, Nat.add_assoc,
       Except.map, bind, Except.bind, pure, Except.pure]
 
