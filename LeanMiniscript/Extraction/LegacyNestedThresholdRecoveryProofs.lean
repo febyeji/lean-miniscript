@@ -157,7 +157,7 @@ private theorem signedChildren {fs mods} (mal : HasMalleabilityList .p2wsh fs mo
     obtain ⟨a, b⟩ := Bool.and_eq_true_iff.mp all
     simpa [a] using ih b
 
-private theorem thresholdsExpressive {k fs m} (mal : HasMalleability .p2wsh (.thresh k fs) m)
+theorem threshold_child_modifiers {k fs m} (mal : HasMalleability .p2wsh (.thresh k fs) m)
     (nm : m.nonMalleable = true) {f} (mem : f ∈ fs) :
     ∃ cm, HasMalleability .p2wsh f cm ∧ cm.nonMalleable = true ∧ cm.e = true := by
   obtain ⟨mods, children, n, e, bound⟩ := TapscriptRecovery.ThresholdRun.threshold_malleability_children mal nm
@@ -312,7 +312,7 @@ theorem ClassifiesB.threshold {t root args other k f fs ty} {s : Spend t root}
   have valid : candidateThresholdValid k (f :: fs).length :=
     ⟨by have pos := allowed.1.1.1; omega, allowed.1.1.2, ArithmeticScriptNatSafe.of_lt allowed.1.2⟩
   apply classifyRows run gen reuse policy.strictEnc path valid _ (permittedMember allowed.2)
-    (fun _ h => thresholdsExpressive mal nm h) (.cons firstRow tailRows) count wire
+    (fun _ h => threshold_child_modifiers mal nm h) (.cons firstRow tailRows) count wire
   intro child h
   cases typed with
   | thresh tx _ _ ts shape _ _ =>
@@ -365,12 +365,12 @@ private theorem ThresholdTree.classifies {t root f ty m args other condition} {s
     cases typed with
     | thresh tx _ _ ts shape _ _ =>
       have listOk := (Bool.and_eq_true_iff.mp allowed).2
-      obtain ⟨_, hm, hn, _⟩ := thresholdsExpressive mal nm (.head _)
+      obtain ⟨_, hm, hn, _⟩ := threshold_child_modifiers mal nm (.head _)
       apply ClassifiesB.threshold run gen reuse policy mat path ht mal nm allowed
         (ih ((FragmentPath.of_threshold_member k (.head _) .here).trans path) tx (permittedMember listOk _ (.head _)) hm hn)
       intro c h
       obtain ⟨_, ct, _, _⟩ := TapscriptWitness.threshold_rest_member_type ts shape c h
-      obtain ⟨_, cm, cn, _⟩ := thresholdsExpressive mal nm (.tail f h)
+      obtain ⟨_, cm, cn, _⟩ := threshold_child_modifiers mal nm (.tail f h)
       exact restIH c h ((FragmentPath.of_threshold_member k (List.mem_cons_of_mem f h) .here).trans path)
         ct (permittedMember listOk c (List.mem_cons_of_mem f h)) cm cn
 
