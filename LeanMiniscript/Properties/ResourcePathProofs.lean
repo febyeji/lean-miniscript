@@ -1,3 +1,4 @@
+import LeanMiniscript.Miniscript.CandidateArityProofs
 import LeanMiniscript.Properties.ResourcePathBoundsProofs
 import LeanMiniscript.Miniscript.SatisfactionGeneratedProofs
 import LeanMiniscript.Miniscript.Sane
@@ -403,11 +404,11 @@ private theorem CandidatePair.ChoiceTrace.multiA_witness_length
           simp [Witness.combine, ih prior]
 
 mutual
-private theorem supportsStackPathBounds_of_wellFormed_hasType
+private theorem supportsStackPathBounds_of_arity
     {scriptCtx : ScriptContext} {fragment : CoreFragment} {ty : MiniType}
     {env : SatEnv}
     (typed : HasType scriptCtx fragment ty)
-    (wellFormed : fragment.WellFormed scriptCtx) :
+    (arity : fragment.CandidateArity) :
     SupportsStackPathBounds (satisfactionCandidates fragment env)
       scriptCtx fragment ty := by
   cases typed with
@@ -540,9 +541,9 @@ private theorem supportsStackPathBounds_of_wellFormed_hasType
               StackTraceBound.equalVerify, StackTraceBound.hash,
               StackTraceBound.equal]⟩
   | @and_v first second firstMods secondType firstTyped secondTyped branch =>
-      simp only [CoreFragment.WellFormed] at wellFormed
-      have firstSupported := supportsStackPathBounds_of_wellFormed_hasType (env := env) firstTyped wellFormed.1
-      have secondSupported := supportsStackPathBounds_of_wellFormed_hasType (env := env) secondTyped wellFormed.2.1
+      simp only [CoreFragment.CandidateArity] at arity
+      have firstSupported := supportsStackPathBounds_of_arity (env := env) firstTyped arity.1
+      have secondSupported := supportsStackPathBounds_of_arity (env := env) secondTyped arity.2
       have firstSat := firstSupported.sat
       change (satisfactionCandidates first env).sat.Supports
         (StackTraceSet.BoundsWitnessOffset (stackPathBounds first).sat 0) at firstSat
@@ -570,9 +571,9 @@ private theorem supportsStackPathBounds_of_wellFormed_hasType
               (baseWitnessResultOffset secondType.base))
         simpa using (supportsBoundsCombine firstSat secondDsat).markNonCanonical
   | @and_b first second firstMods secondMods firstTyped secondTyped =>
-      simp only [CoreFragment.WellFormed] at wellFormed
-      have firstSupported := supportsStackPathBounds_of_wellFormed_hasType (env := env) firstTyped wellFormed.1
-      have secondSupported := supportsStackPathBounds_of_wellFormed_hasType (env := env) secondTyped wellFormed.2.1
+      simp only [CoreFragment.CandidateArity] at arity
+      have firstSupported := supportsStackPathBounds_of_arity (env := env) firstTyped arity.1
+      have secondSupported := supportsStackPathBounds_of_arity (env := env) secondTyped arity.2
       have binarySupport : ∀ {left right : CandidateResult}
           {leftSummary rightSummary : StackTraceSet},
           left.Supports (StackTraceSet.BoundsWitnessOffset leftSummary 1) →
@@ -624,9 +625,9 @@ private theorem supportsStackPathBounds_of_wellFormed_hasType
           (CandidateResult.supports_markOvercomplete _ _)).select
           (CandidateResult.supports_markOvercomplete _ _)
   | @or_b first second firstMods secondMods firstTyped firstD secondTyped secondD =>
-      simp only [CoreFragment.WellFormed] at wellFormed
-      have firstSupported := supportsStackPathBounds_of_wellFormed_hasType (env := env) firstTyped wellFormed.1
-      have secondSupported := supportsStackPathBounds_of_wellFormed_hasType (env := env) secondTyped wellFormed.2
+      simp only [CoreFragment.CandidateArity] at arity
+      have firstSupported := supportsStackPathBounds_of_arity (env := env) firstTyped arity.1
+      have secondSupported := supportsStackPathBounds_of_arity (env := env) secondTyped arity.2
       have firstSat := firstSupported.sat
       have firstDsat := firstSupported.dsat
       have secondSat := secondSupported.sat
@@ -686,9 +687,9 @@ private theorem supportsStackPathBounds_of_wellFormed_hasType
               (some StackTraceBound.binary)) 1)
         exact dsatBound
   | @or_c first second firstMods secondMods firstTyped firstD firstUnit secondTyped =>
-      simp only [CoreFragment.WellFormed] at wellFormed
-      have firstSupported := supportsStackPathBounds_of_wellFormed_hasType (env := env) firstTyped wellFormed.1
-      have secondSupported := supportsStackPathBounds_of_wellFormed_hasType (env := env) secondTyped wellFormed.2
+      simp only [CoreFragment.CandidateArity] at arity
+      have firstSupported := supportsStackPathBounds_of_arity (env := env) firstTyped arity.1
+      have secondSupported := supportsStackPathBounds_of_arity (env := env) secondTyped arity.2
       have firstSat := firstSupported.sat
       have firstDsat := firstSupported.dsat
       have secondSat := secondSupported.sat
@@ -719,9 +720,9 @@ private theorem supportsStackPathBounds_of_wellFormed_hasType
           (StackTraceSet.choice leftSummary rightSummary) 0)
       exact supportsBoundsChoice leftBound rightBound
   | @or_d first second firstMods secondMods firstTyped firstD firstUnit secondTyped =>
-      simp only [CoreFragment.WellFormed] at wellFormed
-      have firstSupported := supportsStackPathBounds_of_wellFormed_hasType (env := env) firstTyped wellFormed.1
-      have secondSupported := supportsStackPathBounds_of_wellFormed_hasType (env := env) secondTyped wellFormed.2
+      simp only [CoreFragment.CandidateArity] at arity
+      have firstSupported := supportsStackPathBounds_of_arity (env := env) firstTyped arity.1
+      have secondSupported := supportsStackPathBounds_of_arity (env := env) secondTyped arity.2
       have firstSat := firstSupported.sat
       have firstDsat := firstSupported.dsat
       have secondSat := secondSupported.sat
@@ -768,9 +769,9 @@ private theorem supportsStackPathBounds_of_wellFormed_hasType
           (StackTraceSet.BoundsWitnessOffset rightDsatSummary 1)
         exact rightDsatBound
   | @or_i first second firstType secondType firstTyped secondTyped branch baseEq =>
-      simp only [CoreFragment.WellFormed] at wellFormed
-      have firstSupported := supportsStackPathBounds_of_wellFormed_hasType (env := env) firstTyped wellFormed.1
-      have secondSupported := supportsStackPathBounds_of_wellFormed_hasType (env := env) secondTyped wellFormed.2
+      simp only [CoreFragment.CandidateArity] at arity
+      have firstSupported := supportsStackPathBounds_of_arity (env := env) firstTyped arity.1
+      have secondSupported := supportsStackPathBounds_of_arity (env := env) secondTyped arity.2
       cases firstType with
       | mk firstBase firstMods =>
         cases secondType with
@@ -826,10 +827,10 @@ private theorem supportsStackPathBounds_of_wellFormed_hasType
               (supportsBoundsWithSelector secondDsatCommon falseElement)
   | @andor first second third firstMods secondType thirdType firstTyped firstD
       firstUnit secondTyped thirdTyped branch baseEq =>
-      simp only [CoreFragment.WellFormed] at wellFormed
-      have firstSupported := supportsStackPathBounds_of_wellFormed_hasType (env := env) firstTyped wellFormed.1
-      have secondSupported := supportsStackPathBounds_of_wellFormed_hasType (env := env) secondTyped wellFormed.2.1
-      have thirdSupported := supportsStackPathBounds_of_wellFormed_hasType (env := env) thirdTyped wellFormed.2.2.1
+      simp only [CoreFragment.CandidateArity] at arity
+      have firstSupported := supportsStackPathBounds_of_arity (env := env) firstTyped arity.1
+      have secondSupported := supportsStackPathBounds_of_arity (env := env) secondTyped arity.2.1
+      have thirdSupported := supportsStackPathBounds_of_arity (env := env) thirdTyped arity.2.2
       cases secondType with
       | mk secondBase secondMods =>
         cases thirdType with
@@ -904,8 +905,8 @@ private theorem supportsStackPathBounds_of_wellFormed_hasType
               (by simpa [trueDsatSummary] using
                 trueDsatBound.markNonCanonical)
   | @c_wrap first firstMods firstTyped =>
-      simp only [CoreFragment.WellFormed] at wellFormed
-      have supported := supportsStackPathBounds_of_wellFormed_hasType (env := env) firstTyped wellFormed
+      simp only [CoreFragment.CandidateArity] at arity
+      have supported := supportsStackPathBounds_of_arity (env := env) firstTyped arity
       have sat := supported.sat
       have dsat := supported.dsat
       change (satisfactionCandidates first env).sat.Supports
@@ -926,8 +927,8 @@ private theorem supportsStackPathBounds_of_wellFormed_hasType
         exact dsat.mono fun _ bounded =>
           bounded.sequentialRight (by simp [StackTraceBound.checkSig])
   | @v_wrap first firstMods firstTyped =>
-      simp only [CoreFragment.WellFormed] at wellFormed
-      have supported := supportsStackPathBounds_of_wellFormed_hasType (env := env) firstTyped wellFormed
+      simp only [CoreFragment.CandidateArity] at arity
+      have supported := supportsStackPathBounds_of_arity (env := env) firstTyped arity
       have sat := supported.sat
       change (satisfactionCandidates first env).sat.Supports
         (StackTraceSet.BoundsWitnessOffset (stackPathBounds first).sat 1) at sat
@@ -939,20 +940,20 @@ private theorem supportsStackPathBounds_of_wellFormed_hasType
       exact sat.mono fun _ bounded =>
         bounded.sequentialRight (by simp [StackTraceBound.verify])
   | @a_wrap first firstMods firstTyped =>
-      simp only [CoreFragment.WellFormed] at wellFormed
-      have supported := supportsStackPathBounds_of_wellFormed_hasType (env := env) firstTyped wellFormed
+      simp only [CoreFragment.CandidateArity] at arity
+      have supported := supportsStackPathBounds_of_arity (env := env) firstTyped arity
       simpa [satisfactionCandidates, stackPathBounds,
         StackTraceSet.BoundsWitness, baseWitnessResultOffset] using
         ⟨HasType.a_wrap firstTyped, supported.sat, supported.dsat⟩
   | @s_wrap first firstMods firstTyped firstOne =>
-      simp only [CoreFragment.WellFormed] at wellFormed
-      have supported := supportsStackPathBounds_of_wellFormed_hasType (env := env) firstTyped wellFormed
+      simp only [CoreFragment.CandidateArity] at arity
+      have supported := supportsStackPathBounds_of_arity (env := env) firstTyped arity
       simpa [satisfactionCandidates, stackPathBounds,
         StackTraceSet.BoundsWitness, baseWitnessResultOffset] using
         ⟨HasType.s_wrap firstTyped firstOne, supported.sat, supported.dsat⟩
   | @d_wrap first firstMods firstTyped firstZero =>
-      simp only [CoreFragment.WellFormed] at wellFormed
-      have supported := supportsStackPathBounds_of_wellFormed_hasType (env := env) firstTyped wellFormed
+      simp only [CoreFragment.CandidateArity] at arity
+      have supported := supportsStackPathBounds_of_arity (env := env) firstTyped arity
       have sat := supported.sat
       change (satisfactionCandidates first env).sat.Supports
         (StackTraceSet.BoundsWitnessOffset (stackPathBounds first).sat 0) at sat
@@ -976,8 +977,8 @@ private theorem supportsStackPathBounds_of_wellFormed_hasType
             StackTraceBound.sequential, StackTraceBound.dup,
             StackTraceBound.branch]⟩
   | @j_wrap first firstMods firstTyped firstNonzero =>
-      simp only [CoreFragment.WellFormed] at wellFormed
-      have supported := supportsStackPathBounds_of_wellFormed_hasType (env := env) firstTyped wellFormed
+      simp only [CoreFragment.CandidateArity] at arity
+      have supported := supportsStackPathBounds_of_arity (env := env) firstTyped arity
       have sat := supported.sat
       change (satisfactionCandidates first env).sat.Supports
         (StackTraceSet.BoundsWitnessOffset (stackPathBounds first).sat 1) at sat
@@ -1003,25 +1004,26 @@ private theorem supportsStackPathBounds_of_wellFormed_hasType
             StackTraceBound.size, StackTraceBound.zeroNotEqual,
             StackTraceBound.branch]⟩
   | @n_wrap first firstMods firstTyped =>
-      simp only [CoreFragment.WellFormed] at wellFormed
-      have supported := supportsStackPathBounds_of_wellFormed_hasType (env := env) firstTyped wellFormed
+      simp only [CoreFragment.CandidateArity] at arity
+      have supported := supportsStackPathBounds_of_arity (env := env) firstTyped arity
       simpa [satisfactionCandidates, stackPathBounds,
         StackTraceSet.BoundsWitness, baseWitnessResultOffset] using
         ⟨HasType.n_wrap firstTyped, supported.sat, supported.dsat⟩
   | @thresh threshold first rest firstMods restTypes firstTyped firstD firstUnit
       restTyped restThreshold positive atMost =>
+      simp only [CoreFragment.CandidateArity] at arity
       have safe : ArithmeticScriptNatSafe threshold :=
         ArithmeticScriptNatSafe.of_lt (by
           simpa [MAX_BIP_ARITHMETIC_VALUE, MAX_BIP_LOCK_VALUE,
             maxArithmeticScriptNatExclusive] using
-            wellFormed.2.2.2)
+            arity.1)
       by_cases valid : candidateThresholdValid threshold (first :: rest).length
-      · have childrenWellFormed := wellFormed.2.1
-        simp only [CoreFragment.allWellFormed] at childrenWellFormed
-        have firstSupported := supportsStackPathBounds_of_wellFormed_hasType
-          (env := env) firstTyped childrenWellFormed.1
-        have restSupported := supportsStackPathBoundsList_of_allWellFormed_hasTypeList
-          (env := env) restTyped childrenWellFormed.2
+      · have children := arity.2
+        simp only [List.forall_mem_cons] at children
+        have firstSupported := supportsStackPathBounds_of_arity
+          (env := env) firstTyped children.1
+        have restSupported := supportsStackPathBoundsList_of_arity
+          (env := env) restTyped children.2
         have allSupported := SupportsStackPathBoundsList.cons
           firstSupported restSupported
         simp only [satisfactionCandidatesList_eq_map] at allSupported
@@ -1065,10 +1067,10 @@ private theorem supportsStackPathBounds_of_wellFormed_hasType
           omega
       · exact (valid ⟨by omega, atMost, safe⟩).elim
   | multi threshold keys positive atMost =>
-      simp only [CoreFragment.WellFormed] at wellFormed
+      simp only [CoreFragment.CandidateArity] at arity
       have keyBound : keys.length ≤ maxPubKeysPerMultiSig := by
         simpa [validLegacyMultiKeyCount, maxPubKeysPerMultiSig] using
-          wellFormed.2.2.1
+          arity
       have guard : ¬ (threshold = 0 ∨ keys.length < threshold ∨
           maxPubKeysPerMultiSig < keys.length) := by
         simp only [not_or]
@@ -1129,20 +1131,20 @@ private theorem supportsStackPathBounds_of_wellFormed_hasType
           CandidateResult.supports_impossible _,
           CandidateResult.supports_impossible _⟩
 
-private theorem supportsStackPathBoundsList_of_allWellFormed_hasTypeList
+private theorem supportsStackPathBoundsList_of_arity
     {scriptCtx : ScriptContext} {fragments : List CoreFragment}
     {types : List MiniType} {env : SatEnv}
     (typed : HasTypeList scriptCtx fragments types)
-    (wellFormed : CoreFragment.allWellFormed scriptCtx fragments) :
+    (arity : ∀ f ∈ fragments, f.CandidateArity) :
     SupportsStackPathBoundsList scriptCtx
       (satisfactionCandidatesList fragments env) fragments types := by
   cases typed with
   | nil => exact .nil
   | @cons fragment ty fragments types head tail =>
-      simp only [CoreFragment.allWellFormed] at wellFormed
+      simp only [List.forall_mem_cons] at arity
       exact SupportsStackPathBoundsList.cons
-        (supportsStackPathBounds_of_wellFormed_hasType (env := env) head wellFormed.1)
-        (supportsStackPathBoundsList_of_allWellFormed_hasTypeList (env := env) tail wellFormed.2)
+        (supportsStackPathBounds_of_arity (env := env) head arity.1)
+        (supportsStackPathBoundsList_of_arity (env := env) tail arity.2)
 end
 
 /-- A final generated satisfaction for a valid top-level fragment fits the
@@ -1156,8 +1158,8 @@ theorem satisfyFinal_length_le_maxSatisfactionInitialStack
       maxSatisfactionInitialStack fragment = some limit ∧
       Int.ofNat witness.length ≤ limit := by
   obtain ⟨mods, valid⟩ := valid
-  have supported := supportsStackPathBounds_of_wellFormed_hasType
-    (env := env) valid.hasType valid.wellFormed
+  have supported := supportsStackPathBounds_of_arity
+    (env := env) valid.hasType (_root_.LeanMiniscript.Miniscript.CoreFragment.candidateArity_of_wellFormed _ valid.wellFormed)
   have ordinary := satisfyFinal_some_satisfy selected
   have fit := supported.sat witness (by
     simpa [satisfy] using ordinary)
@@ -1167,6 +1169,18 @@ theorem satisfyFinal_length_le_maxSatisfactionInitialStack
   refine ⟨trace.netDiff + 1, ?_, ?_⟩
   · simp [maxSatisfactionInitialStack, traceEq]
   · simpa [baseWitnessResultOffset] using bound
+
+/-- Bounds for either generated projection at a typed B root. The key
+encoding and timelock policy play no role in this argument-count bound. -/
+theorem candidate_length_bound {ctx f mods env w}
+    (ty : HasType ctx f ⟨.B, mods⟩) (arity : f.CandidateArity) (sat : Bool)
+    (selected : (if sat then satisfy f env else dissatisfy f env) = some w) :
+    ∃ trace, (if sat then (stackPathBounds f).sat else (stackPathBounds f).dsat) = some trace ∧
+      Int.ofNat w.length ≤ trace.netDiff + 1 := by
+  have h := supportsStackPathBounds_of_arity (env := env) ty arity
+  cases sat with
+  | false => exact h.dsat w selected
+  | true => exact h.sat w selected
 
 end LeanMiniscript.Properties
 

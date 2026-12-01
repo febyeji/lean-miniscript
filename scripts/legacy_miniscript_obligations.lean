@@ -1,7 +1,5 @@
 import Lean
-import LeanMiniscript.Extraction.LegacySpendObligationProofs
-import LeanMiniscript.Extraction.LegacyKeyHashObligationProofs
-import LeanMiniscript.Extraction.LegacyMultiObligationProofs
+import LeanMiniscript.Extraction.LegacyBareProfileProofs
 
 /-! Count whole-profile and key-template claims for the project
 extension outside BIP379. Each proof must have the exact target, fragment
@@ -32,9 +30,7 @@ private def inspectProof (scope target propertyName : Name) : MetaM (Bool × Nam
 
 def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
-  let env ← importModules #[{ module := `LeanMiniscript.Extraction.LegacySpendObligationProofs },
-    { module := `LeanMiniscript.Extraction.LegacyKeyHashObligationProofs },
-    { module := `LeanMiniscript.Extraction.LegacyMultiObligationProofs }] {}
+  let env ← importModules #[{ module := `LeanMiniscript.Extraction.LegacyBareProfileProofs }] {}
   let targets ← constructors env ``Target
   let properties ← constructors env ``Property
   let mut exitCode : UInt32 := 0
@@ -45,6 +41,8 @@ def main (args : List String) : IO UInt32 := do
         let ((found, name), _) ← ((inspectProof scope t p).run' {}).toIO
           { fileName := "legacy_miniscript_obligations", fileMap := default } { env }
         if found then proved := proved + 1
+        if scope == ``Scope.whole && t == ``Target.bare && p == ``Property.standardCanonicalNonMalleability && !found then
+          exitCode := 1
         if args.contains "--list" then
           IO.println s!"{if found then "proved" else "missing"} {scope.getString!} {t.getString!} {p.getString!} {name}"
     let total := targets.length * properties.length

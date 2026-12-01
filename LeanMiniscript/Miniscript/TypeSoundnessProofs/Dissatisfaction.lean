@@ -1,3 +1,4 @@
+import LeanMiniscript.Miniscript.CandidateArityProofs
 import LeanMiniscript.Miniscript.Soundness
 import LeanMiniscript.Miniscript.SatisfactionGeneratedRecursiveProofs
 
@@ -41,10 +42,10 @@ mutual
 
 /-- A well-formed typed fragment whose type carries `d` has a possible raw
     dissatisfaction candidate in every material environment. -/
-theorem dissatisfactionCandidatePossible_of_wellFormed_hasType
+theorem dissatisfactionPossible_of_arity
     {scriptCtx : ScriptContext} {fragment : CoreFragment} {ty : MiniType}
     (typed : HasType scriptCtx fragment ty)
-    (wellFormed : fragment.WellFormed scriptCtx)
+    (arity : fragment.CandidateArity)
     (dissatisfiable : ty.mods.d = true) :
     ∀ env, (satisfactionCandidates fragment env).dsat.Possible := by
   cases typed with
@@ -84,118 +85,125 @@ theorem dissatisfactionCandidatePossible_of_wellFormed_hasType
           [env.nonPreimageFor (.hash160 hash)] false .canonical)
   | and_v => simp at dissatisfiable
   | @and_b first second firstMods secondMods firstTyped secondTyped =>
-      simp only [CoreFragment.WellFormed] at wellFormed
+      simp only [CoreFragment.CandidateArity] at arity
       have childD : firstMods.d = true ∧ secondMods.d = true := by
         simpa using dissatisfiable
       intro env
       have firstPossible :=
-        dissatisfactionCandidatePossible_of_wellFormed_hasType
-          firstTyped wellFormed.1 childD.1 env
+        dissatisfactionPossible_of_arity
+          firstTyped arity.1 childD.1 env
       have secondPossible :=
-        dissatisfactionCandidatePossible_of_wellFormed_hasType
-          secondTyped wellFormed.2.1 childD.2 env
+        dissatisfactionPossible_of_arity
+          secondTyped arity.2 childD.2 env
       have canonical := firstPossible.combine secondPossible
       simpa [satisfactionCandidates] using canonical.selectLeft.selectLeft
   | @or_b first second firstMods secondMods firstTyped firstD secondTyped secondD =>
-      simp only [CoreFragment.WellFormed] at wellFormed
+      simp only [CoreFragment.CandidateArity] at arity
       intro env
       have firstPossible :=
-        dissatisfactionCandidatePossible_of_wellFormed_hasType
-          firstTyped wellFormed.1 firstD env
+        dissatisfactionPossible_of_arity
+          firstTyped arity.1 firstD env
       have secondPossible :=
-        dissatisfactionCandidatePossible_of_wellFormed_hasType
-          secondTyped wellFormed.2 secondD env
+        dissatisfactionPossible_of_arity
+          secondTyped arity.2 secondD env
       simpa [satisfactionCandidates] using firstPossible.combine secondPossible
   | or_c => simp at dissatisfiable
   | @or_d first second firstMods secondMods firstTyped firstD firstUnit secondTyped =>
-      simp only [CoreFragment.WellFormed] at wellFormed
+      simp only [CoreFragment.CandidateArity] at arity
       have secondD : secondMods.d = true := by simpa using dissatisfiable
       intro env
       have firstPossible :=
-        dissatisfactionCandidatePossible_of_wellFormed_hasType
-          firstTyped wellFormed.1 firstD env
+        dissatisfactionPossible_of_arity
+          firstTyped arity.1 firstD env
       have secondPossible :=
-        dissatisfactionCandidatePossible_of_wellFormed_hasType
-          secondTyped wellFormed.2 secondD env
+        dissatisfactionPossible_of_arity
+          secondTyped arity.2 secondD env
       simpa [satisfactionCandidates] using firstPossible.combine secondPossible
   | @or_i first second firstType secondType firstTyped secondTyped branch baseEq =>
-      simp only [CoreFragment.WellFormed] at wellFormed
+      simp only [CoreFragment.CandidateArity] at arity
       have childD : firstType.mods.d = true ∨ secondType.mods.d = true :=
         by simpa using dissatisfiable
       intro env
       rcases childD with firstD | secondD
       · have possible :=
-          dissatisfactionCandidatePossible_of_wellFormed_hasType
-            firstTyped wellFormed.1 firstD env
+          dissatisfactionPossible_of_arity
+            firstTyped arity.1 firstD env
         simpa [satisfactionCandidates] using
           (possible.withSelector trueElement).selectLeft
       · have possible :=
-          dissatisfactionCandidatePossible_of_wellFormed_hasType
-            secondTyped wellFormed.2 secondD env
+          dissatisfactionPossible_of_arity
+            secondTyped arity.2 secondD env
         simpa [satisfactionCandidates] using
           (possible.withSelector falseElement).selectRight
   | @andor first second third firstMods secondType thirdType firstTyped firstD
       firstUnit secondTyped thirdTyped branch baseEq =>
-      simp only [CoreFragment.WellFormed] at wellFormed
+      simp only [CoreFragment.CandidateArity] at arity
       have thirdD : thirdType.mods.d = true := by simpa using dissatisfiable
       intro env
       have firstPossible :=
-        dissatisfactionCandidatePossible_of_wellFormed_hasType
-          firstTyped wellFormed.1 firstD env
+        dissatisfactionPossible_of_arity
+          firstTyped arity.1 firstD env
       have thirdPossible :=
-        dissatisfactionCandidatePossible_of_wellFormed_hasType
-          thirdTyped wellFormed.2.2.1 thirdD env
+        dissatisfactionPossible_of_arity
+          thirdTyped arity.2.2 thirdD env
       have canonical := firstPossible.combine thirdPossible
       simpa [satisfactionCandidates] using canonical.selectLeft
   | @c_wrap child mods childTyped =>
+      simp only [CoreFragment.CandidateArity] at arity
       have childD : mods.d = true := by simpa using dissatisfiable
       intro env
       simpa [satisfactionCandidates] using
-        (dissatisfactionCandidatePossible_of_wellFormed_hasType
-          childTyped wellFormed childD env)
+        (dissatisfactionPossible_of_arity
+          childTyped arity childD env)
   | v_wrap => simp at dissatisfiable
   | @a_wrap child mods childTyped =>
+      simp only [CoreFragment.CandidateArity] at arity
       have childD : mods.d = true := by simpa using dissatisfiable
       intro env
       simpa [satisfactionCandidates] using
-        (dissatisfactionCandidatePossible_of_wellFormed_hasType
-          childTyped wellFormed childD env)
+        (dissatisfactionPossible_of_arity
+          childTyped arity childD env)
   | @s_wrap child mods childTyped oneArg =>
+      simp only [CoreFragment.CandidateArity] at arity
       have childD : mods.d = true := by simpa using dissatisfiable
       intro env
       simpa [satisfactionCandidates] using
-        (dissatisfactionCandidatePossible_of_wellFormed_hasType
-          childTyped wellFormed childD env)
+        (dissatisfactionPossible_of_arity
+          childTyped arity childD env)
   | @d_wrap child mods childTyped zeroArg =>
+      simp only [CoreFragment.CandidateArity] at arity
       intro env
       simpa [satisfactionCandidates] using
         (CandidateResult.Possible.usable [falseElement] false)
   | @j_wrap child mods childTyped nonzero =>
+      simp only [CoreFragment.CandidateArity] at arity
       intro env
       have canonical := CandidateResult.Possible.usable [falseElement] false
       simpa [satisfactionCandidates] using canonical.selectLeft
   | @n_wrap child mods childTyped =>
+      simp only [CoreFragment.CandidateArity] at arity
       have childD : mods.d = true := by simpa using dissatisfiable
       intro env
       simpa [satisfactionCandidates] using
-        (dissatisfactionCandidatePossible_of_wellFormed_hasType
-          childTyped wellFormed childD env)
+        (dissatisfactionPossible_of_arity
+          childTyped arity childD env)
   | @thresh threshold first rest firstMods restTypes firstTyped firstD firstUnit
       restTyped restShape positive atMost =>
-      have childrenWellFormed := wellFormed.2.1
-      simp only [CoreFragment.allWellFormed] at childrenWellFormed
+      simp only [CoreFragment.CandidateArity] at arity
+      have children := arity.2
+      simp only [List.forall_mem_cons] at children
       have safe : ArithmeticScriptNatSafe threshold :=
         ArithmeticScriptNatSafe.of_lt (by
           simpa [MAX_BIP_ARITHMETIC_VALUE, MAX_BIP_LOCK_VALUE,
             maxArithmeticScriptNatExclusive] using
-            wellFormed.2.2.2)
+            arity.1)
       intro env
       have firstPossible :=
-        dissatisfactionCandidatePossible_of_wellFormed_hasType
-          firstTyped childrenWellFormed.1 firstD env
+        dissatisfactionPossible_of_arity
+          firstTyped children.1 firstD env
       have restPossible :=
-        dissatisfactionCandidatesListPossible_of_allWellFormed_hasTypeList
-          restTyped childrenWellFormed.2 restShape env
+        dissatisfactionListPossible_of_arity
+          restTyped children.2 restShape env
       have valid : candidateThresholdValid threshold (first :: rest).length :=
         ⟨by omega, atMost, safe⟩
       rw [satisfactionCandidates_thresh_valid threshold (first :: rest) env valid]
@@ -208,10 +216,10 @@ theorem dissatisfactionCandidatePossible_of_wellFormed_hasType
         · simpa [satisfactionCandidatesList_eq_map] using restPossible
         · exact member
   | multi threshold keys positive atMost =>
-      simp only [CoreFragment.WellFormed] at wellFormed
+      simp only [CoreFragment.CandidateArity] at arity
       have keyBound : keys.length ≤ maxPubKeysPerMultiSig := by
         simpa [validLegacyMultiKeyCount, maxPubKeysPerMultiSig] using
-          wellFormed.2.2.1
+          arity
       have guard : ¬ (threshold = 0 ∨ keys.length < threshold ∨
           maxPubKeysPerMultiSig < keys.length) := by
         simp only [not_or]
@@ -221,9 +229,9 @@ theorem dissatisfactionCandidatePossible_of_wellFormed_hasType
         (CandidateResult.Possible.usable
           (List.replicate (threshold + 1) falseElement) false)
   | multi_a threshold keys positive atMost =>
-      simp only [CoreFragment.WellFormed] at wellFormed
+      simp only [CoreFragment.CandidateArity] at arity
       have keyBound : keys.length ≤ MAX_PUBKEYS_PER_MULTI_A :=
-        wellFormed.2.2.1
+        arity
       have safe : ArithmeticScriptNatSafe threshold :=
         ArithmeticScriptNatSafe.of_lt (by
           change threshold < 2147483648
@@ -238,11 +246,11 @@ theorem dissatisfactionCandidatePossible_of_wellFormed_hasType
           (List.replicate keys.length falseElement) false)
 
 /-- Pointwise list counterpart used by threshold completeness. -/
-theorem dissatisfactionCandidatesListPossible_of_allWellFormed_hasTypeList
+theorem dissatisfactionListPossible_of_arity
     {scriptCtx : ScriptContext} {fragments : List CoreFragment}
     {types : List MiniType}
     (typed : HasTypeList scriptCtx fragments types)
-    (wellFormed : CoreFragment.allWellFormed scriptCtx fragments)
+    (arity : ∀ f ∈ fragments, f.CandidateArity)
     (restTypes : thresholdRestTypes types) :
     ∀ env, AllDissatisfactionCandidatesPossible
       (satisfactionCandidatesList fragments env) := by
@@ -251,16 +259,34 @@ theorem dissatisfactionCandidatesListPossible_of_allWellFormed_hasTypeList
       intro env
       trivial
   | @cons fragment ty fragments types headTyped tailTyped =>
-      simp only [CoreFragment.allWellFormed] at wellFormed
+      simp only [List.forall_mem_cons] at arity
       simp only [thresholdRestTypes] at restTypes
       intro env
       exact ⟨
-        dissatisfactionCandidatePossible_of_wellFormed_hasType
-          headTyped wellFormed.1 restTypes.2.1 env,
-        dissatisfactionCandidatesListPossible_of_allWellFormed_hasTypeList
-          tailTyped wellFormed.2 restTypes.2.2.2 env⟩
+        dissatisfactionPossible_of_arity
+          headTyped arity.1 restTypes.2.1 env,
+        dissatisfactionListPossible_of_arity
+          tailTyped arity.2 restTypes.2.2.2 env⟩
 
 end
+
+theorem dissatisfactionCandidatePossible_of_wellFormed_hasType
+    {scriptCtx : ScriptContext} {fragment : CoreFragment} {ty : MiniType}
+    (typed : HasType scriptCtx fragment ty)
+    (wellFormed : fragment.WellFormed scriptCtx)
+    (dissatisfiable : ty.mods.d = true) :
+    ∀ env, (satisfactionCandidates fragment env).dsat.Possible :=
+  dissatisfactionPossible_of_arity typed (fragment.candidateArity_of_wellFormed wellFormed) dissatisfiable
+
+theorem dissatisfactionCandidatesListPossible_of_allWellFormed_hasTypeList
+    {scriptCtx : ScriptContext} {fragments : List CoreFragment}
+    {types : List MiniType}
+    (typed : HasTypeList scriptCtx fragments types)
+    (wellFormed : CoreFragment.allWellFormed scriptCtx fragments)
+    (restTypes : thresholdRestTypes types) :
+    ∀ env, AllDissatisfactionCandidatesPossible
+      (satisfactionCandidatesList fragments env) :=
+  dissatisfactionListPossible_of_arity typed (CoreFragment.candidateArityList_of_wellFormed wellFormed) restTypes
 
 /-- Every valid `d`-typed fragment has an unconditional raw dissatisfaction,
     including canonical candidates marked `DONTUSE`. -/

@@ -1,3 +1,4 @@
+import LeanMiniscript.Miniscript.CandidateArityProofs
 import LeanMiniscript.Miniscript.AtomMaterial
 import LeanMiniscript.Miniscript.SatisfactionAvailability
 import LeanMiniscript.Miniscript.TypeSoundnessProofs
@@ -291,10 +292,10 @@ mutual
     that structural satisfiability rules out; the backward direction says it
     finds a raw candidate (possibly `DONTUSE`) whenever the available
     signatures, preimages, and timelocks admit one. -/
-theorem satisfactionPossible_iff_isSatisfiableWith
+theorem satisfactionPossible_iff_of_arity
     {ctx : ScriptContext} {fragment : CoreFragment} {ty : MiniType}
     (typed : HasType ctx fragment ty)
-    (wellFormed : fragment.WellFormed ctx) (env : SatEnv) :
+    (arity : fragment.CandidateArity) (env : SatEnv) :
     (satisfactionCandidates fragment env).sat.Possible ↔
       fragment.isSatisfiableWith env.material.atom = true := by
   cases typed with
@@ -331,29 +332,29 @@ theorem satisfactionPossible_iff_isSatisfiableWith
         simp [hashCandidates, h, CoreFragment.isSatisfiableWith,
           Material.atom, SatEnv.material]
   | @and_v first second _ _ firstTyped secondTyped _ =>
-      simp only [CoreFragment.WellFormed] at wellFormed
-      have ihFirst := satisfactionPossible_iff_isSatisfiableWith
-        firstTyped wellFormed.1 env
-      have ihSecond := satisfactionPossible_iff_isSatisfiableWith
-        secondTyped wellFormed.2.1 env
+      simp only [CoreFragment.CandidateArity] at arity
+      have ihFirst := satisfactionPossible_iff_of_arity
+        firstTyped arity.1 env
+      have ihSecond := satisfactionPossible_iff_of_arity
+        secondTyped arity.2 env
       simp [CoreFragment.isSatisfiableWith, ihFirst, ihSecond]
   | @and_b first second _ _ firstTyped secondTyped =>
-      simp only [CoreFragment.WellFormed] at wellFormed
-      have ihFirst := satisfactionPossible_iff_isSatisfiableWith
-        firstTyped wellFormed.1 env
-      have ihSecond := satisfactionPossible_iff_isSatisfiableWith
-        secondTyped wellFormed.2.1 env
+      simp only [CoreFragment.CandidateArity] at arity
+      have ihFirst := satisfactionPossible_iff_of_arity
+        firstTyped arity.1 env
+      have ihSecond := satisfactionPossible_iff_of_arity
+        secondTyped arity.2 env
       simp [CoreFragment.isSatisfiableWith, ihFirst, ihSecond]
   | @or_b first second _ _ firstTyped firstD secondTyped secondD =>
-      simp only [CoreFragment.WellFormed] at wellFormed
-      have ihFirst := satisfactionPossible_iff_isSatisfiableWith
-        firstTyped wellFormed.1 env
-      have ihSecond := satisfactionPossible_iff_isSatisfiableWith
-        secondTyped wellFormed.2 env
-      have firstDsat := dissatisfactionCandidatePossible_of_wellFormed_hasType
-        firstTyped wellFormed.1 firstD env
-      have secondDsat := dissatisfactionCandidatePossible_of_wellFormed_hasType
-        secondTyped wellFormed.2 secondD env
+      simp only [CoreFragment.CandidateArity] at arity
+      have ihFirst := satisfactionPossible_iff_of_arity
+        firstTyped arity.1 env
+      have ihSecond := satisfactionPossible_iff_of_arity
+        secondTyped arity.2 env
+      have firstDsat := dissatisfactionPossible_of_arity
+        firstTyped arity.1 firstD env
+      have secondDsat := dissatisfactionPossible_of_arity
+        secondTyped arity.2 secondD env
       simp only [satisfactionCandidates, CandidateResult.select_possible_iff,
         CandidateResult.combine_possible_iff,
         CandidateResult.markOvercomplete_possible_iff, firstDsat, secondDsat,
@@ -368,78 +369,86 @@ theorem satisfactionPossible_iff_isSatisfiableWith
         · exact Or.inl (Or.inl h)
         · exact Or.inl (Or.inr h)
   | @or_c first second _ _ firstTyped firstD _ secondTyped =>
-      simp only [CoreFragment.WellFormed] at wellFormed
-      have ihFirst := satisfactionPossible_iff_isSatisfiableWith
-        firstTyped wellFormed.1 env
-      have ihSecond := satisfactionPossible_iff_isSatisfiableWith
-        secondTyped wellFormed.2 env
-      have firstDsat := dissatisfactionCandidatePossible_of_wellFormed_hasType
-        firstTyped wellFormed.1 firstD env
+      simp only [CoreFragment.CandidateArity] at arity
+      have ihFirst := satisfactionPossible_iff_of_arity
+        firstTyped arity.1 env
+      have ihSecond := satisfactionPossible_iff_of_arity
+        secondTyped arity.2 env
+      have firstDsat := dissatisfactionPossible_of_arity
+        firstTyped arity.1 firstD env
       simp [CoreFragment.isSatisfiableWith, ihFirst, ihSecond, firstDsat]
   | @or_d first second _ _ firstTyped firstD _ secondTyped =>
-      simp only [CoreFragment.WellFormed] at wellFormed
-      have ihFirst := satisfactionPossible_iff_isSatisfiableWith
-        firstTyped wellFormed.1 env
-      have ihSecond := satisfactionPossible_iff_isSatisfiableWith
-        secondTyped wellFormed.2 env
-      have firstDsat := dissatisfactionCandidatePossible_of_wellFormed_hasType
-        firstTyped wellFormed.1 firstD env
+      simp only [CoreFragment.CandidateArity] at arity
+      have ihFirst := satisfactionPossible_iff_of_arity
+        firstTyped arity.1 env
+      have ihSecond := satisfactionPossible_iff_of_arity
+        secondTyped arity.2 env
+      have firstDsat := dissatisfactionPossible_of_arity
+        firstTyped arity.1 firstD env
       simp [CoreFragment.isSatisfiableWith, ihFirst, ihSecond, firstDsat]
   | @or_i first second _ _ firstTyped secondTyped _ _ =>
-      simp only [CoreFragment.WellFormed] at wellFormed
-      have ihFirst := satisfactionPossible_iff_isSatisfiableWith
-        firstTyped wellFormed.1 env
-      have ihSecond := satisfactionPossible_iff_isSatisfiableWith
-        secondTyped wellFormed.2 env
+      simp only [CoreFragment.CandidateArity] at arity
+      have ihFirst := satisfactionPossible_iff_of_arity
+        firstTyped arity.1 env
+      have ihSecond := satisfactionPossible_iff_of_arity
+        secondTyped arity.2 env
       simp [CoreFragment.isSatisfiableWith, ihFirst, ihSecond]
   | @andor first second third _ _ _ firstTyped firstD _ secondTyped thirdTyped _ _ =>
-      simp only [CoreFragment.WellFormed] at wellFormed
-      have ihFirst := satisfactionPossible_iff_isSatisfiableWith
-        firstTyped wellFormed.1 env
-      have ihSecond := satisfactionPossible_iff_isSatisfiableWith
-        secondTyped wellFormed.2.1 env
-      have ihThird := satisfactionPossible_iff_isSatisfiableWith
-        thirdTyped wellFormed.2.2.1 env
-      have firstDsat := dissatisfactionCandidatePossible_of_wellFormed_hasType
-        firstTyped wellFormed.1 firstD env
+      simp only [CoreFragment.CandidateArity] at arity
+      have ihFirst := satisfactionPossible_iff_of_arity
+        firstTyped arity.1 env
+      have ihSecond := satisfactionPossible_iff_of_arity
+        secondTyped arity.2.1 env
+      have ihThird := satisfactionPossible_iff_of_arity
+        thirdTyped arity.2.2 env
+      have firstDsat := dissatisfactionPossible_of_arity
+        firstTyped arity.1 firstD env
       simp [CoreFragment.isSatisfiableWith, ihFirst, ihSecond, ihThird, firstDsat]
   | @c_wrap child _ childTyped =>
-      have ih := satisfactionPossible_iff_isSatisfiableWith childTyped wellFormed env
+      simp only [CoreFragment.CandidateArity] at arity
+      have ih := satisfactionPossible_iff_of_arity childTyped arity env
       simpa [CoreFragment.isSatisfiableWith] using ih
   | @v_wrap child _ childTyped =>
-      have ih := satisfactionPossible_iff_isSatisfiableWith childTyped wellFormed env
+      simp only [CoreFragment.CandidateArity] at arity
+      have ih := satisfactionPossible_iff_of_arity childTyped arity env
       simpa [CoreFragment.isSatisfiableWith] using ih
   | @a_wrap child _ childTyped =>
-      have ih := satisfactionPossible_iff_isSatisfiableWith childTyped wellFormed env
+      simp only [CoreFragment.CandidateArity] at arity
+      have ih := satisfactionPossible_iff_of_arity childTyped arity env
       simpa [CoreFragment.isSatisfiableWith] using ih
   | @s_wrap child _ childTyped _ =>
-      have ih := satisfactionPossible_iff_isSatisfiableWith childTyped wellFormed env
+      simp only [CoreFragment.CandidateArity] at arity
+      have ih := satisfactionPossible_iff_of_arity childTyped arity env
       simpa [CoreFragment.isSatisfiableWith] using ih
   | @d_wrap child _ childTyped _ =>
-      have ih := satisfactionPossible_iff_isSatisfiableWith childTyped wellFormed env
+      simp only [CoreFragment.CandidateArity] at arity
+      have ih := satisfactionPossible_iff_of_arity childTyped arity env
       simpa [CoreFragment.isSatisfiableWith] using ih
   | @j_wrap child _ childTyped _ =>
-      have ih := satisfactionPossible_iff_isSatisfiableWith childTyped wellFormed env
+      simp only [CoreFragment.CandidateArity] at arity
+      have ih := satisfactionPossible_iff_of_arity childTyped arity env
       simpa [CoreFragment.isSatisfiableWith] using ih
   | @n_wrap child _ childTyped =>
-      have ih := satisfactionPossible_iff_isSatisfiableWith childTyped wellFormed env
+      simp only [CoreFragment.CandidateArity] at arity
+      have ih := satisfactionPossible_iff_of_arity childTyped arity env
       simpa [CoreFragment.isSatisfiableWith] using ih
   | @thresh threshold first rest firstMods restTypes firstTyped firstD firstUnit
       restTyped restShape positive atMost =>
-      have childrenWellFormed := wellFormed.2.1
-      simp only [CoreFragment.allWellFormed] at childrenWellFormed
+      simp only [CoreFragment.CandidateArity] at arity
+      have children := arity.2
+      simp only [List.forall_mem_cons] at children
       have safe : ArithmeticScriptNatSafe threshold :=
         ArithmeticScriptNatSafe.of_lt (by
           simpa [MAX_BIP_ARITHMETIC_VALUE, MAX_BIP_LOCK_VALUE,
             maxArithmeticScriptNatExclusive] using
-            wellFormed.2.2.2)
+            arity.1)
       have valid : candidateThresholdValid threshold (first :: rest).length :=
         ⟨by omega, atMost, safe⟩
-      have firstDsat := dissatisfactionCandidatePossible_of_wellFormed_hasType
-        firstTyped childrenWellFormed.1 firstD env
+      have firstDsat := dissatisfactionPossible_of_arity
+        firstTyped children.1 firstD env
       have restDsat :=
-        dissatisfactionCandidatesListPossible_of_allWellFormed_hasTypeList
-          restTyped childrenWellFormed.2 restShape env
+        dissatisfactionListPossible_of_arity
+          restTyped children.2 restShape env
       have childrenDsat : ∀ pair, pair ∈
           (first :: rest).map (fun fragment => satisfactionCandidates fragment env) →
           pair.dsat.Possible := by
@@ -450,10 +459,10 @@ theorem satisfactionPossible_iff_isSatisfiableWith
         · apply AllDissatisfactionCandidatesPossible.of_mem
           · simpa [satisfactionCandidatesList_eq_map] using restDsat
           · exact member
-      have ihFirst := satisfactionPossible_iff_isSatisfiableWith
-        firstTyped childrenWellFormed.1 env
-      have ihRest := satCount_satisfactionCandidates
-        restTyped childrenWellFormed.2 env
+      have ihFirst := satisfactionPossible_iff_of_arity
+        firstTyped children.1 env
+      have ihRest := satCount_of_arity
+        restTyped children.2 env
       rw [satisfactionCandidates_thresh_sat threshold (first :: rest) env valid,
         CandidatePair.thresholdSatisfaction_possible_iff _ _ childrenDsat]
       have hFirst : (satisfactionCandidates first env).sat.isPossible =
@@ -463,10 +472,10 @@ theorem satisfactionPossible_iff_isSatisfiableWith
       simp only [CoreFragment.isSatisfiableWith, CoreFragment.countSatisfiableWith,
         List.map_cons, CandidatePair.satCount, ihRest, hFirst, decide_eq_true_eq]
   | multi threshold keys positive atMost =>
-      simp only [CoreFragment.WellFormed] at wellFormed
+      simp only [CoreFragment.CandidateArity] at arity
       have keyBound : keys.length ≤ maxPubKeysPerMultiSig := by
         simpa [validLegacyMultiKeyCount, maxPubKeysPerMultiSig] using
-          wellFormed.2.2.1
+          arity
       have guard : ¬ (threshold = 0 ∨ keys.length < threshold ∨
           maxPubKeysPerMultiSig < keys.length) := by
         simp only [not_or]
@@ -478,9 +487,9 @@ theorem satisfactionPossible_iff_isSatisfiableWith
         satCount_legacyMultiKeyChoices]
       simp [CoreFragment.isSatisfiableWith, Material.atom]
   | multi_a threshold keys positive atMost =>
-      simp only [CoreFragment.WellFormed] at wellFormed
+      simp only [CoreFragment.CandidateArity] at arity
       have keyBound : keys.length ≤ MAX_PUBKEYS_PER_MULTI_A :=
-        wellFormed.2.2.1
+        arity
       have safe : ArithmeticScriptNatSafe threshold :=
         ArithmeticScriptNatSafe.of_lt (by
           change threshold < 2147483648
@@ -496,21 +505,21 @@ theorem satisfactionPossible_iff_isSatisfiableWith
 
 /-- Pointwise list counterpart: the number of threshold children with a raw
     satisfaction candidate is their structural satisfiable count. -/
-theorem satCount_satisfactionCandidates
+theorem satCount_of_arity
     {ctx : ScriptContext} {fragments : List CoreFragment}
     {types : List MiniType}
     (typed : HasTypeList ctx fragments types)
-    (wellFormed : CoreFragment.allWellFormed ctx fragments) (env : SatEnv) :
+    (arity : ∀ f ∈ fragments, f.CandidateArity) (env : SatEnv) :
     CandidatePair.satCount
         (fragments.map (fun fragment => satisfactionCandidates fragment env)) =
       CoreFragment.countSatisfiableWith env.material.atom fragments := by
   cases typed with
   | nil => rfl
   | @cons fragment _ fragments _ headTyped tailTyped =>
-      simp only [CoreFragment.allWellFormed] at wellFormed
-      have ihHead := satisfactionPossible_iff_isSatisfiableWith
-        headTyped wellFormed.1 env
-      have ihTail := satCount_satisfactionCandidates tailTyped wellFormed.2 env
+      simp only [List.forall_mem_cons] at arity
+      have ihHead := satisfactionPossible_iff_of_arity
+        headTyped arity.1 env
+      have ihTail := satCount_of_arity tailTyped arity.2 env
       have hHead : (satisfactionCandidates fragment env).sat.isPossible =
           fragment.isSatisfiableWith env.material.atom := by
         apply Bool.eq_iff_iff.mpr
@@ -519,5 +528,23 @@ theorem satCount_satisfactionCandidates
         CoreFragment.countSatisfiableWith, hHead, ihTail]
 
 end
+
+theorem satisfactionPossible_iff_isSatisfiableWith
+    {ctx : ScriptContext} {fragment : CoreFragment} {ty : MiniType}
+    (typed : HasType ctx fragment ty)
+    (wellFormed : fragment.WellFormed ctx) (env : SatEnv) :
+    (satisfactionCandidates fragment env).sat.Possible ↔
+      fragment.isSatisfiableWith env.material.atom = true :=
+  satisfactionPossible_iff_of_arity typed (fragment.candidateArity_of_wellFormed wellFormed) env
+
+theorem satCount_satisfactionCandidates
+    {ctx : ScriptContext} {fragments : List CoreFragment}
+    {types : List MiniType}
+    (typed : HasTypeList ctx fragments types)
+    (wellFormed : CoreFragment.allWellFormed ctx fragments) (env : SatEnv) :
+    CandidatePair.satCount
+        (fragments.map (fun fragment => satisfactionCandidates fragment env)) =
+      CoreFragment.countSatisfiableWith env.material.atom fragments :=
+  satCount_of_arity typed (CoreFragment.candidateArityList_of_wellFormed wellFormed) env
 
 end LeanMiniscript.Miniscript
