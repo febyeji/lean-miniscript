@@ -25,6 +25,7 @@ import LeanMiniscript.Miniscript.Context
 import LeanMiniscript.Miniscript.DescriptorKey
 import LeanMiniscript.Miniscript.DescriptorParser
 import LeanMiniscript.Miniscript.KeyExpr
+import LeanMiniscript.Miniscript.LegacyContext
 import LeanMiniscript.Miniscript.Malleability
 import LeanMiniscript.Miniscript.MalleabilityInference
 import LeanMiniscript.Miniscript.Metrics

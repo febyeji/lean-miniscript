@@ -317,6 +317,31 @@ and the 32 PSBT CLI cases are executable regression checks.
    push is reached. Bare scriptPubKey execution has no redeem push.
    [Legacy framing and execution](../LeanMiniscript/Psbt/LegacyScriptSigProofs.lean).
 
+## Legacy and bare extension outside BIP379
+
+The project uses rust-miniscript at `adf262b349c2837d6e3368c3e057568710c442c8`
+for its Legacy (P2SH) and BareCtx profile. `Legacy.compile?` accepts a
+resolved core fragment when its legacy constructor and SEC key checks pass,
+its correctness type is B, its compiled byte length fits the target and
+its estimated satisfaction uses at most 201 operations. The script limit
+is 520 bytes for P2SH and 10,000 for bare. The profile excludes
+`d:`, `or_i` and `multi_a` throughout the tree. Bare standardness adds
+the top-level PK, PKH or multisig template with at most three keys.
+`compile_iff` and `standardBare_iff` describe both entry points.
+[Pinned context rules](https://github.com/rust-bitcoin/rust-miniscript/blob/adf262b349c2837d6e3368c3e057568710c442c8/src/miniscript/context.rs),
+[compiler](../LeanMiniscript/Miniscript/LegacyContext.lean),
+[compiler proofs](../LeanMiniscript/Miniscript/LegacyContextProofs.lean).
+
+The correctness derivation reuses the pre-Tapscript B/V/K/W type table.
+The legacy profile validates uncompressed and compressed SEC points
+independently of P2WSH key restrictions. The AST has no distinct
+`RawPkH` or `SortedMulti` node. The checked operation estimate uses this
+project's satisfaction path analysis. Upstream's maximum satisfaction
+scriptSig-size estimator and its full sanity analysis are separate work.
+The existing descriptor compiler retains its own validation and the
+finalizer's single-byte vector pushes retain their MINIMALDATA behavior.
+These differences matter when comparing accepted inputs with Rust.
+
 ## Next proof steps
 
 1. **Compiled execution with concrete cryptography (rank 8, large).**
@@ -328,13 +353,11 @@ and the 32 PSBT CLI cases are executable regression checks.
    global hypothesis.
    [Compiled-spend premises](../LeanMiniscript/Extraction/MiniscriptCompilation.lean),
    [oracle refinement](../LeanMiniscript/Script/CryptoOracle.lean).
-2. **Legacy/bare and P2SH Miniscript (rank 9, large).** BIP379 explicitly
-   excludes both contexts. A project extension needs a reference for
-   fragment and top-level rules, scriptSig canonicality, signature and
-   hash-material assumptions, and consensus versus policy limits. The
-   scriptSig stage is proved above. Compiler contexts, redeem-script and
-   bare-output execution for generated fragments, and the four obligations
-   per context remain open.
+2. **Legacy/bare and P2SH Miniscript (rank 9, large).** The extension
+   above covers typing, compilation and legacy scriptSig execution.
+   Prove the four spend obligations per target for the checked fragments,
+   with explicit BASE signature, standardness and scriptSig canonicality
+   premises where needed.
    [BIP379 scope](https://bips.dev/379/#specification).
 
 **Outside per-input VerifyScript (rank 10).** Transaction and block sigop
