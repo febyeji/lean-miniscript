@@ -19,6 +19,10 @@ def BaseFrame {t root} (s : Spend t root) (code : Script) (input output : Stack)
 /-- Static opcode charge, including instructions visited in inactive branches. -/
 abbrev staticOpCount (f : CoreFragment) := nonPushOpCount (compileConcrete f)
 
+theorem nonPushOpCount_append (a b : Script) :
+    nonPushOpCount (a ++ b) = nonPushOpCount a + nonPushOpCount b := by
+  simp [nonPushOpCount_eq_map_sum]
+
 namespace BaseFrame
 
 variable {t : Target} {root : CoreFragment} {s : Spend t root}
