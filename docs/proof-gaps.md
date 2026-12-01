@@ -508,6 +508,16 @@ argument on each usable row.
 
 ## Native generator model assumptions
 
+For the transaction oracle, `concreteEnv_sound` constructs an environment
+from a passing `materialOK` check. Its positive and negative material has
+the stated meaning at every key and lock. Empty signatures fail at every
+key. Outside the fragment the generator chooses between 32 zero bytes and
+32 bytes of value one. The kernel checks that SHA256, HASH256, RIPEMD160
+and HASH160 each distinguish those samples. Both generated rows, signature
+encodings and the disclosure checks are preserved. This construction uses
+the input, amount, signature version and scriptCode passed to the oracle.
+[Concrete environment](../LeanMiniscript/Extraction/ConcreteGeneratorEnvironmentProofs.lean).
+
 For a fixed native input, run `GeneratorEnvironment.materialOK` with the
 transaction oracle, amount, signature version and scriptCode used by the
 spend. It checks signature validity and encoding at the provider's selected
@@ -522,7 +532,7 @@ the slot and role checks used by `transaction_unique`.
 | --- | --- |
 | `MaterialAgreement` | Signature validity on each selected key/signature pair and opening tests on each supplied or negative lock value. `of_agreesOn` accepts the existing finite material relation on `generatorItems`. |
 | `EmptySignatures` | The abstract witness-v0 ECDSA checker rejects the empty signature for **every** key at the environment digest. The current `SatEnv.Sound` quantifies over all keys. Tapscript discharges this premise by its empty-signature rule. |
-| `HashDefaults` | To extend negative examples outside the fragment, two 32-byte samples must give distinct model outputs for each of the four hashes. `of_samples` uses `defaultsOK` on the concrete oracle and agreement on the eight listed `defaultCalls`. |
+| `HashDefaults` | `of_transaction` transports the checked concrete samples into the abstract model given agreement on the eight listed `defaultCalls`. |
 | `CompiledScriptBytes`, `NativeSpend.OnPath` | Concrete and abstract PKH hashes must agree on the compiled key inputs to transport concrete bytes. Signature and hash responses must agree on the reached calls of the witness whose verdict is transported. |
 | `WitnessMaterial.AgreesOn` | Recovery uses signature, lock and key-hash comparisons on published and competing bytes. The signature-origin, unique-key, opening and role checks still concern this particular competitor. |
 

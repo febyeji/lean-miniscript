@@ -157,29 +157,87 @@ private theorem HashDefaults.misses (d : HashDefaults) (l : HashLock) :
   unfold HashDefaults.other HashLock.Mismatches
   split <;> simp_all [d.firstSize, d.secondSize, ne_comm]
 
+deriving instance DecidableEq for Hash160, Hash256, HashLock
+
 /-- Proof environment agreeing on the entire fragment. Lookup outside its
 finite support supplies no signatures or openings. -/
-noncomputable def restrictEnv (root : CoreFragment) (env : SatEnv) (d : HashDefaults) : SatEnv := by
-  classical
-  exact { env with
-    signatureFor := fun k => if k ∈ root.keys then env.signatureFor k else none
-    preimageFor := fun l => if l ∈ root.hashLocks then env.preimageFor l else none
-    nonPreimageFor := fun l => if l ∈ root.hashLocks then env.nonPreimageFor l else d.other l }
+def restrictWith (root : CoreFragment) (env : SatEnv) (outside : HashLock → ByteArray) : SatEnv :=
+  { env with
+    signatureFor := fun (k : PubKey) => if root.keys.any (fun j => decide (j = k)) then env.signatureFor k else none
+    preimageFor := fun (l : HashLock) => if l ∈ root.hashLocks then env.preimageFor l else none
+    nonPreimageFor := fun (l : HashLock) => if l ∈ root.hashLocks then env.nonPreimageFor l else outside l }
+
+noncomputable abbrev restrictEnv (root : CoreFragment) (env : SatEnv) (d : HashDefaults) :=
+  restrictWith root env d.other
 
 /-- The native compiler may run the original generator and carry the scoped
 environment in its proof. Both candidate rows, including their metadata, agree. -/
-theorem scoped_candidates (root : CoreFragment) (env : SatEnv) (d : HashDefaults) :
-    satisfactionCandidates root (restrictEnv root env d) = satisfactionCandidates root env := by
-  apply candidates_congr (restrictEnv root env d) env root rfl
+theorem restrictWith_candidates (root : CoreFragment) (env : SatEnv) (outside : HashLock → ByteArray) :
+    satisfactionCandidates root (restrictWith root env outside) = satisfactionCandidates root env := by
+  apply candidates_congr (restrictWith root env outside) env root rfl
   · intro k mem
-    simp [restrictEnv, mem]
+    simp [restrictWith, mem]
   · intro l mem
-    simp [restrictEnv, mem]
+    simp [restrictWith, mem]
+
+theorem scoped_candidates (root : CoreFragment) (env : SatEnv) (d : HashDefaults) :
+    satisfactionCandidates root (restrictEnv root env d) = satisfactionCandidates root env :=
+  restrictWith_candidates root env d.other
 
 private theorem isOk_unit (r : Except ScriptError Unit) : r.isOk = true ↔ r = .ok () := by
   cases r with
   | ok u => cases u; decide
   | error _ => constructor <;> intro h <;> contradiction
+
+/-- The transaction and abstract interpretations can each use the same
+finite material test. A negative example has both the required width and
+a digest different from the lock target. -/
+theorem materialOK_iff (o : CryptoOracle) (flags : ScriptFlags) (root : CoreFragment) (env : SatEnv) :
+    materialOK o flags root env = true ↔
+    (∀ k ∈ root.keys, ∀ sig, env.signatureFor k = some sig →
+      checkSigEncodingFor flags env.txCtx.sigVersion sig k.bytes = .ok () ∧ signs o env.txCtx sig k = true) ∧
+    (∀ l ∈ root.hashLocks, (∀ b, env.preimageFor l = some b → opens o l b = true) ∧
+      (env.nonPreimageFor l).size = 32 ∧ opens o l (env.nonPreimageFor l) = false) := by
+  simp [materialOK, List.all_eq_true, Option.all_eq_true, isOk_unit, and_assoc]
+
+/-- Global generator material contracts interpreted by a specific oracle. -/
+def SoundFor (o : CryptoOracle) (env : SatEnv) : Prop :=
+  (∀ k sig, env.signatureFor k = some sig → signs o env.txCtx sig k = true) ∧
+  (∀ k, signs o env.txCtx falseElement k = false) ∧
+  (∀ l b, env.preimageFor l = some b → opens o l b = true) ∧
+  (∀ l, (env.nonPreimageFor l).size = 32 ∧ opens o l (env.nonPreimageFor l) = false)
+
+theorem restrictWith_sound {o flags root env outside}
+    (checked : materialOK o flags root env = true) (empty : ∀ k, signs o env.txCtx falseElement k = false)
+    (miss : ∀ l, (outside l).size = 32 ∧ opens o l (outside l) = false) :
+    SoundFor o (restrictWith root env outside) ∧ (restrictWith root env outside).EncodingSound flags := by
+  obtain ⟨ks, ls⟩ := (materialOK_iff ..).mp checked
+  have key {k sig} (got : (restrictWith root env outside).signatureFor k = some sig) :
+      checkSigEncodingFor flags env.txCtx.sigVersion sig k.bytes = .ok () ∧ signs o env.txCtx sig k = true := by
+    by_cases m : k ∈ root.keys
+    · exact ks k m sig (by simpa [restrictWith, m] using got)
+    · simp [restrictWith, m] at got
+  refine ⟨⟨fun _ _ h => (key h).2, empty, ?_, ?_⟩, fun _ _ h => (key h).1⟩
+  · intro l b h
+    by_cases m : l ∈ root.hashLocks
+    · exact (ls l m).1 b (by simpa [restrictWith, m] using h)
+    · simp [restrictWith, m] at h
+  · intro l
+    by_cases m : l ∈ root.hashLocks
+    · simpa [restrictWith, m] using (ls l m).2
+    · simpa [restrictWith, m] using miss l
+
+private theorem modelOpen (l : HashLock) (b : ByteArray) : opens CryptoOracle.model l b = true ↔ l.Matches b := by
+  cases l <;> simp [opens, digest, HashLock.Matches, HashLock.digest, CryptoOracle.model]
+
+theorem soundFor_model_iff (env : SatEnv) : SoundFor CryptoOracle.model env ↔ env.Sound := by
+  have miss (l : HashLock) (b : ByteArray) :
+      (b.size = 32 ∧ opens CryptoOracle.model l b = false) ↔ l.Mismatches b := by
+    rw [← Bool.not_eq_true, modelOpen]
+    unfold HashLock.Mismatches HashLock.Matches
+    tauto
+  simp only [SoundFor, SatEnv.Sound, modelOpen, miss]
+  rfl
 
 /-- A passing check with this transaction's oracle supplies both environment
 premises of NativeSpend. The only key-universal model premise is empty ECDSA
@@ -190,52 +248,44 @@ theorem scoped_sound {tx : Transaction} {index : Nat} {amount : UInt64} {code : 
     (agreement : MaterialAgreement (transactionSignatureOracle tx index amount env.txCtx.sigVersion code) root env)
     (checked : materialOK (transactionSignatureOracle tx index amount env.txCtx.sigVersion code) flags root env = true) :
     (restrictEnv root env d).Sound ∧ (restrictEnv root env d).EncodingSound flags := by
-  simp only [materialOK, Bool.and_eq_true, List.all_eq_true, beq_iff_eq, Bool.not_eq_true'] at checked
-  obtain ⟨signatures, locks⟩ := checked
-  have sigOK {key sig} (selected : (restrictEnv root env d).signatureFor key = some sig) :
-      verifySigFor checkSig checkSchnorrSig env.txCtx sig key.bytes = true ∧
-      checkSigEncodingFor flags env.txCtx.sigVersion sig key.bytes = .ok () := by
-    by_cases mem : key ∈ root.keys
-    · have present : env.signatureFor key = some sig := by simpa [restrictEnv, mem] using selected
-      have ok := signatures key mem
-      simp only [present, Option.all_some, Bool.and_eq_true, isOk_unit] at ok
-      exact ⟨(agreement.signature key mem sig present).symm.trans ok.2, ok.1⟩
-    · simp [restrictEnv, mem] at selected
-  refine ⟨⟨fun _ _ sel => (sigOK sel).1, empty, ?_, ?_⟩, fun _ _ sel => (sigOK sel).2⟩
-  · intro l b selected
-    by_cases mem : l ∈ root.hashLocks
-    · have hit : env.preimageFor l = some b := by simpa [restrictEnv, mem] using selected
-      have positive := (locks l mem).1.1
-      exact (agreement.opening l mem b (.inl hit)).mp (by simpa [hit] using positive)
-    · simp [restrictEnv, mem] at selected
-  · intro l
-    by_cases mem : l ∈ root.hashLocks
-    · simp only [restrictEnv, if_pos mem]
-      have h := locks l mem
-      refine ⟨h.1.2, fun eq => ?_⟩
-      have opened := (agreement.opening l mem _ (.inr rfl)).mpr ⟨h.1.2, eq⟩
-      simp [opened] at h
-    · simpa [restrictEnv, mem] using d.misses l
+  obtain ⟨ks, ls⟩ := (materialOK_iff ..).mp checked
+  have checkedModel : materialOK CryptoOracle.model flags root env = true := by
+    apply (materialOK_iff ..).mpr
+    constructor
+    · intro k m sig h
+      exact ⟨(ks k m sig h).1, (agreement.signature k m sig h).symm.trans (ks k m sig h).2⟩
+    · intro l m
+      obtain ⟨pos, size, neg⟩ := ls l m
+      refine ⟨fun b h => (modelOpen l b).mpr ((agreement.opening l m b (.inl h)).mp (pos b h)), size, ?_⟩
+      apply Bool.eq_false_iff.mpr
+      intro hit
+      have h := (agreement.opening l m _ (.inr rfl)).mpr ((modelOpen l _).mp hit)
+      simp [neg] at h
+  obtain ⟨sound, enc⟩ := restrictWith_sound (outside := d.other) checkedModel empty (by
+    intro l
+    obtain ⟨size, ne⟩ := d.misses l
+    exact ⟨size, Bool.eq_false_iff.mpr (fun h => ne ((modelOpen l _).mp h).2)⟩)
+  exact ⟨(soundFor_model_iff _).mp sound, enc⟩
 
 /-- Both disclosure checks see the original slots for every lock in the
 fragment. The signature check sees the same transaction context. -/
-theorem scoped_disclosure (root : CoreFragment) (env : SatEnv) (d : HashDefaults)
+theorem restrictWith_disclosure (root : CoreFragment) (env : SatEnv) (outside : HashLock → ByteArray)
     (o : CryptoOracle) (flags : ScriptFlags) (args : Witness) :
-    slotCheck o (restrictEnv root env d) root args = slotCheck o env root args ∧
-    roleCheck o (restrictEnv root env d) flags root args = roleCheck o env flags root args := by
+    slotCheck o (restrictWith root env outside) root args = slotCheck o env root args ∧
+    roleCheck o (restrictWith root env outside) flags root args = roleCheck o env flags root args := by
   classical
   have slots (b : ByteArray) :
-      (root.hashLocks.all fun l => !opens o l b || decide ((restrictEnv root env d).preimageFor l = some b)) =
+      (root.hashLocks.all fun l => !opens o l b || decide ((restrictWith root env outside).preimageFor l = some b)) =
         (root.hashLocks.all fun l => !opens o l b || decide (env.preimageFor l = some b)) := by
     apply Bool.eq_iff_iff.mpr
     simp only [List.all_eq_true]
-    constructor <;> intro h l mem <;> simpa [restrictEnv, mem] using h l mem
+    constructor <;> intro h l mem <;> simpa [restrictWith, mem] using h l mem
   have roles (b : ByteArray) :
-      (root.hashLocks.any fun l => decide ((restrictEnv root env d).preimageFor l = some b)) =
+      (root.hashLocks.any fun l => decide ((restrictWith root env outside).preimageFor l = some b)) =
         (root.hashLocks.any fun l => decide (env.preimageFor l = some b)) := by
     apply Bool.eq_iff_iff.mpr
     simp only [List.any_eq_true]
-    constructor <;> rintro ⟨l, mem, h⟩ <;> exact ⟨l, mem, by simpa [restrictEnv, mem] using h⟩
+    constructor <;> rintro ⟨l, mem, h⟩ <;> exact ⟨l, mem, by simpa [restrictWith, mem] using h⟩
   constructor
   · unfold slotCheck
     simp only [slots]
@@ -243,5 +293,11 @@ theorem scoped_disclosure (root : CoreFragment) (env : SatEnv) (d : HashDefaults
   · unfold roleCheck
     simp only [roles]
     rfl
+
+theorem scoped_disclosure (root : CoreFragment) (env : SatEnv) (d : HashDefaults)
+    (o : CryptoOracle) (flags : ScriptFlags) (args : Witness) :
+    slotCheck o (restrictEnv root env d) root args = slotCheck o env root args ∧
+    roleCheck o (restrictEnv root env d) flags root args = roleCheck o env flags root args :=
+  restrictWith_disclosure root env d.other o flags args
 
 end LeanMiniscript.Extraction.GeneratorEnvironment
