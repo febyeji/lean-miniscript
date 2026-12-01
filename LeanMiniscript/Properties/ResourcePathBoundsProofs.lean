@@ -214,10 +214,10 @@ private theorem stackTraceBound_choiceRight
         Int.le_trans netBound (Int.le_max_right _ _),
         Int.le_trans execBound (Int.le_max_right _ _)⟩
 
-private def dynamicChargeBound (summary : PathMaximum) (charge : Nat) : Prop :=
+def dynamicChargeBound (summary : PathMaximum) (charge : Nat) : Prop :=
   ∃ limit, summary = some limit ∧ charge ≤ limit
 
-private theorem dynamicChargeBound_sequential
+theorem dynamicChargeBound_sequential
     {left right : PathMaximum} {leftCharge rightCharge : Nat}
     (leftBound : dynamicChargeBound left leftCharge)
     (rightBound : dynamicChargeBound right rightCharge) :
@@ -227,7 +227,7 @@ private theorem dynamicChargeBound_sequential
   obtain ⟨rightLimit, rfl, rightLe⟩ := rightBound
   exact ⟨leftLimit + rightLimit, rfl, Nat.add_le_add leftLe rightLe⟩
 
-private theorem dynamicChargeBound_choiceLeft
+theorem dynamicChargeBound_choiceLeft
     {left right : PathMaximum} {charge : Nat}
     (bounded : dynamicChargeBound left charge) :
     dynamicChargeBound (PathMaximum.choice left right) charge := by
@@ -238,7 +238,7 @@ private theorem dynamicChargeBound_choiceLeft
       exact ⟨max leftLimit rightLimit, rfl,
         Nat.le_trans bound (Nat.le_max_left _ _)⟩
 
-private theorem dynamicChargeBound_choiceRight
+theorem dynamicChargeBound_choiceRight
     {left right : PathMaximum} {charge : Nat}
     (bounded : dynamicChargeBound right charge) :
     dynamicChargeBound (PathMaximum.choice left right) charge := by

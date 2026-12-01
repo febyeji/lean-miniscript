@@ -4,14 +4,14 @@ namespace LeanMiniscript.Miniscript.Legacy
 
 open LeanMiniscript.Bitcoin LeanMiniscript.Script LeanMiniscript.Extraction LeanMiniscript.Properties
 
-private abbrev row (env : SatEnv) (f : CoreFragment) (sat : Bool) :=
+abbrev generatedRow (env : SatEnv) (f : CoreFragment) (sat : Bool) :=
   if sat then satisfy f env else dissatisfy f env
-private abbrev result (returns sat : Bool) : Stack := if returns then [boolToElement sat] else []
+abbrev branchOutput (returns sat : Bool) : Stack := if returns then [boolToElement sat] else []
 
-private theorem resultLength (returns sat : Bool) : (result returns sat).length ≤ 1 := by
-  cases returns <;> simp [result]
+private theorem resultLength (returns sat : Bool) : (branchOutput returns sat).length ≤ 1 := by
+  cases returns <;> simp [branchOutput]
 
-private theorem andorCount (x y z : CoreFragment) :
+theorem andorCount (x y z : CoreFragment) :
     staticOpCount (.andor x y z) = staticOpCount x + staticOpCount y + staticOpCount z + 3 := by
   change nonPushOpCount (compileConcrete x ++ [.op .OP_NOTIF] ++ compileConcrete z ++ [.op .OP_ELSE] ++
     compileConcrete y ++ [.op .OP_ENDIF]) = _
@@ -19,17 +19,17 @@ private theorem andorCount (x y z : CoreFragment) :
   change staticOpCount x + 1 + staticOpCount z + 1 + staticOpCount y + 1 = _
   omega
 
-private def short (keep : Bool) (x y : CoreFragment) : CoreFragment := if keep then .or_d x y else .or_c x y
+def shortCircuitFragment (keep : Bool) (x y : CoreFragment) : CoreFragment := if keep then .or_d x y else .or_c x y
 
-private theorem shortCount (keep : Bool) (x y : CoreFragment) :
-    staticOpCount (short keep x y) = staticOpCount x + (if keep then 2 else 1) + staticOpCount y + 1 := by
-  cases keep <;> simp only [staticOpCount, short, Bool.false_eq_true, ↓reduceIte, compileConcrete, compileWithKeyHash, nonPushOpCount_append] <;> rfl
+theorem shortCircuitCount (keep : Bool) (x y : CoreFragment) :
+    staticOpCount (shortCircuitFragment keep x y) = staticOpCount x + (if keep then 2 else 1) + staticOpCount y + 1 := by
+  cases keep <;> simp only [staticOpCount, shortCircuitFragment, Bool.false_eq_true, ↓reduceIte, compileConcrete, compileWithKeyHash, nonPushOpCount_append] <;> rfl
 
 theorem StaticRows.andV {t root x y returns} {s : Spend t root}
     (left : StaticRows s x false) (right : StaticRows s y returns) :
     StaticRows s (.and_v x y) returns := by
   intro sat w gen
-  have rows : ∃ u v, satisfy x s.env = some u ∧ row s.env y sat = some v ∧ w = Witness.combine u v := by
+  have rows : ∃ u v, satisfy x s.env = some u ∧ generatedRow s.env y sat = some v ∧ w = Witness.combine u v := by
     cases sat
     · exact CandidateResult.combine_usableWitness_iff.mp (CandidateResult.markNonCanonical_usableWitness_iff.mp gen)
     · exact CandidateResult.combine_usableWitness_iff.mp gen
@@ -45,8 +45,8 @@ theorem StaticRows.andV {t root x y returns} {s : Spend t root}
   simp only [List.length_reverse]
   omega
 
-private theorem andorRows {x y z env w} (sat : Bool) (gen : row env (.andor x y z) sat = some w) :
-    ∃ guard u v, row env x guard = some u ∧ row env (if guard then y else z) sat = some v ∧
+theorem andorRows {x y z env w} (sat : Bool) (gen : generatedRow env (.andor x y z) sat = some w) :
+    ∃ guard u v, generatedRow env x guard = some u ∧ generatedRow env (if guard then y else z) sat = some v ∧
       w = Witness.combine u v := by
   cases sat <;> rcases CandidateResult.select_usableWitness_cases gen with h | h
   · exact ⟨false, CandidateResult.combine_usableWitness_iff.mp h⟩
@@ -66,21 +66,21 @@ theorem StaticRows.andor {t root x y z returns} {s : Spend t root}
   have truth : castToBool (boolToElement b) = b := by cases b <;> rfl
   have h := BaseFrame.andor b member truth runX runY
   have len := resultLength returns sat
-  change _ ≤ staticOpCount _ ∧ BaseFrame _ _ _ (result returns sat) (staticOpCount _) (2 * staticOpCount _)
+  change _ ≤ staticOpCount _ ∧ BaseFrame _ _ _ (branchOutput returns sat) (staticOpCount _) (2 * staticOpCount _)
   rw [andorCount]
   simp only [Witness.combine, List.length_append, List.reverse_append]
-  change BaseFrame _ _ _ (result returns sat)
+  change BaseFrame _ _ _ (branchOutput returns sat)
     (staticOpCount x + staticOpCount (if b then y else z) + (if b then staticOpCount z else staticOpCount y) + 3) _ at h
-  dsimp only [staticOpCount, result] at *
+  dsimp only [staticOpCount, branchOutput] at *
   cases b <;> simp only [Bool.false_eq_true, ↓reduceIte, List.length_reverse] at * <;>
     refine ⟨by omega, ?_⟩
   · rw [Nat.add_right_comm _ (nonPushOpCount (compileConcrete y))]
     exact h.weakenPeak (by omega)
   · exact h.weakenPeak (by omega)
 
-private theorem shortRows {x y env w} (keep sat : Bool) (gen : row env (short keep x y) sat = some w) :
+theorem shortCircuitRows {x y env w} (keep sat : Bool) (gen : generatedRow env (shortCircuitFragment keep x y) sat = some w) :
     (sat = true ∧ satisfy x env = some w) ∨
-      ∃ u v, dissatisfy x env = some u ∧ row env y sat = some v ∧ w = Witness.combine u v := by
+      ∃ u v, dissatisfy x env = some u ∧ generatedRow env y sat = some v ∧ w = Witness.combine u v := by
   cases keep <;> cases sat
   · contradiction
   · rcases CandidateResult.select_usableWitness_cases gen with h | h
@@ -96,10 +96,10 @@ theorem StaticRows.shortCircuit {t root x y} {s : Spend t root} (keep : Bool)
     (left : StaticRows s x true) (right : StaticRows s y keep) :
     StaticRows s (if keep then .or_d x y else .or_c x y) keep := by
   intro sat w gen
-  change _ ≤ staticOpCount (short keep x y) ∧ BaseFrame _ _ _ (result keep sat)
-    (staticOpCount (short keep x y)) (2 * staticOpCount (short keep x y))
-  rw [shortCount]
-  rcases shortRows keep sat gen with ⟨rfl, hg⟩ | ⟨u, v, hu, hv, rfl⟩
+  change _ ≤ staticOpCount (shortCircuitFragment keep x y) ∧ BaseFrame _ _ _ (branchOutput keep sat)
+    (staticOpCount (shortCircuitFragment keep x y)) (2 * staticOpCount (shortCircuitFragment keep x y))
+  rw [shortCircuitCount]
+  rcases shortCircuitRows keep sat gen with ⟨rfl, hg⟩ | ⟨u, v, hu, hv, rfl⟩
   · obtain ⟨len, h⟩ := left true w hg
     refine ⟨by omega, (BaseFrame.shortLeft keep member (by rfl) h).weakenPeak ?_⟩
     split <;> omega
@@ -109,7 +109,7 @@ theorem StaticRows.shortCircuit {t root x y} {s : Spend t root} (keep : Bool)
     simp only [Witness.combine, List.length_append, List.reverse_append]
     refine ⟨by omega, (BaseFrame.shortRight keep (by rfl) hx hy).weakenPeak ?_⟩
     simp only [List.length_reverse]
-    change max (max _ _ + _) (max _ (result keep sat).length) ≤ _
+    change max (max _ _ + _) (max _ (branchOutput keep sat).length) ≤ _
     cases keep <;> simp only [Bool.false_eq_true, ↓reduceIte] at * <;> omega
 
 /-- W rows used in mixed key programs. a: accepts any B subtree and

@@ -527,6 +527,15 @@ with the same charge and consumes its output. The registered top-level
 multisig verdicts use these frames.
 [Generated multisig frames](../LeanMiniscript/Extraction/LegacyMultiObligationProofs.lean).
 
+`signatureBranch_claims` covers both generated verdicts and resource
+limits for nested `and_v`, `or_c`, `or_d` and `andor` with PK and multisig
+leaves, including their VERIFY forms. Each branch carries the exact
+number of public keys charged by active CHECKMULTISIG instructions.
+The satisfaction and dissatisfaction estimates bound that number on
+their respective paths. At the root, 201 operations allow at most
+604 combined stack slots under the frame bound of 3 × ops + 1.
+[Dynamic branch costs](../LeanMiniscript/Extraction/LegacyDynamicBranchProofs.lean).
+
 ## Native generator model assumptions
 
 For the transaction oracle, `concreteEnv_sound` constructs an environment
@@ -587,7 +596,9 @@ the slot and role checks used by `transaction_unique`.
    and key thresholds have all four proofs for both targets. Mixed key
    branch programs have generated execution on both targets. Generalizing
    to arbitrary children requires frames for all leaves and wrappers,
-   including non-unit B results and dynamic multisig charges.
+   including non-unit B results. The dynamic branch proof covers multisig
+   costs under the four B/V branch constructors above. Boolean and
+   threshold children still need to carry those costs through W wrappers.
 3. **Whole legacy profiles (rank 9, large).** Extend the BASE execution
    proof through P2SH combinators and consensus-valid bare compositions.
    Check both dynamic opcode paths and derive the missing three bare and
