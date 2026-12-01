@@ -474,6 +474,15 @@ execution evidence for the selected children. The legacy profile rejects
 `or_i` at every position.
 [BASE branch execution](../LeanMiniscript/Extraction/LegacyBranchExecutionProofs.lean).
 
+Trees with `pk` leaves and internal nodes `and_b(X,a:Y)` or `or_b(X,a:Y)`
+have both generated verdicts and the resource claim for bare and P2SH.
+The proof runs the left child with the right witness still on the main
+stack, saves its result on the altstack, then runs the right child. Each
+node charges three operations beyond the two child costs. The compiler's
+201-op bound covers the combined main- and altstack peak. Canonical
+recovery for general P2SH Boolean trees remains open.
+[Boolean tree execution](../LeanMiniscript/Extraction/LegacyBooleanProofs.lean).
+
 ## Native generator model assumptions
 
 For a fixed native input, run `GeneratorEnvironment.materialOK` with the
@@ -520,8 +529,10 @@ the slot and role checks used by `transaction_unique`.
    between each typed child’s generated arguments and its execution frame
    for both BASE satisfaction and dissatisfaction. Thread the complete
    redeem script through nested CHECKSIG and CHECKMULTISIG, including
-   optimized VERIFY opcodes. PK, PKH, multisig and arbitrarily nested
-   verified-key conjunctions have complete proofs for both targets.
+   optimized VERIFY opcodes. PK, PKH, multisig, verified-key conjunctions
+   and key thresholds have all four proofs for both targets. Boolean key
+   trees have generated execution on both targets. The conditional segment
+   rules above still need generated child execution for arbitrary branches.
 3. **Whole legacy profiles (rank 9, large).** Extend the BASE execution
    proof through P2SH combinators and consensus-valid bare compositions.
    Check both dynamic opcode paths and derive the missing three bare and

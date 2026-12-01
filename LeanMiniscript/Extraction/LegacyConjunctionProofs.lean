@@ -110,17 +110,12 @@ private theorem stepResult {t root} (s : Spend t root) (verify : Bool) (k : PubK
           | error => rfl
           | ok value => cases value <;> simp_all <;> rw [if_neg (by omega)]
 
-/-- A selected transaction signature consumes one slot in a fused guard.
-The final CHECKSIG leaves the Boolean result in place. -/
-private theorem keyStep_ok {t root} (s : Spend t root) (run : Run s) (k : PubKey)
-    (member : k ∈ root.keys) (small : k.bytes.size ≤ 520) (value verify : Bool) (sig : ByteArray)
-    (selected : if value then s.env.signatureFor k = some sig else sig = falseElement)
-    (live : verify = true → value = true) (tail : Stack) (op : Nat)
-    (room : tail.length + 2 ≤ 1000) (budget : op + 1 ≤ 201) :
-    runSegment ⟨s.oracles .base, s.compiled.bytes⟩ s.flags.script s.context (keyStep verify k)
-      {stack := sig :: tail, altStack := [], weight := 0, operationCount := op} =
-      .ok { stack := if verify then tail else boolToElement value :: tail
-            altStack := [], weight := 0, operationCount := op + 1 } := by
+/-- The generated signature or empty vector gives the selected boolean
+under BASE encoding, deletion and the transaction verifier. -/
+theorem generated_pk_check {t root} (s : Spend t root) (run : Run s) (k : PubKey)
+    (member : k ∈ root.keys) (value : Bool) (sig : ByteArray)
+    (selected : if value then s.env.signatureFor k = some sig else sig = falseElement) :
+    pkCheck s.flags.script s.context s.oracles s.compiled.bytes sig k.bytes = .ok value := by
   have clean : coreFindAndDelete s.compiled.bytes (coreSignaturePush sig) = (s.compiled.bytes,0) := by
     cases value
     · exact run.scriptCode sig (.inl selected)
@@ -137,11 +132,22 @@ private theorem keyStep_ok {t root} (s : Spend t root) (run : Run s) (k : PubKey
       change sig = falseElement at selected
       subst sig
       exact checkSigWithEncoding_empty (ctx := s.context) (run.emptyEncoding k member) rfl
+  simpa [pkCheck, clean, Spend.context] using checked
+
+/-- A selected transaction signature consumes one slot in a fused guard.
+The final CHECKSIG leaves the Boolean result in place. -/
+private theorem keyStep_ok {t root} (s : Spend t root) (run : Run s) (k : PubKey)
+    (member : k ∈ root.keys) (small : k.bytes.size ≤ 520) (value verify : Bool) (sig : ByteArray)
+    (selected : if value then s.env.signatureFor k = some sig else sig = falseElement)
+    (live : verify = true → value = true) (tail : Stack) (op : Nat)
+    (room : tail.length + 2 ≤ 1000) (budget : op + 1 ≤ 201) :
+    runSegment ⟨s.oracles .base, s.compiled.bytes⟩ s.flags.script s.context (keyStep verify k)
+      {stack := sig :: tail, altStack := [], weight := 0, operationCount := op} =
+      .ok { stack := if verify then tail else boolToElement value :: tail
+            altStack := [], weight := 0, operationCount := op + 1 } := by
   change runSegment _ _ _ _ (initial _ _) = _
   rw [stepResult s verify k small, if_neg (by simp only [List.length_cons]; omega), if_neg (Nat.not_lt.mpr budget)]
-  have ck : pkCheck s.flags.script s.context s.oracles s.compiled.bytes sig k.bytes = .ok value := by
-    simpa [pkCheck, clean, Spend.context] using checked
-  simp only [ck]
+  simp only [generated_pk_check s run k member value sig selected]
   cases verify <;> cases value <;> simp_all [initial]
 
 private theorem shortKey (k : PubKey) (ok : KeyEncoding.validatePublicKey k.bytes = true) :
