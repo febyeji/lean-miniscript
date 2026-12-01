@@ -559,6 +559,16 @@ Matching an observed block to its generator projection still needs the
 child's material and malleability properties.
 [Typed competing executions](../LeanMiniscript/Extraction/LegacyTypedCompetingProofs.lean).
 
+`nested_threshold_p2sh_unique` proves canonical scriptSig equality when
+thresholds nest to arbitrary depth over PK, PKH and multisig leaves. Each
+true child has a checked signature. Its key forces the generator to select
+that position. At a successful threshold the k true positions exhaust the
+selection, which excludes signatures for every false position. At a false
+subthreshold with no such signature, every child is false, so its argument
+block agrees with the count-zero dissatisfaction. Both W wrappers preserve
+these properties.
+[Nested threshold recovery](../LeanMiniscript/Extraction/LegacyNestedThresholdRecoveryProofs.lean).
+
 For `andor`, `or_c` and `or_d`, the BASE segment proofs route a guard
 result through the actual NOTIF, IFDUP, ELSE and ENDIF instructions. Both
 arms of `andor` have exact operation counts. A skipped compiled child
@@ -734,8 +744,9 @@ the slot and role checks used by `transaction_unique`.
    child executions. Use the isolated argument of a typed `s:` to
    identify the consumed arguments on false rows and on each selected
    disjunction arm. Extend the child recovery used by `Recovers.threshold`
-   to compound children, including nested false thresholds. The execution
-   trace already supplies their argument blocks, truth bits and count.
+   to compound children with unsigned paths. Nested thresholds of signature
+   leaves already recover both outcomes. The general execution trace supplies
+   argument blocks, truth bits and count.
    The current run also requires zero signature deletions for the empty
    vector and every supplied signature. In particular an OP_0 at an opcode
    boundary can rule out such a run even when CONST_SCRIPTCODE is off.

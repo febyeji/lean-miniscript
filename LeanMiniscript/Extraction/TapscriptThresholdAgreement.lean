@@ -12,7 +12,7 @@ variable {sc : ScriptContext}
 def positionFlags (positions : List Nat) (arity : Nat) : List Bool :=
   (List.range arity).map fun i => decide (i ∈ positions)
 
-private theorem assembleThreshold_layout {positions : List Nat} {prior : List CandidatePair}
+theorem assembleThreshold_layout {positions : List Nat} {prior : List CandidatePair}
     {count : Nat} {witness : Witness}
     (selected : (assembleThreshold positions prior.length count prior).usableWitness? = some witness) :
     ∃ frames, ChoiceFrames prior.reverse (positionFlags positions prior.length) frames ∧
@@ -60,7 +60,7 @@ theorem selected_threshold_layout {count : Nat} {children : List CandidatePair} 
   have mem := (thresholdPositions_spec chosen).2 i child lookup unsigned
   simp [positionFlags, List.getElem?_range bound, mem]
 
-private theorem count_le_and_eq_of_inclusion {observed chosen : List Bool}
+theorem count_le_and_eq_of_inclusion {observed chosen : List Bool}
     (arity : observed.length = chosen.length)
     (included : ∀ (i : Nat), observed[i]? = some true → chosen[i]? = some true) :
     observed.count true ≤ chosen.count true ∧
@@ -77,7 +77,7 @@ private theorem count_le_and_eq_of_inclusion {observed chosen : List Bool}
       have head := included 0
       cases actual <;> cases expected <;> simp_all <;> omega
 
-private theorem choiceFrames_projections {children bits frames}
+theorem choiceFrames_projections {children bits frames}
     (choices : ChoiceFrames children bits frames) :
     List.zipWith (fun row bit => (if bit then row.sat else row.dsat).usableWitness?)
       children bits = frames.map some := by
