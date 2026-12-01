@@ -82,7 +82,7 @@ private theorem ObservedRows.checkedAt {t root other fs bits blocks} {s : Spend 
       exact row.checked bit signed
     | succ i => exact ih i atChild bit
 
-private theorem addBit {t root} (s : Spend t root) (order : BaseWOutputOrder) (bit : Bool) (n : Nat)
+theorem evaluate_add_bit {t root} (s : Spend t root) (order : BaseWOutputOrder) (bit : Bool) (n : Nat)
     (bound : n ≤ maxArithmeticScriptNatExclusive) {tail alt out bs}
     (ok : childEval s [.op .OP_ADD] (order.outputs (scriptNat n) (boolToElement bit) ++ tail) alt = .success out bs) :
     n < maxArithmeticScriptNatExclusive ∧ out = scriptNat (n + bit.toNat) :: tail ∧ bs = alt := by
@@ -124,7 +124,7 @@ private theorem observeTail {t root other} {s : Spend t root} (fs : List CoreFra
     obtain ⟨mid, aux, child, afterChild⟩ := evaluate_append_success (compileConcrete_balancedControlFlow f) ev
     obtain ⟨bit, w, tail, order, rfl, rfl, rfl, row⟩ := observe f (.head _) seen child
     obtain ⟨sum, aux, add, later⟩ := evaluate_append_success (.atom (by simp [NonConditional])) afterChild
-    obtain ⟨strict, rfl, rfl⟩ := addBit s order bit n bound add
+    obtain ⟨strict, rfl, rfl⟩ := evaluate_add_bit s order bit n bound add
     have next : n + bit.toNat ≤ maxArithmeticScriptNatExclusive := by cases bit <;> simp <;> omega
     obtain ⟨bits, blocks, rows, count, frame, rfl⟩ := ih (fun c h => observe c (.tail _ h)) next
       (fun b h => seen b (List.mem_append_right _ h)) later
