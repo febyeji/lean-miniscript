@@ -346,6 +346,7 @@ These differences matter when comparing accepted inputs with Rust.
 | --- | ---: | ---: |
 | All checked fragment families | 0/4 | 0/4 |
 | Pay-to-public-key, `c:pk_k`, compressed and uncompressed SEC | 4/4 | 4/4 |
+| Pay-to-public-key-hash, `c:pk_h`, compressed and uncompressed SEC | 4/4 | 4/4 |
 
 Each row counts satisfaction, dissatisfaction, standard canonical scriptSig
 uniqueness and resource limits. The existing P2WSH and Tapscript suite
@@ -374,6 +375,14 @@ can reuse. CLEANSTACK rules out extra unused arguments. These are explicit
 premises of the theorem. [Spend contracts](../LeanMiniscript/Extraction/LegacySpendObligations.lean),
 [PK obligations](../LeanMiniscript/Extraction/LegacySpendObligationProofs.lean).
 
+The PKH obligations recover the committed key using the spend's fixed HASH160
+opening. Under STRICTENC a disclosed SEC key cannot occupy the signature
+slot. The successful competitor therefore discloses the generated signature,
+and CLEANSTACK rules out a tail. The satisfaction and dissatisfaction proofs
+use the transaction's BASE scriptCode and flag-dependent ECDSA parser.
+Standard-sized generated scriptSigs fit in 166 bytes, including a P2SH redeem
+push. [PKH obligations](../LeanMiniscript/Extraction/LegacyKeyHashObligationProofs.lean).
+
 ## Next proof steps
 
 1. **Reached transaction primitives (rank 8).** Each ECDSA, Schnorr and
@@ -388,9 +397,9 @@ premises of the theorem. [Spend contracts](../LeanMiniscript/Extraction/LegacySp
    concrete functions. The original abstract-model theorems remain available.
    [Runtime trace](../LeanMiniscript/Script/ReachedOracleProofs.lean),
    [transaction obligations](../LeanMiniscript/Extraction/CompiledOracleTraceProofs.lean).
-2. **Legacy PKH and multisig (rank 9, medium to large).** Prove all four
-   spend properties for PKH and CHECKMULTISIG, including key-hash recovery,
-   ordered signature matching and NULLDUMMY. These complete the represented
+2. **Legacy multisig (rank 9, medium to large).** Prove all four
+   spend properties for CHECKMULTISIG, including ordered signature
+   matching and NULLDUMMY. This completes the represented
    standard bare templates. Extend resource reasoning to the actual generated
    scriptSig length for each family. [BIP379 scope](https://bips.dev/379/#specification).
 3. **Whole legacy profiles (rank 9, large).** Extend the BASE execution

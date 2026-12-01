@@ -103,12 +103,13 @@ def Claim {t root} (s : Spend t root) (key : CoreKeyPathChecker) : Property → 
       ∀ e, s.verdict key args = .error e → e.isResourceLimit = false
 
 inductive Scope where
-  | whole | pk
+  | whole | pk | pkh
   deriving DecidableEq, Repr
 
 def Scope.includes : Scope → CoreFragment → Prop
   | .whole, _ => True
   | .pk, root => ∃ k, root = .c (.pk_k k)
+  | .pkh, root => ∃ k, root = .c (.pk_h k)
 
 def Obligation (scope : Scope) (target : Target) (property : Property) : Prop :=
   ∀ root, scope.includes root → ∀ (s : Spend target root), Run s → ∀ key, Claim s key property
