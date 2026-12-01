@@ -1,4 +1,5 @@
 import LeanMiniscript.Extraction.LegacyChildMultisigProofs
+import LeanMiniscript.Extraction.LegacySwapRecoveryProofs
 import LeanMiniscript.Miniscript.CompileAltStackProofs
 
 namespace LeanMiniscript.Miniscript.Legacy
@@ -115,6 +116,29 @@ theorem Recovers.andB_alt {t root other x y} {s : Spend t root}
   obtain ⟨tail, _⟩ := right hv (fun i h => seen i (frame ▸ List.mem_append_right _ h)) child rest ⟨_, rfl, hb⟩
   exact ⟨by rw [frame, tail]; simp [Witness.combine, List.append_assoc], rfl⟩
 
+/-- A swapped conjunction exposes only the competing argument to Y's
+material checks. X's Boolean remains below Y's result. -/
+theorem Recovers.andB_swap {t root other x y ty} {s : Spend t root}
+    (typed : HasType .p2wsh (.s y) ty) (allowed : fragmentAllowed y = true)
+    (left : Recovers s other x false) (right : Recovers s other y false) :
+    Recovers s other (.and_b x (.s y)) false := by
+  intro w gen xs alt out bs seen ok rest ⟨top, outEq, truth⟩
+  subst out
+  obtain ⟨u, v, hu, hv, rfl⟩ := CandidateResult.combine_usableWitness_iff.mp gen
+  have bx := compileConcrete_balancedControlFlow x
+  obtain ⟨mid, aux, children, last⟩ := evaluate_append_success (bx.append (compileConcrete_balancedControlFlow (.s y))) ok
+  obtain ⟨input, la, first, second⟩ := evaluate_append_success bx children
+  obtain ⟨saved, arg, tail, result, rfl, rfl, rfl, child⟩ := evaluate_swap_child typed allowed second
+  obtain ⟨a, b, shape, rfl, ha, hb⟩ := booland_input last truth
+  obtain ⟨rfl, tailEq⟩ := List.cons.inj shape
+  obtain ⟨rfl, rfl⟩ := List.cons.inj tailEq
+  obtain ⟨frame, rfl⟩ := left hu seen first _ ⟨_, rfl, hb⟩
+  have member : arg ∈ other := seen _ (frame ▸ List.mem_append_right _ (.head _))
+  obtain ⟨row, _⟩ := right hv (by simpa using member) child [] ⟨_, rfl, ha⟩
+  simp only [List.append_nil] at row
+  rw [frame]
+  simp [Witness.combine, List.reverse_append, ← row, List.append_assoc]
+
 /-- Conjunctions may nest on either side. A terminal can mix keys, hashes,
 timelocks and guarded chains, or consume a multisignature frame. -/
 inductive ConjunctionProgram : CoreFragment → Bool → Prop where
@@ -125,6 +149,8 @@ inductive ConjunctionProgram : CoreFragment → Bool → Prop where
   | sizeGuard {x} : ConjunctionProgram x false → ConjunctionProgram (.j x) false
   | andV {x y v} : ConjunctionProgram x true → ConjunctionProgram y v → ConjunctionProgram (.and_v x y) v
   | andB {x y} : ConjunctionProgram x false → ConjunctionProgram y false → ConjunctionProgram (.and_b x (.a y)) false
+  | andSwap {x y ty} : HasType .p2wsh (.s y) ty → ConjunctionProgram x false → ConjunctionProgram y false →
+      ConjunctionProgram (.and_b x (.s y)) false
 
 open TapscriptWitness in
 theorem ConjunctionProgram.recovers {t root args other f v} {s : Spend t root}
@@ -145,6 +171,10 @@ theorem ConjunctionProgram.recovers {t root args other f v} {s : Spend t root}
   | andB _ _ ix iy =>
     exact Recovers.andB_alt (ix ((FragmentPath.left .and_b .here).trans path) (Bool.and_eq_true_iff.mp allowed).1)
       (iy ((FragmentPath.right .and_b (.wrapper .a .here)).trans path) (Bool.and_eq_true_iff.mp allowed).2)
+  | andSwap typed _ _ ix iy =>
+    obtain ⟨ax, ay⟩ := Bool.and_eq_true_iff.mp allowed
+    exact Recovers.andB_swap typed ay (ix ((FragmentPath.left .and_b .here).trans path) ax)
+      (iy ((FragmentPath.right .and_b (.wrapper .s .here)).trans path) ay)
 
 /-- Standard canonical scriptSig uniqueness for nested guarded conjunctions,
 including multisig leaves with more available signatures than the threshold. -/

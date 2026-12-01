@@ -517,13 +517,15 @@ order, even if the environment supplies more than k usable signatures.
 [Child disclosure and multisig recovery](../LeanMiniscript/Extraction/LegacyChildMultisigProofs.lean).
 
 `conjunction_p2sh_unique` proves full canonical scriptSig equality for
-arbitrarily nested `and_v(X,Y)` and `and_b(X,a:Y)` with the guarded leaves
+arbitrarily nested `and_v(X,Y)`, `and_b(X,a:Y)` and typed `and_b(X,s:Y)` with the guarded leaves
 above and multisig leaves. The BOOLAND result forces both children to
 succeed. The compiler brackets every alternate-stack access, so evaluating
 `a:Y` with the transaction oracle restores X's operand above Y's result.
-The two child recoveries then identify the competing argument rows in wire
-order. Disjunctions, threshold child selection and the protected main-stack
-operand of a general `s:` child still need competing-row proofs.
+For every admitted `s:Y`, a successful concrete execution leaves X's
+operand and the stack suffix below Y's result. Replaying Y on its single
+argument produces the same result, so its recovery uses only competitor
+material. This holds for false and true outputs and arbitrary oracles.
+[Swap operand recovery](../LeanMiniscript/Extraction/LegacySwapRecoveryProofs.lean),
 [Conjunction recovery](../LeanMiniscript/Extraction/LegacyBooleanRecoveryProofs.lean).
 
 For a threshold at any depth, `checked_threshold_position` traces a disclosed
@@ -708,8 +710,8 @@ the slot and role checks used by `transaction_unique`.
    direction of `p2sh_recovery_iff` for arbitrary typed fragments. Given
    the fixed redeem script and an independently supplied competing argument
    vector, `evaluate_append_success` and `evaluate_conditional` expose the
-   child executions. Prove that a typed `s:` preserves the parent's operand,
-   then identify the consumed arguments on false rows and on each selected
+   child executions. Use the isolated argument of a typed `s:` to
+   identify the consumed arguments on false rows and on each selected
    disjunction arm. For a threshold, extract the competing rows, their true
    count and the checked slots required by `threshold_row_agreement`.
    The current run also requires zero signature deletions for the empty
