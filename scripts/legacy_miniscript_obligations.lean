@@ -2,6 +2,7 @@ import Lean
 import LeanMiniscript.Extraction.LegacyKeyChoiceProofs
 import LeanMiniscript.Extraction.LegacyThresholdProofs
 import LeanMiniscript.Extraction.LegacyTypedRowProofs
+import LeanMiniscript.Extraction.LegacyP2SHUniquenessProofs
 
 /-! Count whole-profile and key-template claims for the project
 extension outside BIP379. Each proof must have the exact target, fragment
@@ -34,7 +35,8 @@ def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
   let env ← importModules #[{ module := `LeanMiniscript.Extraction.LegacyKeyChoiceProofs },
     { module := `LeanMiniscript.Extraction.LegacyThresholdProofs },
-    { module := `LeanMiniscript.Extraction.LegacyTypedRowProofs }] {}
+    { module := `LeanMiniscript.Extraction.LegacyTypedRowProofs },
+    { module := `LeanMiniscript.Extraction.LegacyP2SHUniquenessProofs }] {}
   let targets ← constructors env ``Target
   let properties ← constructors env ``Property
   let mut exitCode : UInt32 := 0
@@ -45,11 +47,9 @@ def main (args : List String) : IO UInt32 := do
         let ((found, name), _) ← ((inspectProof scope t p).run' {}).toIO
           { fileName := "legacy_miniscript_obligations", fileMap := default } { env }
         if found then proved := proved + 1
-        if scope == ``Scope.whole && !found && (t == ``Target.bare || p != ``Property.standardCanonicalNonMalleability) then
-          exitCode := 1
         if args.contains "--list" then
           IO.println s!"{if found then "proved" else "missing"} {scope.getString!} {t.getString!} {p.getString!} {name}"
     let total := targets.length * properties.length
     IO.println s!"{scope.getString!} {proved}/{total}"
-    if scope != ``Scope.whole && proved != total then exitCode := 1
+    if proved != total then exitCode := 1
   return exitCode

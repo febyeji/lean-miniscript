@@ -49,7 +49,7 @@ theorem UnsignedGuards.input {t root f other} {s : Spend t root} (guards : Unsig
     exact ⟨Witness.combine u v, by simp only [satisfactionCandidates, hu, hv]; rfl,
       by simp [Witness.combine, eq, eq', List.append_assoc], rfl⟩
 
-private theorem sizeGuard_execution {t root f other} {s : Spend t root} (mat : CompetingMaterial s other)
+theorem sizeGuard_execution {t root f other} {s : Spend t root} (mat : CompetingMaterial s other)
     {xs alt out bs} (seen : ∀ b ∈ xs, b ∈ other) (ok : evalAt s (.j f) xs alt = .success out bs) :
     (∃ tail, xs = falseElement :: tail ∧ out = xs ∧ bs = alt) ∨ evalAt s f xs alt = .success out bs := by
   change evaluate _ (.op .OP_SIZE :: .op .OP_0NOTEQUAL :: .op .OP_IF :: (compileConcrete f ++ [.op .OP_ENDIF]))

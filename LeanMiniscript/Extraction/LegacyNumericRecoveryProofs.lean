@@ -26,11 +26,14 @@ theorem ClassifiesB.normalize {t root f other} {s : Spend t root} (child : Class
       obtain ⟨⟨m, hm, e⟩, no⟩ := exc off
       cases hm with | n hx => exact ⟨⟨_, hx, e⟩, no⟩
 
-/-- CLTV and CSV leave a positive script number and consume zero arguments. -/
-theorem ClassifiesB.timelock {t root other} {s : Spend t root} (run : Run s) (relative : Bool) (n : Nat)
-    (allowed : fragmentAllowed (lockFragment relative n) = true) : ClassifiesB s other (lockFragment relative n) := by
-  intro w rest alt value _ ok
-  change evaluate _ (compileConcrete (lockFragment relative n)) _ _ _ _ = _ at ok
+/-- A successful legacy timelock returns its literal and leaves every
+argument on the stack. Its generated satisfaction is the empty unsigned row. -/
+theorem competing_timelock {t root xs alt out bs} {s : Spend t root} (run : Run s) (relative : Bool) (n : Nat)
+    (allowed : fragmentAllowed (lockFragment relative n) = true)
+    (ok : evaluate (s.oracles .base s.compiled.bytes) (compileConcrete (lockFragment relative n))
+      xs alt s.flags.script s.context = .success out bs) :
+    out = scriptNum n :: xs ∧ bs = alt ∧ castToBool (scriptNum n) = true ∧
+      (satisfactionCandidates (lockFragment relative n) s.env).sat = .usable [] false := by
   have valid : validTimelockArg n := by cases relative <;> simpa [lockFragment, fragmentAllowed, validTimelockArg] using allowed
   have facts := TimelockExecutionFacts.of_validTimelockArg (flags := s.flags.script) valid
   have dec : decodeScriptNum (scriptNum n) s.flags.script.minimalData maxTimelockScriptNumBytes = .ok n := facts.decoded
@@ -39,11 +42,18 @@ theorem ClassifiesB.timelock {t root other} {s : Spend t root} (run : Run s) (re
   cases relative <;> simp only [lockFragment, compileConcrete, compileWithKeyHash, evaluate,
     Bool.false_eq_true, ↓reduceIte, dec, nn] at ok
   all_goals split at ok <;> try contradiction
-  all_goals obtain ⟨⟨rfl, tail⟩, _⟩ := (by simpa only [ExecResult.success.injEq, List.cons.injEq] using ok)
-  all_goals have empty : w = [] := by simpa [Witness.toInitialStack] using congrArg List.length tail
-  all_goals subst w; simp only [positive]
-  all_goals constructor
-  all_goals simp_all [lockFragment, CandidatePair.unsignedSat, CandidateResult.usable, CandidateResult.usableWitness?, run.transaction, generatedRow, satisfy]
+  all_goals simp_all [lockFragment, run.transaction]
+
+theorem ClassifiesB.timelock {t root other} {s : Spend t root} (run : Run s) (relative : Bool) (n : Nat)
+    (allowed : fragmentAllowed (lockFragment relative n) = true) : ClassifiesB s other (lockFragment relative n) := by
+  intro w rest alt value _ ok
+  obtain ⟨shape, _, truth, sat⟩ := competing_timelock run relative n allowed ok
+  obtain ⟨rfl, tail⟩ := List.cons.inj shape
+  have empty : w = [] := by simpa [Witness.toInitialStack] using congrArg List.length tail
+  subst w
+  rw [truth]
+  exact ⟨by simp [CandidatePair.unsignedSat, sat, CandidateResult.usable],
+    fun gen _ => by simpa [generatedRow, satisfy, sat, CandidateResult.usable, CandidateResult.usableWitness?] using gen⟩
 
 /-- For a false hash comparison the lock lacks the expressive modifier.
 On success the material contract fixes the actual 32-byte opening. -/
@@ -67,7 +77,7 @@ theorem ClassifiesB.hash {t root other} {s : Spend t root} (mat : CompetingMater
     · intro expected gen _
       cases l <;> simpa [generatedRow, HashLock.fragment, hashCandidates, selected, List.singleton] using gen
 
-private abbrev binary (disj : Bool) (x y : CoreFragment) :=
+abbrev booleanFragment (disj : Bool) (x y : CoreFragment) :=
   if disj then CoreFragment.or_b x y else .and_b x y
 
 /-- Split the B/W arguments at the actual stack suffixes. Both children
@@ -78,12 +88,12 @@ private theorem classifyBinary {t root x y other mx my} {s : Spend t root} (disj
     (policy : StandardCanonical s other) (mat : CompetingMaterial s other)
     (left : ClassifiesB s other x) (right : ClassifiesW s other y)
     (combine : ∀ {a b u v}, RowAgreement s other x a u → RowAgreement s other y b v →
-      RowAgreement s other (binary disj x y) (if disj then a || b else a && b) (Witness.combine u v)) :
-    ClassifiesB s other (binary disj x y) := by
+      RowAgreement s other (booleanFragment disj x y) (if disj then a || b else a && b) (Witness.combine u v)) :
+    ClassifiesB s other (booleanFragment disj x y) := by
   intro w rest alt value seen ok
-  have code : compileConcrete (binary disj x y) = (compileConcrete x ++ compileConcrete y) ++
+  have code : compileConcrete (booleanFragment disj x y) = (compileConcrete x ++ compileConcrete y) ++
       [.op (if disj then .OP_BOOLOR else .OP_BOOLAND)] := by cases disj <;> rfl
-  change evaluate _ (compileConcrete (binary disj x y)) _ _ _ _ = _ at ok
+  change evaluate _ (compileConcrete (booleanFragment disj x y)) _ _ _ _ = _ at ok
   rw [code] at ok
   obtain ⟨_, _, both, last⟩ := evaluate_append_success
     ((compileConcrete_balancedControlFlow x).append (compileConcrete_balancedControlFlow y)) ok
