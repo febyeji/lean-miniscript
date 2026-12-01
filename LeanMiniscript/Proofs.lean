@@ -68,6 +68,7 @@ import LeanMiniscript.Extraction.TaprootProofs
 import LeanMiniscript.Extraction.TaprootTransactionProofs
 import LeanMiniscript.Extraction.TaprootScriptPathProofs
 import LeanMiniscript.Extraction.IndependentBoundaryProofs
+import LeanMiniscript.Extraction.WitnessMaterialProofs
 import LeanMiniscript.Extraction.LegacySignatureDeletionProofs
 import LeanMiniscript.Extraction.Bip340TransactionProofs
 import LeanMiniscript.Bitcoin.Secp256k1AffineProofs

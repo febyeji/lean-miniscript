@@ -278,24 +278,51 @@ and the 32 PSBT CLI cases are executable regression checks.
    [Byte predicates](../LeanMiniscript/Extraction/BoundaryByteProofs.lean),
    [witness rules](../LeanMiniscript/Extraction/WitnessProgramJudgment.lean),
    [boundary judgments](../LeanMiniscript/Extraction/IndependentBoundaryProofs.lean).
+2. **Witness recovery on a fixed transaction (rank 8).** For a published
+   satisfaction and a candidate witness, three executable checks decide
+   the disclosure, hash-slot and P2WSH signature-role premises. Their
+   equivalences require agreement with the abstract model only on the
+   listed bytes, keys and locks. The transaction checker uses BIP143/ECDSA
+   or BIP341/342/Schnorr for signatures and the SHA256/RIPEMD160
+   specifications for all four hash kinds. Searching disclosed bytes
+   recovers each supplied slot when it has a unique disclosed opening.
+   Under DER enforcement, a supplied opening outside the BIP66 grammar
+   is disjoint from all accepted ECDSA signatures. `transaction_unique`
+   applies to the indexed input and amount, with the existing
+   `CompiledScriptRun` assumption.
+   [Material checks and transaction theorem](../LeanMiniscript/Extraction/WitnessMaterialProofs.lean).
+
+   For a fixed pair of witnesses these checks can be evaluated. For
+   arbitrary third parties the security premises are stronger. Each
+   accepted signature byte string must come from the disclosure, and
+   each must verify for at most one distinct fragment key. This includes
+   alternate encodings and signatures made by a party with signing
+   authority. Undisclosed hash targets need preimage secrecy. For targets
+   with a known opening (including HASH160 of a known key), alternative
+   openings require a second preimage. Supplier lookup completeness is a
+   separate input condition. An ECDSA signature and a 32-byte preimage
+   can have the same length, so a reusable opening that passes DER needs
+   a transaction-specific check. The proofs establish no computational
+   hardness bound.
 
 ## Next proof steps
 
-1. **Compiled transaction witness material (rank 8, large).** Specialize
-   the compiled-spend recovery premises to the transaction-bound signing
-   equations and verified hash functions. The current `RefinesModel`
-   premise requires pointwise equality with the abstract signature
-   checkers for every signature, key and hash. A transaction-specific
-   proof can state the checks reached by the compiled script and which
-   signatures and preimages the supplier must provide. The non-malleability
-   theorem also has explicit assumptions about third-party material.
+1. **Compiled execution with concrete cryptography (rank 8, large).**
+   Parameterize the satisfaction and execution proofs by the concrete
+   oracle or restrict their refinement induction to reachable operations.
+   `CompiledScriptRun` still requires equality with opaque model
+   functions at every input. The fixed-witness equivalences above use
+   only local agreement, while the final execution theorem inherits the
+   global hypothesis.
    [Compiled-spend premises](../LeanMiniscript/Extraction/MiniscriptCompilation.lean),
    [oracle refinement](../LeanMiniscript/Script/CryptoOracle.lean).
-2. **Legacy/bare and P2SH Miniscript (rank 9, large).** Extend the
-   compiler contexts and generated scriptSig/redeem witnesses, then prove
-   satisfaction, dissatisfaction, non-malleability and resource bounds
-   for those targets.
-3. **Transaction and block sigop cost (rank 10, large).** Specify counting
-   in scriptPubKeys, redeem scripts and witness programs. Lift those
-   counts to transactions and blocks for a scope beyond per-input
-   VerifyScript.
+2. **Legacy/bare and P2SH Miniscript (rank 9, large).** BIP379 explicitly
+   excludes both contexts. A project extension needs a reference for
+   fragment and top-level rules, scriptSig canonicality, signature and
+   hash-material assumptions, and consensus versus policy limits. Its
+   four obligations per context remain open.
+   [BIP379 scope](https://bips.dev/379/#specification).
+
+**Outside per-input VerifyScript (rank 10).** Transaction and block sigop
+cost aggregates scriptPubKey, redeem-script and witness-program counts
+across inputs. These global limits belong to a separate verification layer.
