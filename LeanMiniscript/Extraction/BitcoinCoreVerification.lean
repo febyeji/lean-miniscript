@@ -5,18 +5,22 @@ namespace LeanMiniscript.Extraction
 
 open LeanMiniscript.Script
 
-private def pushOnlyLoop (bytes : ByteArray) : Nat → Nat → Bool
+namespace CorePushOnly
+
+def scan (bytes : ByteArray) : Nat → Nat → Bool
   | 0, _ => false
   | fuel + 1, offset =>
       if offset ≥ bytes.size then true
       else match readCoreRawInstruction bytes offset with
         | .error _ => false
         | .ok instruction => instruction.opcode.toNat ≤ 0x60 &&
-            pushOnlyLoop bytes fuel instruction.nextOffset
+            scan bytes fuel instruction.nextOffset
+
+end CorePushOnly
 
 /-- Core IsPushOnly includes OP_RESERVED and rejects malformed pushes. -/
 def coreScriptIsPushOnly (bytes : ByteArray) : Bool :=
-  pushOnlyLoop bytes (bytes.size + 1) 0
+  CorePushOnly.scan bytes (bytes.size + 1) 0
 
 /-- P2SH requires this exact 23-byte template, including the direct push length. -/
 def coreScriptIsP2SH (bytes : ByteArray) : Bool :=
