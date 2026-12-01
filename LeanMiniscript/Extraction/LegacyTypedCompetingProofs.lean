@@ -120,6 +120,21 @@ private theorem shortRun {t root} (s : Spend t root) (keep : Bool) (f : CoreFrag
   cases keep <;> cases bit : castToBool x <;> simp [exec, evaluate, bit, min] <;>
     split <;> simp_all [ConditionalFrame.select, selectConditionalBranches, evaluate]
 
+/-- Execute or_d or or_c after its guard has returned. A true guard ends
+the fragment and a false guard passes the untouched suffix to its sibling. -/
+theorem evaluate_shortCircuit_after {t root x y xs alt top rest} {s : Spend t root} (keep : Bool)
+    (guard : exec s (compileConcrete x) xs alt = .success (top :: rest) alt) :
+    exec s (compileConcrete (shortCircuitFragment keep x y)) xs alt =
+      if castToBool top then .success ((if keep then [top] else []) ++ rest) alt
+      else exec s (compileConcrete y) rest alt := by
+  have code : compileConcrete (shortCircuitFragment keep x y) = compileConcrete x ++
+      ((if keep then [.op .OP_IFDUP] else []) ++ [.op .OP_NOTIF] ++ compileConcrete y ++ [.op .OP_ENDIF]) := by
+    cases keep <;> simp [shortCircuitFragment, compileConcrete, compileWithKeyHash, List.append_assoc]
+  rw [code, exec, evaluate_balanced_append _ _ _ (compileConcrete_balancedControlFlow x)]
+  unfold exec at guard
+  rw [guard]
+  exact shortRun s keep y top
+
 private theorem branchOperands {ty : MiniType} (branch : branchBase ty.base) (xs : Stack) : operands ty xs = xs := by
   cases ty with | mk base m => cases base <;> first | rfl | contradiction
 

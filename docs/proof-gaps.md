@@ -597,6 +597,16 @@ subthreshold requires every child's satisfaction to be signed, so excluding
 signatures for that subtree forces its count to zero.
 [Nested threshold recovery](../LeanMiniscript/Extraction/LegacyNestedThresholdRecoveryProofs.lean).
 
+For nested `or_c` and `or_d`, a checked signature identifies the chosen
+arm. A left-key signature cannot come from the left child's canonical
+dissatisfaction on the right path. For an unsigned satisfaction, the
+malleability rule makes the competing candidate signed and the generator
+selects the unsigned row. `short_circuit_p2sh_unique` combines these facts
+with verified sequences, signature leaves and signature-free guard rows.
+The same short circuits can act as conditions in compound keys and as
+children of nested thresholds.
+[Short-circuit recovery](../LeanMiniscript/Extraction/LegacyShortCircuitRecoveryProofs.lean).
+
 For `andor`, `or_c` and `or_d`, the BASE segment proofs route a guard
 result through the actual NOTIF, IFDUP, ELSE and ENDIF instructions. Both
 arms of `andor` have exact operation counts. A skipped compiled child
@@ -773,8 +783,10 @@ the slot and role checks used by `transaction_unique`.
    identify the consumed arguments on false rows and on each selected
    disjunction arm. `ClassifiesB.threshold` now composes child agreements
    for signed and unsigned paths, and `Recovers.compoundKey` follows any
-   permitted K tree given recovery for its V and B guards. Extend the child
-   proofs to every admissible Boolean and conditional composition. A false
+   permitted K tree given recovery for its V and B guards. Short-circuit
+   choices compose when the children identify their observed rows. Remaining
+   cases include general `or_b`, B/V-valued `andor`, and false compound rows
+   whose arguments are fixed only after signature exclusion. A false
    hash lock can consume many nonpreimages. Its execution alone cannot identify
    the bytes of a generated dissatisfaction.
    The current run also requires zero signature deletions for the empty
