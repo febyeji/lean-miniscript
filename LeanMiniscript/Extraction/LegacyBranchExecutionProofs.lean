@@ -323,6 +323,46 @@ theorem shortCircuit_right_segment (o : ScriptCodeOracles) (flags : ScriptFlags)
   rw [layout]
   simp only [runSegment_append, first, enter, chosen, close, Except.bind]
 
+private theorem endif_stack {o flags ctx st out} (base : ctx.sigVersion = .base)
+    (ok : runSegment o flags ctx [.op .OP_ENDIF] st = .ok out) : st.stack = out.stack := by
+  cases h : st.conditions with
+  | nil =>
+    by_cases limit : 201 < st.operationCount + 1 <;>
+      simp [runSegment, runtimeStep, chargeOperations, chargedOperationCount, opcodeKeyCount,
+        ScriptCodeOracles.forStep, instructionSignatures, removeSignatures, runtimeInstruction, executeRuntimeElement,
+        ScriptElement.pushSize, maxScriptElementSize, maxOpsPerScript, base, h, limit,
+        bind, Except.bind, Except.map, pure, Except.pure] at ok
+  | cons b bs =>
+    by_cases limit : 201 < st.operationCount + 1 <;> by_cases full : 1000 < st.stack.length + st.altStack.length <;>
+      simp [runSegment, runtimeStep, chargeOperations, chargedOperationCount, opcodeKeyCount,
+        ScriptCodeOracles.forStep, instructionSignatures, removeSignatures, runtimeInstruction, executeRuntimeElement,
+        ScriptElement.pushSize, maxScriptElementSize, maxOpsPerScript, checkRuntimeStack, maxStackSize,
+        base, h, limit, full, bind, Except.bind, Except.map, pure, Except.pure] at ok
+    subst out
+    rfl
+
+/-- If a canonical competitor passes a false guard, success of the parent
+exhibits a successful right child with the same output stack. -/
+theorem shortCircuit_right_of_ok {o flags ctx} (base : ctx.sigVersion = .base) (keep : Bool)
+    (x y : CoreFragment) (initial guard out : RuntimeState) (top : ByteArray) (truth : castToBool top = false)
+    (first : runSegment o flags ctx (compileConcrete x) initial = .ok {guard with stack := top :: guard.stack})
+    (active : guard.conditions.all id = true)
+    (room : guard.stack.length + guard.altStack.length + (if keep then 2 else 0) ≤ 1000)
+    (fits : guard.operationCount + (if keep then 2 else 1) ≤ 201)
+    (ok : runSegment o flags ctx (compileConcrete (if keep then .or_d x y else .or_c x y)) initial = .ok out) :
+    ∃ afterChild, runSegment o flags ctx (compileConcrete y)
+        {guard with conditions := true :: guard.conditions, operationCount := guard.operationCount + (if keep then 2 else 1)} =
+        .ok afterChild ∧ afterChild.stack = out.stack := by
+  have layout : compileConcrete (if keep then .or_d x y else .or_c x y) =
+      compileConcrete x ++ guardCode keep ++ compileConcrete y ++ [.op .OP_ENDIF] := by cases keep <;> rfl
+  have enter := guardStep o flags ctx base keep guard top active room fits
+  simp only [truth, Bool.not_false, Bool.and_false, Bool.false_eq_true, ↓reduceIte] at enter
+  rw [layout] at ok
+  simp only [runSegment_append, first, enter, Except.bind] at ok
+  split at ok
+  · contradiction
+  · exact ⟨_, by assumption, endif_stack base ok⟩
+
 /-- A supplied signature for the left PK spends or_d(pk(K),Y) using a
 single argument, for every right child accepted by the legacy compiler.
 The right program contributes its static opcodes, including skipped nested

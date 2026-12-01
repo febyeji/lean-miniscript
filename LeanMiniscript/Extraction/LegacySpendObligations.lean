@@ -113,8 +113,13 @@ above the running total before checking it. -/
 def keyThreshold (k : Nat) (first : PubKey) (rest : List PubKey) : CoreFragment :=
   .thresh k (.c (.pk_k first) :: rest.map fun j => .s (.c (.pk_k j)))
 
+/-- A short-circuit disjunction, trying each key until one signature succeeds. -/
+def keyChoice : List PubKey → PubKey → CoreFragment
+  | [], last => .c (.pk_k last)
+  | k :: ks, last => .or_d (.c (.pk_k k)) (keyChoice ks last)
+
 inductive Scope where
-  | whole | pk | pkh | multi | conjunction | threshold
+  | whole | pk | pkh | multi | conjunction | threshold | choice
   deriving DecidableEq, Repr
 
 def Scope.includes : Scope → CoreFragment → Prop
@@ -124,6 +129,7 @@ def Scope.includes : Scope → CoreFragment → Prop
   | .multi, root => ∃ k keys, root = .multi k keys
   | .conjunction, root => ∃ keys last, root = keyConjunction keys last
   | .threshold, root => ∃ k first ks, root = keyThreshold k first ks
+  | .choice, root => ∃ ks last, root = keyChoice ks last
 
 def Obligation (scope : Scope) (target : Target) (property : Property) : Prop :=
   ∀ root, scope.includes root → ∀ (s : Spend target root), Run s → ∀ key, Claim s key property

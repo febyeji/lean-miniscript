@@ -350,6 +350,7 @@ These differences matter when comparing accepted inputs with Rust.
 | `multi(k, keys)`, 1 ≤ k ≤ key count ≤ 20 | 4/4 | 4/4 |
 | Nested `and_v(v:pk, ...)` ending in PK, any admitted length | 4/4 | 4/4 |
 | `thresh(k,pk(K₁),s:pk(K₂),…)`, any admitted threshold and key count | 4/4 | 4/4 |
+| Short-circuit key choice `or_d(pk(K₁),…pk(Kₙ))` | 4/4 | 4/4 |
 
 Each row counts satisfaction, dissatisfaction, standard canonical scriptSig
 uniqueness and resource limits. The existing P2WSH and Tapscript suite
@@ -461,6 +462,17 @@ Under the signature-disclosure and unique-key premises, a competitor must
 reuse all k published signatures in the same slots. Its canonical scriptSig
 therefore has the same bytes. The bare standard template excludes thresholds.
 [Key threshold proofs](../LeanMiniscript/Extraction/LegacyThresholdProofs.lean).
+
+The key choice `or_d(pk(K₁),or_d(pk(K₂),…pk(Kₙ)))` has all four
+claims on each target. A successful standard P2SH competitor consumes
+an empty argument for every failed CHECKSIG (NULLFAIL), then one
+signature with no arguments left over (CLEANSTACK). CONST_SCRIPTCODE,
+disclosure and unique-key validity identify the signature and its position
+in the duplicate-free key list. For any compiled P2SH fragment,
+`p2sh_recovery_iff` reduces canonical scriptSig uniqueness to recovering
+the argument vector from successful clean redeem-script execution.
+[Key choice proofs](../LeanMiniscript/Extraction/LegacyKeyChoiceProofs.lean),
+[canonical recovery](../LeanMiniscript/Extraction/LegacyCanonicalRecoveryProofs.lean).
 
 For `andor`, `or_c` and `or_d`, the BASE segment proofs route a guard
 result through the actual NOTIF, IFDUP, ELSE and ENDIF instructions. Both

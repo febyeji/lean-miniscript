@@ -1,5 +1,5 @@
 import Lean
-import LeanMiniscript.Extraction.LegacyBareProfileProofs
+import LeanMiniscript.Extraction.LegacyKeyChoiceProofs
 import LeanMiniscript.Extraction.LegacyThresholdProofs
 
 /-! Count whole-profile and key-template claims for the project
@@ -31,7 +31,7 @@ private def inspectProof (scope target propertyName : Name) : MetaM (Bool × Nam
 
 def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
-  let env ← importModules #[{ module := `LeanMiniscript.Extraction.LegacyBareProfileProofs },
+  let env ← importModules #[{ module := `LeanMiniscript.Extraction.LegacyKeyChoiceProofs },
     { module := `LeanMiniscript.Extraction.LegacyThresholdProofs }] {}
   let targets ← constructors env ``Target
   let properties ← constructors env ``Property

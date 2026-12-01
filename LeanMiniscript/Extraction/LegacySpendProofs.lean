@@ -111,7 +111,7 @@ structure Framing (f : CoreVerificationFlags) (xs : Witness) : Prop where
   items : ∀ b ∈ xs, b.size ≤ 520 ∧
     (f.script.minimalData = true → coreLegacyMinimalPush (LegacyScriptSig.pushOpcode b.size).toNat b = true)
 
-private theorem prepare {f xs} (h : Framing f xs) (ctx : TxContext)
+theorem Framing.execute_arguments {f xs} (h : Framing f xs) (ctx : TxContext)
     (oracles : SignatureVersion → ByteArray → CryptoOracle) :
     coreScriptIsPushOnly (serializeArguments xs) = true ∧
     executeCoreScript f ctx oracles { scriptBytes := serializeArguments xs } = .ok xs.reverse := by
@@ -137,7 +137,7 @@ theorem canonical_base_verdict (t : Target) (f : CoreVerificationFlags) (ctx : T
       (oracles .base (ScriptBytes.p2sh b)).hash160 b = LeanHash160.hash160 b) :
     coreVerifyScript f ctx oracles key (serializeArguments (t.arguments b args)) (t.output b) [] =
       (executeCoreScript f ctx oracles { scriptBytes := b, stack := args.reverse }).bind (stackVerdict f) := by
-  obtain ⟨push, sig⟩ := prepare frame ctx oracles
+  obtain ⟨push, sig⟩ := Framing.execute_arguments frame ctx oracles
   cases t with
   | bare =>
     simp only [Target.arguments, Target.output] at *
