@@ -19,8 +19,21 @@ jobs:
       - uses: leanprover/lean-action@v1
         with:
           auto-config: false
-          build: true
-          build-args: --wfail
+          build: false
+          use-mathlib-cache: false
+          use-github-cache: false
+      - name: Restore project build
+        uses: actions/cache@v5
+        with:
+          path: .lake/build
+          key: project-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: project-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
+      - name: Fetch proof dependency cache
+        run: lake exe cache get Mathlib.Data.Nat.Prime.Defs
+      - name: Build with warnings as errors
+        run: lake build --wfail
+      - name: Check runtime import closure
+        run: lake env lean scripts/runtime_imports.lean
       - name: Audit proof-library axioms
         run: lake env lean scripts/proof_axioms.lean
       - name: Check proof obligations and Core loop fallbacks
