@@ -232,15 +232,14 @@ theorem executeCoreScript_p2wshOutput (flags : CoreVerificationFlags) (ctx : TxC
 
 /-- For a truthy program, native P2WSH verification reduces to its witness
 verifier. Empty scriptSig execution, P2SH exclusion, and cleanstack are proved. -/
-theorem verifyCoreScripts_p2wsh
+theorem verifyCoreScripts_p2wsh_eq
     (flags : CoreVerificationFlags) (ctx : TxContext)
     (oracles : SignatureVersion → ByteArray → CryptoOracle)
     (verifyWitness : CoreWitnessVerifier) (script : ByteArray) (witness : List ByteArray)
     (truth : castToBool (LeanHash160.SHA256.hash script) = true)
-    (enabled : flags.witness = true)
-    (accepted : verifyWitness witness 0 (LeanHash160.SHA256.hash script) false = .ok ()) :
+    (enabled : flags.witness = true) :
     verifyCoreScripts (executeCoreScript flags ctx oracles) verifyWitness flags
-      ByteArray.empty (ScriptBytes.p2wsh script) witness = .ok () := by
+      ByteArray.empty (ScriptBytes.p2wsh script) witness = verifyWitness witness 0 (LeanHash160.SHA256.hash script) false := by
   have empty : executeCoreScript flags ctx oracles { scriptBytes := ByteArray.empty } =
       .ok [] := by
     simp [executeCoreScript, executeCoreRawLoop]
@@ -252,9 +251,22 @@ theorem verifyCoreScripts_p2wsh
     Bool.false_eq_true, ↓reduceIte, empty, bind, Except.bind, pub]
   change (Except.bind
     (if castToBool (LeanHash160.SHA256.hash script) then .ok ()
-      else .error (CoreVerificationError.script .evalFalse)) _) = .ok ()
-  simp [truth, enabled, decodeCoreWitnessProgram_p2wsh, noP2SH, accepted,
-    ByteArray.size_empty, Except.bind, pure, Except.pure]
+      else .error (CoreVerificationError.script .evalFalse)) _) = verifyWitness witness 0 (LeanHash160.SHA256.hash script) false
+  simp only [truth, ↓reduceIte, enabled, Bool.true_or, decodeCoreWitnessProgram_p2wsh, noP2SH,
+    ByteArray.size_empty, Except.bind, Bool.and_false, Bool.false_eq_true]
+  cases verifyWitness witness 0 (LeanHash160.SHA256.hash script) false <;> simp [pure, Except.pure]
+
+
+theorem verifyCoreScripts_p2wsh
+    (flags : CoreVerificationFlags) (ctx : TxContext)
+    (oracles : SignatureVersion → ByteArray → CryptoOracle)
+    (verifyWitness : CoreWitnessVerifier) (script : ByteArray) (witness : List ByteArray)
+    (truth : castToBool (LeanHash160.SHA256.hash script) = true)
+    (enabled : flags.witness = true)
+    (accepted : verifyWitness witness 0 (LeanHash160.SHA256.hash script) false = .ok ()) :
+    verifyCoreScripts (executeCoreScript flags ctx oracles) verifyWitness flags
+      ByteArray.empty (ScriptBytes.p2wsh script) witness = .ok () :=
+  (verifyCoreScripts_p2wsh_eq flags ctx oracles verifyWitness script witness truth enabled).trans accepted
 
 /-- Typed witness-v0 execution that ends in one truthy item reaches the
 complete Core VerifyScript entry point for the native P2WSH output of its

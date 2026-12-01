@@ -376,15 +376,18 @@ premises of the theorem. [Spend contracts](../LeanMiniscript/Extraction/LegacySp
 
 ## Next proof steps
 
-1. **Compiled execution with concrete cryptography (rank 8, large).**
-   Parameterize the satisfaction and execution proofs by the concrete
-   oracle or restrict their refinement induction to reachable operations.
-   `CompiledScriptRun` still requires equality with opaque model
-   functions at every input. The fixed-witness equivalences above use
-   only local agreement, while the final execution theorem inherits the
-   global hypothesis.
-   [Compiled-spend premises](../LeanMiniscript/Extraction/MiniscriptCompilation.lean),
-   [oracle refinement](../LeanMiniscript/Script/CryptoOracle.lean).
+1. **Reached transaction primitives (rank 8).** Each ECDSA, Schnorr and
+   digest query of the transaction oracle agrees with its mathematical
+   specification. The runtime trace follows actual control flow, signature
+   parsing, ordered multisig checks and first errors. For native P2WSH and
+   Tapscript the four compiled obligations now admit an interpretation of
+   the opaque symbols on that witness's trace. The finite witness-disclosure
+   checks still need agreement on the material they inspect. Neither
+   interpretation follows from signature unforgeability or collision
+   resistance. Removing it requires generating witnesses against the same
+   concrete functions. The original abstract-model theorems remain available.
+   [Runtime trace](../LeanMiniscript/Script/ReachedOracleProofs.lean),
+   [transaction obligations](../LeanMiniscript/Extraction/CompiledOracleTraceProofs.lean).
 2. **Legacy PKH and multisig (rank 9, medium to large).** Prove all four
    spend properties for PKH and CHECKMULTISIG, including key-hash recovery,
    ordered signature matching and NULLDUMMY. These complete the represented
