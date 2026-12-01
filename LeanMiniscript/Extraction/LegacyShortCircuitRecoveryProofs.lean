@@ -26,7 +26,7 @@ private abbrev shortArm (env : SatEnv) (x y : CoreFragment) (left : Bool) :=
 /-- A checked left-hand signature cannot occur in the canonical dissatisfaction
 used to reach the right arm. A checked right-hand signature cannot occur in
 the satisfaction that skips that arm. -/
-private theorem checkedArm {t root x y keep args other} {s : Spend t root}
+theorem checked_shortCircuit_arm {t root x y keep args other} {s : Spend t root}
     (run : Run s) (gen : satisfyFinal root s.env = some args) (reuse : Reuse s args other)
     (strict : s.flags.script.strictEncoding = true) (path : FragmentPath (shortCircuitFragment keep x y) root)
     (canonical : (satisfactionCandidates x s.env).dsat.CanonicalWhenUsable) (left : Bool)
@@ -86,7 +86,7 @@ private theorem shortRow {t root x y keep args other w} {s : Spend t root}
     (checked : (satisfactionCandidates (if left then x else y) s.env).unsignedSat = false →
       CheckedSlot s other (if left then x else y)) : CompetingRow s other (shortCircuitFragment keep x y) true w := by
   by_cases hit : CheckedSlot s other (if left then x else y)
-  · obtain ⟨expected, selected, observed⟩ := checkedArm run gen reuse strict path dsat.canonicalWhenUsable left hit
+  · obtain ⟨expected, selected, observed⟩ := checked_shortCircuit_arm run gen reuse strict path dsat.canonicalWhenUsable left hit
     obtain rfl := Option.some.inj (own.symm.trans observed)
     refine ⟨selected, fun _ _ => ?_⟩
     obtain ⟨sig, seen, key, hk, check⟩ := hit

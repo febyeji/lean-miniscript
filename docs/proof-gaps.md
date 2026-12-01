@@ -344,7 +344,7 @@ These differences matter when comparing accepted inputs with Rust.
 
 | Outside BIP379, rust-miniscript adf262b | Bare | P2SH |
 | --- | ---: | ---: |
-| All checked fragment families | 4/4 | 3/4 |
+| All checked fragment families | 4/4 | 4/4 |
 | Pay-to-public-key, `c:pk_k`, compressed and uncompressed SEC | 4/4 | 4/4 |
 | Pay-to-public-key-hash, `c:pk_h`, compressed and uncompressed SEC | 4/4 | 4/4 |
 | `multi(k, keys)`, 1 ≤ k ≤ key count ≤ 20 | 4/4 | 4/4 |
@@ -356,6 +356,31 @@ Each row counts satisfaction, dissatisfaction, standard canonical scriptSig
 uniqueness and resource limits. The existing P2WSH and Tapscript suite
 remains 8/8. CI checks the target, fragment domain, property and axioms of
 every registered legacy proof. [Legacy obligation counter](../scripts/legacy_miniscript_obligations.lean).
+
+The whole-profile P2SH theorem `p2shStandardCanonicalNonMalleability`
+recovers the generated argument vector from any independently supplied
+competitor satisfying the spend contract. `typed_competing_recovery` identifies
+its consumed prefix above any preserved stack suffix. The proof follows the B/V/K/W
+type derivation through each executed child, including every threshold
+position. A forced false row requires a checked signature. When a parent
+selects an expressive dissatisfaction and excludes signatures for that
+subtree, the competing arguments equal that dissatisfaction.
+
+- **Execution.** `Spend.verdict` accepts the competitor on the fixed
+  transaction, input and redeem script. `Run` requires enabled P2SH,
+  CLTV and CSV, duplicate-free keys, the root's signed and nonmalleable
+  modifiers, valid generator material and zero scriptCode deletions for
+  supplied signatures and the empty vector.
+- **Standardness.** Both spends satisfy `StandardCanonical`, including
+  the 1,650-byte scriptSig limit and CLEANSTACK, MINIMALDATA, STRICTENC,
+  LOW_S, NULLDUMMY, NULLFAIL and CONST_SCRIPTCODE.
+- **Encoding and disclosure.** Both argument vectors satisfy `Spend.Framed`
+  and use the same canonical push serializer and redeem script. `Reuse`
+  supplies signature disclosure and key uniqueness, preimage and PKH
+  binding, and separation of signature and preimage roles. The conclusion
+  equates the two complete scriptSig byte arrays.
+  [Spend contracts](../LeanMiniscript/Extraction/LegacySpendObligations.lean),
+  [whole-profile proof](../LeanMiniscript/Extraction/LegacyP2SHUniquenessProofs.lean).
 
 `canonical_base_verdict` reduces a framed spend of an ordinary BASE script
 to the actual fragment execution, its truth value and CLEANSTACK. P2SH
@@ -480,9 +505,8 @@ for that key. NULLFAIL identifies an empty failed slot.
 `competing_multisig_frame` recovers the matched sublist of keys and
 their signature lookups for a successful CHECKMULTISIG match on the
 parent scriptCode. These results apply to arguments of any competing
-witness that satisfies the disclosure assumptions. The inversion of
-composite redeem scripts still needs to locate these slots within the
-competitor's input.
+witness that satisfies the disclosure assumptions. The typed recovery proof
+locates these slots by splitting each executed child at its stack suffix.
 [Signature-slot recovery](../LeanMiniscript/Extraction/LegacySignatureRecoveryProofs.lean),
 [multisig matches](../LeanMiniscript/Extraction/LegacyMultiObligationProofs.lean).
 
@@ -492,8 +516,8 @@ execution of the concrete compiler output with the original redeem bytes.
 Its final main stack has one truthy item. At each balanced child boundary
 `evaluate_append_success` recovers the intermediate main and alternate stacks.
 `evaluate_conditional` identifies the selected body and its input after the
-selector is consumed. Identifying the original argument prefix of each
-selected child still requires a fragment-specific proof.
+selector is consumed. The typed induction uses these executions to identify the
+original argument prefix of each selected child.
 [Competing BASE execution](../LeanMiniscript/Extraction/LegacyCompetingExecutionProofs.lean).
 
 For guarded chains, `guarded_p2sh_unique` recovers every competing argument
@@ -545,8 +569,8 @@ locates a signature checked for that child's key. Each trailing child may
 use either admitted W wrapper. `Recovers.threshold` composes such child
 proofs at any threshold position. It reads each OP_ADD in its actual
 operand order and derives the true count from the terminal OP_EQUAL.
-A compound child may have several possible false paths. Its competing
-arguments still need to be related to the generator's choice.
+An expressive compound child can take several false paths. Signature
+exclusion identifies the generated dissatisfaction for that position.
 [Competing threshold rows](../LeanMiniscript/Extraction/LegacyThresholdRowRecoveryProofs.lean).
 
 For any admitted threshold, `p2sh_threshold_competing_execution` derives
@@ -555,8 +579,8 @@ from the framed competitor's accepted verdict and standard flags. Its
 trace records each W execution at the incoming partial sum with the two
 operands in their actual order. The concrete typed induction covers compound
 B, V, K and W fragments and proves that unit outputs are encoded Booleans.
-Matching an observed block to its generator projection still needs the
-child's material and malleability properties.
+The whole-profile recovery induction supplies each child's material
+and malleability evidence to match these blocks to generator projections.
 [Typed competing executions](../LeanMiniscript/Extraction/LegacyTypedCompetingProofs.lean).
 
 `nested_threshold_p2sh_unique` proves canonical scriptSig equality when
@@ -650,8 +674,8 @@ have both generated verdicts and the resource claim for bare and P2SH.
 The proof runs the left child with the right witness still on the main
 stack, saves its result on the altstack, then runs the right child. Each
 node charges three operations beyond the two child costs. The compiler's
-201-op bound covers the combined main- and altstack peak. Canonical
-recovery for general P2SH Boolean trees remains open.
+201-op bound covers the combined main- and altstack peak. The whole-profile
+P2SH theorem also recovers the competing arguments for these trees.
 [Boolean tree execution](../LeanMiniscript/Extraction/LegacyBooleanProofs.lean).
 
 `keyBranchProgram_claims` covers both generated verdicts and resource
@@ -801,25 +825,12 @@ the slot and role checks used by `transaction_unique`.
    [Compiler input proofs](../LeanMiniscript/Extraction/CompilerKeyHashProofs.lean),
    [Runtime trace](../LeanMiniscript/Script/ReachedOracleProofs.lean),
    [transaction obligations](../LeanMiniscript/Extraction/CompiledOracleTraceProofs.lean).
-2. **P2SH canonical scriptSig uniqueness (rank 9).** Prove the recovery
-   direction of `p2sh_recovery_iff` for arbitrary typed fragments. Given
-   the fixed redeem script and an independently supplied competing argument
-   vector, `evaluate_append_success` and `evaluate_conditional` expose the
-   child executions. Use the isolated argument of a typed `s:` to
-   identify the consumed arguments on false rows and on each selected
-   disjunction arm. `ClassifiesB.threshold` now composes child agreements
-   for signed and unsigned paths, and `Recovers.compoundKey` follows any
-   permitted K tree given recovery for its V and B guards. Short-circuit
-   choices and BOOLOR compose when the children identify their observed
-   rows. Instantiate the conditional row rule throughout the typed induction,
-   including the forced-dissatisfaction evidence for its children.
-   In particular, a false hash lock can consume many nonpreimages. Its
-   execution alone cannot identify the bytes of a generated dissatisfaction.
-   The current run also requires zero signature deletions for the empty
-   vector and every supplied signature. In particular an OP_0 at an opcode
-   boundary can rule out such a run even when CONST_SCRIPTCODE is off.
-   Upstream maximum satisfaction-size and sanity acceptance remain separate
-   comparisons.
+2. **Legacy run and upstream profile (rank 9).** All eight registered
+   legacy spend obligations hold. Extending `Run` to allow signature
+   deletion would cover additional BASE scriptCodes. Under the current
+   contract, an OP_0 at an opcode boundary can rule out a run even with
+   CONST_SCRIPTCODE disabled. Comparing the upstream maximum satisfaction
+   size estimator and sanity checks also remains open.
 
 The general per-input equality compares two Lean programs. The independent
 boundary judgment assumes Core-admissible flags and composes the GetOp,
