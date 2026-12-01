@@ -1,4 +1,4 @@
-import LeanMiniscript.Extraction.LegacyBooleanProofs
+import LeanMiniscript.Extraction.LegacyGeneratedThresholdProofs
 
 namespace LeanMiniscript.Miniscript.Legacy
 
@@ -11,15 +11,11 @@ private abbrev result (returns sat : Bool) : Stack := if returns then [boolToEle
 private theorem resultLength (returns sat : Bool) : (result returns sat).length ≤ 1 := by
   cases returns <;> simp [result]
 
-private theorem appendCount (a b : Script) :
-    nonPushOpCount (a ++ b) = nonPushOpCount a + nonPushOpCount b := by
-  simp [nonPushOpCount_eq_map_sum]
-
 private theorem andorCount (x y z : CoreFragment) :
     staticOpCount (.andor x y z) = staticOpCount x + staticOpCount y + staticOpCount z + 3 := by
   change nonPushOpCount (compileConcrete x ++ [.op .OP_NOTIF] ++ compileConcrete z ++ [.op .OP_ELSE] ++
     compileConcrete y ++ [.op .OP_ENDIF]) = _
-  simp only [appendCount]
+  simp only [nonPushOpCount_append]
   change staticOpCount x + 1 + staticOpCount z + 1 + staticOpCount y + 1 = _
   omega
 
@@ -27,7 +23,7 @@ private def short (keep : Bool) (x y : CoreFragment) : CoreFragment := if keep t
 
 private theorem shortCount (keep : Bool) (x y : CoreFragment) :
     staticOpCount (short keep x y) = staticOpCount x + (if keep then 2 else 1) + staticOpCount y + 1 := by
-  cases keep <;> simp only [staticOpCount, short, Bool.false_eq_true, ↓reduceIte, compileConcrete, compileWithKeyHash, appendCount] <;> rfl
+  cases keep <;> simp only [staticOpCount, short, Bool.false_eq_true, ↓reduceIte, compileConcrete, compileWithKeyHash, nonPushOpCount_append] <;> rfl
 
 theorem StaticRows.andV {t root x y returns} {s : Spend t root}
     (left : StaticRows s x false) (right : StaticRows s y returns) :
@@ -40,7 +36,7 @@ theorem StaticRows.andV {t root x y returns} {s : Spend t root}
   obtain ⟨u, v, hu, hv, rfl⟩ := rows
   obtain ⟨lu, runX⟩ := left true u hu
   obtain ⟨lv, runY⟩ := right sat v hv
-  have cost : staticOpCount (.and_v x y) = staticOpCount x + staticOpCount y := appendCount _ _
+  have cost : staticOpCount (.and_v x y) = staticOpCount x + staticOpCount y := nonPushOpCount_append _ _
   change _ ≤ staticOpCount _ ∧ BaseFrame _ _ _ _ (staticOpCount _) (2 * staticOpCount _)
   rw [cost]
   simp only [Witness.combine, List.length_append, List.reverse_append]
@@ -116,6 +112,13 @@ theorem StaticRows.shortCircuit {t root x y} {s : Spend t root} (keep : Bool)
     change max (max _ _ + _) (max _ (result keep sat).length) ≤ _
     cases keep <;> simp only [Bool.false_eq_true, ↓reduceIte] at * <;> omega
 
+/-- W rows used in mixed key programs. a: accepts any B subtree and
+s:pk has one signature slot on both projections. -/
+def keyThresholdBody : CoreFragment → Option CoreFragment
+  | .a x => some x
+  | .s (.c (.pk_k k)) => some (.c (.pk_k k))
+  | _ => none
+
 /-- Mutually nested B and V branch programs. Boolean binary nodes save the
 left result with a:, and V leaves use the fused CHECKSIGVERIFY instruction. -/
 inductive KeyBranchProgram : CoreFragment → Bool → Prop where
@@ -128,13 +131,40 @@ inductive KeyBranchProgram : CoreFragment → Bool → Prop where
   | orD {x y} : KeyBranchProgram x true → KeyBranchProgram y true → KeyBranchProgram (.or_d x y) true
   | andor {x y z r} : KeyBranchProgram x true → KeyBranchProgram y r → KeyBranchProgram z r →
       KeyBranchProgram (.andor x y z) r
+  | thresh {k x xs} (head : KeyBranchProgram x true)
+      (wrapped : ∀ w ∈ xs, (keyThresholdBody w).isSome)
+      (tail : ∀ w (m : w ∈ xs), KeyBranchProgram ((keyThresholdBody w).get (wrapped w m)) true) :
+      KeyBranchProgram (.thresh k (x :: xs)) true
+
+private theorem thresholdChildMem {k xs x child} (m : child ∈ x :: xs) :
+    ∀ e ∈ compileConcrete child, e ∈ compileConcrete (.thresh k (x :: xs)) := by
+  intro e he
+  change e ∈ (compileConcrete x ++ compileThreshTailWithKeyHash concreteKeyHash xs) ++ _
+  apply List.mem_append_left
+  rcases List.mem_cons.mp m with rfl | hm
+  · exact List.mem_append_left _ he
+  · apply List.mem_append_right
+    clear m
+    induction xs with
+    | nil => contradiction
+    | cons hd tl ih =>
+      change e ∈ (compileConcrete hd ++ [.op .OP_ADD]) ++ _
+      rcases List.mem_cons.mp hm with rfl | h
+      · exact List.mem_append_left _ (List.mem_append_left _ he)
+      · exact List.mem_append_right _ (ih h)
+
+private theorem wrappedBody {w child} (h : keyThresholdBody w = some child) :
+    w = .a child ∨ ∃ k, child = .c (.pk_k k) ∧ w = .s child := by
+  unfold keyThresholdBody at h
+  split at h <;> simp_all
+  exact ⟨_, h.symm⟩
 
 /-- Every usable generated row in the grammar executes within its parent
 spend. The compiler checks and key material are scoped to this child. -/
 theorem keyBranchProgram_rows {t root f r} (s : Spend t root) (run : Run s) (p : KeyBranchProgram f r)
     (allowed : fragmentAllowed f = true) (keys : ∀ k ∈ f.keys, k ∈ root.keys)
     (member : ∀ e ∈ compileConcrete f, e ∈ compileConcrete root) : StaticRows s f r := by
-  induction p with
+  cases p with
   | pk k => exact keyBooleanTree_frame s run (.pk k) allowed keys
   | verifyPk k =>
     intro sat w gen
@@ -145,27 +175,54 @@ theorem keyBranchProgram_rows {t root f r} (s : Spend t root) (run : Run s) (p :
       | some sig =>
         obtain rfl : w = [sig] := by simpa [sel, List.singleton, eq_comm] using gen
         exact ⟨Nat.le_refl 1, BaseFrame.pk s run k (keys k (.head _)) allowed sig true sel true (by simp)⟩
-  | andV _ _ ihx ihy | andB _ _ ihx ihy | orB _ _ ihx ihy | orC _ _ ihx ihy | orD _ _ ihx ihy =>
+  | andV hx hy | andB hx hy | orB hx hy | orC hx hy | orD hx hy =>
     obtain ⟨ax, ay⟩ := Bool.and_eq_true_iff.mp allowed
     first | apply StaticRows.andV | apply StaticRows.boolean s false | apply StaticRows.boolean s true
           | apply StaticRows.shortCircuit false | apply StaticRows.shortCircuit true
     all_goals first
-      | apply ihx ax
-      | apply ihy ay
+      | apply keyBranchProgram_rows s run hx ax
+      | apply keyBranchProgram_rows s run hy ay
       | skip
     all_goals intro item mem
     all_goals first
       | apply keys item; simp [CoreFragment.keys, mem]
       | apply member item; simp only [compileConcrete] at mem; simp [compileConcrete, compileWithKeyHash, mem]
-  | andor _ _ _ ihx ihy ihz =>
+  | andor hx hy hz =>
     obtain ⟨axy, az⟩ := Bool.and_eq_true_iff.mp allowed
     obtain ⟨ax, ay⟩ := Bool.and_eq_true_iff.mp axy
     apply StaticRows.andor member
-    all_goals first | apply ihx ax | apply ihy ay | apply ihz az
+    all_goals first | apply keyBranchProgram_rows s run hx ax | apply keyBranchProgram_rows s run hy ay | apply keyBranchProgram_rows s run hz az
     all_goals intro item mem
     all_goals first
       | apply keys item; simp [CoreFragment.keys, mem]
       | apply member item; simp only [compileConcrete] at mem; simp [compileConcrete, compileWithKeyHash, mem]
+
+  | @thresh k x xs hx wrapped rest =>
+    obtain ⟨ax, axs⟩ := Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp allowed).2
+    apply StaticRows.threshold allowed
+    · exact keyBranchProgram_rows s run hx ax
+        (fun key mem => keys key (List.mem_append_left _ mem))
+        (fun e mem => member e (thresholdChildMem (.head _) e mem))
+    · intro w m
+      have prog := rest w m
+      generalize eq : (keyThresholdBody w).get (wrapped w m) = child at prog
+      have body := Option.eq_some_iff_get_eq.mpr ⟨wrapped w m, eq⟩
+      have aw := permittedMember axs w m
+      have km := TapscriptWitness.threshold_keys_member (List.mem_cons_of_mem x m)
+      have em := thresholdChildMem (k := k) (List.mem_cons_of_mem x m)
+      rcases wrappedBody body with rfl | ⟨j, rfl, rfl⟩
+      · apply StaticWRows.alt
+        exact keyBranchProgram_rows s run prog aw (fun key h => keys key (km key h))
+          (fun e h => member e (em e (by simp only [compileConcrete] at h; simp [compileConcrete, compileWithKeyHash, h])))
+      · apply StaticWRows.swap (keyBooleanTree_frame s run (.pk j) aw (fun key h => keys key (km key h)))
+        intro sat w gen
+        cases sat <;> cases sel : s.env.signatureFor j <;> simp_all [List.singleton] <;> subst w <;> rfl
+termination_by sizeOf f
+decreasing_by
+  all_goals subst_vars
+  all_goals try have small := List.sizeOf_lt_of_mem (by assumption : _ ∈ _)
+  all_goals simp_wf
+  all_goals first | omega | (simp at small; omega)
 
 /-- At a B root the compiler's static opcode limit supplies both runtime
 budgets. The generated stack contains exactly the chosen truth value. -/

@@ -113,6 +113,25 @@ private theorem fromAlt {t f} (s : Spend t f) (st : RuntimeState) (b : ByteArray
     show s.context.sigVersion = .base from rfl, active, maxOpsPerScript, maxStackSize, maxScriptElementSize,
     Nat.not_lt.mpr fits, Nat.not_lt.mpr room, frame, bind, Except.bind, Except.map, pure, Except.pure]
 
+/-- The a: wrapper carries an arbitrary saved value across its B child on
+the altstack. The saved value is restored above the child's result. -/
+theorem BaseFrame.alt {t root x args b ops peak} {s : Spend t root}
+    (child : BaseFrame s (compileConcrete x) args [b] ops peak) (saved : ByteArray) :
+    BaseFrame s (compileConcrete (.a x)) (saved :: args) [saved, b] (ops + 2)
+      (max (peak + 1) (max (args.length + 1) 2)) := by
+  intro st active room fits
+  have start := toAlt s {st with stack := args ++ st.stack} saved active (by simp; omega) (by dsimp; omega)
+  have run := child {st with altStack := saved :: st.altStack, operationCount := st.operationCount + 1}
+    active (by simp; omega) (by dsimp; omega)
+  have finish := fromAlt s {st with stack := b :: st.stack, operationCount := st.operationCount + 1 + ops}
+    saved active (by simp; omega) (by dsimp; omega)
+  change runSegment _ _ _ (([.op .OP_TOALTSTACK] ++ compileConcrete x) ++ [.op .OP_FROMALTSTACK]) _ = _
+  dsimp only [segment, frame, List.cons_append, List.nil_append] at start run finish
+  rw [runSegment_append, runSegment_append]
+  simp only [List.cons_append, List.nil_append, start, Except.bind, run, finish]
+  congr 2
+  omega
+
 private theorem binary {t f} (s : Spend t f) (st : RuntimeState) (either a b : Bool)
     (active : st.conditions.all id = true) (room : st.stack.length + 1 + st.altStack.length ≤ 1000)
     (fits : st.operationCount + 1 ≤ 201) :

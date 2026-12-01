@@ -6,7 +6,7 @@ namespace LeanMiniscript.Miniscript.Legacy
 
 open LeanMiniscript.Bitcoin LeanMiniscript.Script LeanMiniscript.Extraction LeanMiniscript.Properties
 
-private theorem permittedMember {xs : List CoreFragment} (ok : listAllowed xs = true) :
+theorem permittedMember {xs : List CoreFragment} (ok : listAllowed xs = true) :
     ∀ child ∈ xs, fragmentAllowed child = true := by
   induction xs with
   | nil => simp

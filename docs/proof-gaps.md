@@ -495,6 +495,17 @@ skipped child contributes its static count. The legacy profile excludes
 [Generated branch proofs](../LeanMiniscript/Extraction/LegacyGeneratedBranchProofs.lean),
 [BASE frames](../LeanMiniscript/Extraction/LegacyExecutionFrameProofs.lean).
 
+These mixed programs also admit nested `thresh` nodes. The first child
+returns a Boolean. Each remaining child can wrap another mixed B program
+in `a:` or use `s:pk`. The threshold generator's exact-count trace fixes
+the argument order and gives k true rows for satisfaction and zero for
+dissatisfaction. The BASE proof decodes each partial sum, handles both W
+stack orders, and executes the final byte comparison. Its composition
+theorem accepts any B and W children with the specified generated row
+and static-cost bounds. A general `s:` child additionally needs one
+argument on each usable row.
+[Generated threshold proofs](../LeanMiniscript/Extraction/LegacyGeneratedThresholdProofs.lean).
+
 ## Native generator model assumptions
 
 For a fixed native input, run `GeneratorEnvironment.materialOK` with the

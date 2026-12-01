@@ -1,4 +1,4 @@
-import LeanMiniscript.Extraction.LegacyConjunctionProofs
+import LeanMiniscript.Extraction.LegacyGeneratedThresholdProofs
 
 namespace LeanMiniscript.Miniscript.Legacy
 
@@ -82,29 +82,14 @@ private theorem tailScript_cons (j : PubKey) (ks : List PubKey) :
 
 private theorem swap {t f} (s : Spend t f) (x y : ByteArray) (xs : Stack) (op : Nat)
     (room : xs.length + 2 ≤ 1000) (budget : op + 1 ≤ 201) :
-    segment s [.op .OP_SWAP] (state (x :: y :: xs) op) = .ok (state (y :: x :: xs) (op+1)) := by
-  simp [segment, state, runSegment, runtimeStep, chargeOperations, chargedOperationCount,
-    opcodeKeyCount, ScriptCodeOracles.forStep, instructionSignatures, removeSignatures, runtimeInstruction,
-    executeRuntimeElement, ScriptElement.pushSize, ScriptElement.underTimelockFlags, prepareValidationWeight,
-    evaluate, checkRuntimeStack, Spend.context, maxOpsPerScript, maxStackSize, maxScriptElementSize,
-    Nat.not_lt.mpr room, Nat.not_lt.mpr budget, bind, Except.bind, Except.map, pure, Except.pure]
+    segment s [.op .OP_SWAP] (state (x :: y :: xs) op) = .ok (state (y :: x :: xs) (op+1)) :=
+  BaseFrame.swap s x y (state xs op) rfl (by simpa [state] using room) budget
 
 private theorem add {t f} (s : Spend t f) (v : Bool) (acc : Nat) (xs : Stack) (op : Nat)
-    (num : acc < 2147483648) (room : xs.length + 1 ≤ 1000) (budget : op + 1 ≤ 201) :
+    (num : acc < 2147483648) (room : xs.length + 2 ≤ 1000) (budget : op + 1 ≤ 201) :
     segment s [.op .OP_ADD] (state (boolToElement v :: scriptNat acc :: xs) op) =
-      .ok (state (scriptNat (acc + v.toNat) :: xs) (op+1)) := by
-  have bit : boolToElement v = scriptNat v.toNat := by cases v <;> rfl
-  have small : v.toNat < maxArithmeticScriptNatExclusive := by cases v <;> decide
-  have decoded : decodeBinaryScriptNums s.flags.script (boolToElement v) (scriptNat acc) =
-      .ok (Int.ofNat v.toNat, Int.ofNat acc) := by
-    simp [bit, decodeBinaryScriptNums, decodeScriptNum_scriptNat_of_lt num, decodeScriptNum_scriptNat_of_lt small,
-      bind, Except.bind, pure, Except.pure]
-  simp [segment, state, runSegment, runtimeStep, chargeOperations, chargedOperationCount,
-    opcodeKeyCount, ScriptCodeOracles.forStep, instructionSignatures, removeSignatures, runtimeInstruction,
-    executeRuntimeElement, ScriptElement.pushSize, ScriptElement.underTimelockFlags, prepareValidationWeight,
-    evaluate, checkRuntimeStack, Spend.context, maxOpsPerScript, maxStackSize, maxScriptElementSize,
-    Nat.not_lt.mpr room, Nat.not_lt.mpr budget, decoded, bind, Except.bind, Except.map, pure, Except.pure]
-  simp [scriptNat, Int.add_comm]
+      .ok (state (scriptNat (acc + v.toNat) :: xs) (op+1)) :=
+  BaseFrame.addBit s .resultFirst acc v num (state xs op) rfl (by simpa [state] using room) budget
 
 private theorem tailRun {t root} (s : Spend t root) (run : Run s) {ks n args}
     (rows : KeyRows s.env ks n args)
@@ -138,19 +123,8 @@ private theorem tailRun {t root} (s : Spend t root) (run : Run s) {ks n args}
 private theorem compareCount {t f} (s : Spend t f) (k n op : Nat) (extra : Stack)
     (room : extra.length + 2 ≤ 1000) (small : (scriptNat k).size ≤ 520) (budget : op + 1 ≤ 201) :
     segment s [.pushNum k, .op .OP_EQUAL] (state (scriptNat n :: extra) op) =
-      .ok (state (boolToElement (decide (scriptNat k = scriptNat n)) :: extra) (op+1)) := by
-  change (scriptNum k).size ≤ 520 at small
-  have ev (o : CryptoOracle) (ctx : TxContext) :
-      evaluate o [.op .OP_EQUAL] (scriptNum (k : Int) :: scriptNat n :: extra) [] s.flags.script ctx =
-        .success (boolToElement (decide (scriptNat k = scriptNat n)) :: extra) [] := by
-    change evaluate _ _ (scriptNat k :: scriptNat n :: extra) _ _ _ = _
-    by_cases eq : scriptNat k = scriptNat n <;> simp [evaluate, eq, boolToElement]
-  simp [segment, state, runSegment, runtimeStep, chargeOperations, chargedOperationCount,
-      opcodeKeyCount, ScriptCodeOracles.forStep, instructionSignatures, removeSignatures, runtimeInstruction,
-      executeRuntimeElement, ScriptElement.pushSize, ScriptElement.underTimelockFlags, prepareValidationWeight,
-      ev, evaluate, checkRuntimeStack, Spend.context, maxOpsPerScript, maxStackSize, maxScriptElementSize,
-      Nat.not_lt.mpr small, Nat.not_lt.mpr budget, Nat.not_lt.mpr room,
-      show ¬1000 < extra.length + 1 by omega, bind, Except.bind, Except.map, pure, Except.pure]
+      .ok (state (boolToElement (decide (scriptNat k = scriptNat n)) :: extra) (op+1)) :=
+  BaseFrame.compareCount s k n small (state extra op) rfl (by simpa [state] using room) budget
 
 private theorem thresholdKeys (k first ks) : (keyThreshold k first ks).keys = first :: ks := by
   suffices CoreFragment.keysList (ks.map fun j => .s (.c (.pk_k j))) = ks by
