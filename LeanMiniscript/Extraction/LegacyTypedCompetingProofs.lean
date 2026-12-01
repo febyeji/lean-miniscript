@@ -102,13 +102,32 @@ private theorem typedTail {t root k} {s : Spend t root} (fs : List CoreFragment)
         (by simpa [Witness.toInitialStack] using child) trace
     · cases bit <;> simpa [List.count_cons, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using answer
 
-private theorem boolOp {t root} (s : Spend t root) (disj : Bool) (order : BaseWOutputOrder)
+/-- On a successful arithmetic decode, testing the number for zero agrees
+with testing the original stack element for Script truth. -/
+theorem decoded_truth {value : StackElement} {minimal n}
+    (dec : decodeScriptNum value minimal maxArithmeticScriptNumBytes = .ok n) :
+    castToBool value = (n != 0) := by
+  by_cases zero : n = 0
+  · subst n
+    exact TapscriptRecovery.OrBFalse.decoded_zero_false dec
+  · rw [bne_iff_ne.mpr zero]
+    exact TapscriptRecovery.WBoolean.decoded_nonzero_truth dec zero
+
+/-- BOOLAND and BOOLOR consume the two decoded numbers in either W stack
+order. Their result depends on the truth of each actual operand. -/
+theorem evaluate_boolean_operands {o : CryptoOracle} {flags ctx} (disj : Bool) (order : BaseWOutputOrder)
     (a b : StackElement) {rest alt out bs}
-    (ok : exec s [.op (if disj then .OP_BOOLOR else .OP_BOOLAND)] (order.outputs a b ++ rest) alt = .success out bs) :
-    ∃ bit, out = boolToElement bit :: rest := by
-  cases disj <;> cases order <;> simp only [Bool.false_eq_true, ↓reduceIte, BaseWOutputOrder.outputs,
-    List.cons_append, List.nil_append, exec, evaluate] at ok
-  all_goals split at ok <;> first | contradiction | exact ⟨_, (ExecResult.success.inj ok).1.symm⟩
+    (ok : evaluate o [.op (if disj then .OP_BOOLOR else .OP_BOOLAND)] (order.outputs a b ++ rest) alt flags ctx =
+      .success out bs) :
+    out = boolToElement (if disj then castToBool a || castToBool b else castToBool a && castToBool b) :: rest ∧
+      bs = alt := by
+  cases order <;> cases disj
+  all_goals simp only [BaseWOutputOrder.outputs, List.cons_append, List.nil_append, Bool.false_eq_true, ↓reduceIte, evaluate] at ok
+  all_goals split at ok <;> try contradiction
+  all_goals rename_i nums dec
+  all_goals obtain ⟨x,y⟩ := nums
+  all_goals obtain ⟨dx, dy⟩ := TapscriptWitness.decode_pair_parts dec
+  all_goals simpa [decoded_truth dx, decoded_truth dy, Bool.and_comm, Bool.or_comm] using (ExecResult.success.inj ok.symm)
 
 private theorem shortRun {t root} (s : Spend t root) (keep : Bool) (f : CoreFragment) (x : StackElement)
     {rest alt} :
@@ -202,8 +221,8 @@ private theorem typedFrame {t root} (s : Spend t root) (dummy : s.flags.script.n
       obtain ⟨mid, aux, right, last⟩ := evaluate_append_success (compileConcrete_balancedControlFlow y) tail
       obtain ⟨row, rest, _, yval, order, shape, rfl, _⟩ := (typedFrame s dummy null ty' ay (xs := xval :: input) small right).wInv
       obtain ⟨rfl, rfl⟩ := List.cons.inj shape
-      obtain ⟨bit, eq⟩ := boolOp s disj order _ _ last
-      exact ⟨args ++ row, rest, bit, by simp [List.append_assoc], eq⟩
+      obtain ⟨eq, _⟩ := evaluate_boolean_operands disj order _ _ last
+      exact ⟨args ++ row, rest, _, by simp [List.append_assoc], eq⟩
     first | change exec s ((compileConcrete x ++ compileConcrete y) ++ [.op .OP_BOOLAND]) xs alt = _ at ok; let disj := false
           | let disj := true
     obtain ⟨args, rest, b, rfl, rfl⟩ := compose disj (by simpa [disj, compileConcrete, compileWithKeyHash, List.append_assoc] using ok)
@@ -320,6 +339,31 @@ decreasing_by
   all_goals try have smaller := List.sizeOf_lt_of_mem (by assumption : _ ∈ _)
   all_goals simp_wf
   all_goals omega
+
+/-- Split a competing B execution at the untouched suffix, retaining its
+actual top element for arithmetic opcodes and conditional tests. -/
+theorem evaluate_b_frame {t root f m} {s : Spend t root}
+    (typed : HasType .p2wsh f ⟨.B, m⟩) (allowed : fragmentAllowed f = true)
+    (dummy : s.flags.script.nullDummy = true) (null : s.flags.script.nullFail = true)
+    {xs alt out bs} (bounded : Bounded xs) (ok : exec s (compileConcrete f) xs alt = .success out bs) :
+    ∃ w : Witness, ∃ rest value, xs = w.toInitialStack ++ rest ∧ out = value :: rest ∧ bs = alt := by
+  obtain ⟨args, rest, v, rfl, rfl, _⟩ := (typedFrame s dummy null typed allowed bounded ok).bInv
+  exact ⟨args.reverse, rest, v, by simp [Witness.toInitialStack], rfl,
+    evaluate_preserves_alt (compileWithKeyHash_conforms concreteKeyHash f).scopedAltStack ok⟩
+
+/-- A competing W execution protects the parent's operand while consuming
+its own argument block. The wrapper fixes the order of the two outputs. -/
+theorem evaluate_w_frame {t root f m} {s : Spend t root}
+    (typed : HasType .p2wsh f ⟨.W, m⟩) (allowed : fragmentAllowed f = true)
+    (dummy : s.flags.script.nullDummy = true) (null : s.flags.script.nullFail = true)
+    {saved xs alt out bs} (bounded : Bounded xs) (ok : exec s (compileConcrete f) (saved :: xs) alt = .success out bs) :
+    ∃ w : Witness, ∃ rest value, ∃ order : BaseWOutputOrder,
+      xs = w.toInitialStack ++ rest ∧ out = order.outputs saved value ++ rest ∧ bs = alt := by
+  obtain ⟨args, rest, _, value, order, eq, rfl, _⟩ :=
+    (typedFrame s dummy null typed allowed (xs := saved :: xs) bounded ok).wInv
+  obtain ⟨rfl,rfl⟩ := List.cons.inj eq
+  exact ⟨args.reverse, rest, value, order, by simp [Witness.toInitialStack], rfl,
+    evaluate_preserves_alt (compileWithKeyHash_conforms concreteKeyHash f).scopedAltStack ok⟩
 
 /-- A successful and_v consumes the V guard's arguments before entering the
 second child with the remaining stack and the original alternate stack. -/

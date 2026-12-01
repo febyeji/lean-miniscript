@@ -20,39 +20,39 @@ structure RowAgreement {t root} (s : Spend t root) (other : Witness)
   agrees : ∀ {expected}, generatedRow s.env f bit = some expected →
     (bit = false → Expressive f ∧ ¬CheckedSlot s other f) → w = expected
 
-/-- Classify the argument block recovered from a unit B execution. -/
+theorem CompetingRow.agreement {t root other f b w} {s : Spend t root} (row : CompetingRow s other f b w) :
+    RowAgreement s other f b w :=
+  ⟨row.checked, fun gen _ => Option.some.inj (row.generated.symm.trans gen)⟩
+
+/-- Classify the argument block recovered by the Script truth value of a B execution. -/
 def ClassifiesB {t root} (s : Spend t root) (other : Witness) (f : CoreFragment) : Prop :=
-  ∀ ⦃w : Witness⦄ ⦃rest alt bit⦄, (∀ b ∈ w.toInitialStack ++ rest, b ∈ other) →
-    evalAt s f (w.toInitialStack ++ rest) alt = .success (boolToElement bit :: rest) alt →
-    RowAgreement s other f bit w
+  ∀ ⦃w : Witness⦄ ⦃rest alt value⦄, (∀ b ∈ w.toInitialStack ++ rest, b ∈ other) →
+    evalAt s f (w.toInitialStack ++ rest) alt = .success (value :: rest) alt →
+    RowAgreement s other f (castToBool value) w
 
 /-- The W form allows either position of the protected parent operand. -/
 def ClassifiesW {t root} (s : Spend t root) (other : Witness) (f : CoreFragment) : Prop :=
-  ∀ ⦃w : Witness⦄ ⦃rest alt saved bit⦄ (order : BaseWOutputOrder), (∀ b ∈ w.toInitialStack ++ rest, b ∈ other) →
-    evalAt s f (saved :: (w.toInitialStack ++ rest)) alt = .success (order.outputs saved (boolToElement bit) ++ rest) alt →
-    RowAgreement s other f bit w
-
-private theorem sameBool {a b : Bool} (eq : boolToElement a = boolToElement b) : a = b := by
-  have same := congrArg castToBool eq
-  simpa using same
+  ∀ ⦃w : Witness⦄ ⦃rest alt saved value⦄ (order : BaseWOutputOrder), (∀ b ∈ w.toInitialStack ++ rest, b ∈ other) →
+    evalAt s f (saved :: (w.toInitialStack ++ rest)) alt = .success (order.outputs saved value ++ rest) alt →
+    RowAgreement s other f (castToBool value) w
 
 theorem ClassifiesB.of_observes {t root f other} {s : Spend t root}
     (obs : ObservesB s other f) :
     ClassifiesB s other f := by
   intro w rest alt bit seen ok
   obtain ⟨b, v, tail, eq, shape, _, row⟩ := obs seen ok
-  obtain ⟨bits, rfl⟩ := List.cons.inj shape
-  obtain rfl := sameBool bits
+  obtain ⟨rfl, rfl⟩ := List.cons.inj shape
+  simp only [castToBool_boolToElement]
   have same := congrArg List.reverse (List.append_cancel_right eq)
   obtain rfl : w = v := by simpa [Witness.toInitialStack] using same
-  exact ⟨row.checked, fun gen _ => Option.some.inj (row.generated.symm.trans gen)⟩
+  exact row.agreement
 
 theorem ClassifiesB.alt {t root other x} {s : Spend t root} (child : ClassifiesB s other x) :
     ClassifiesW s other (.a x) := by
-  intro w rest alt saved bit order seen ok
+  intro w rest alt saved value order seen ok
   obtain ⟨_, _, result, input, output, _, inner⟩ := evaluate_alt_child ok
   obtain ⟨rfl, rfl⟩ := List.cons.inj input
-  have eq : result = boolToElement bit :: rest := by
+  have eq : result = value :: rest := by
     cases order <;> simp_all [BaseWOutputOrder.outputs]
   rw [eq] at inner
   have row := child seen inner
@@ -62,10 +62,10 @@ theorem ClassifiesB.alt {t root other x} {s : Spend t root} (child : ClassifiesB
 
 theorem ClassifiesB.swap {t root other x ty} {s : Spend t root} (child : ClassifiesB s other x)
     (typed : HasType .p2wsh (.s x) ty) (allowed : fragmentAllowed x = true) : ClassifiesW s other (.s x) := by
-  intro w rest alt saved bit order seen ok
+  intro w rest alt saved value order seen ok
   obtain ⟨_, arg, tail, v, input, output, _, inner⟩ := evaluate_swap_child typed allowed ok
   obtain ⟨rfl, input⟩ := List.cons.inj input
-  have eq : v = boolToElement bit ∧ tail = rest := by cases order <;> simp_all [BaseWOutputOrder.outputs]
+  have eq : v = value ∧ tail = rest := by cases order <;> simp_all [BaseWOutputOrder.outputs]
   obtain ⟨rfl, rfl⟩ := eq
   have stackEq : w.toInitialStack = [arg] := List.append_cancel_right (List.cons.inj input).2
   have wire : w = [arg] := by simpa [Witness.toInitialStack] using congrArg List.reverse stackEq
@@ -116,7 +116,7 @@ private theorem ThresholdTailExecution.rows {t root fs n xs rest bits blocks alt
   induction trace with
   | nil => exact .nil
   | cons order step _ ih =>
-    exact .cons (children _ (.head _) order seen step)
+    exact .cons (by simpa using children _ (.head _) order seen step)
       (ih (fun c h => children c (.tail _ h)) (fun b h => seen b (List.mem_append_right _ h)))
 
 private theorem slotAt {t root k fs args other i f} {s : Spend t root} (run : Run s)
@@ -300,10 +300,10 @@ theorem ClassifiesB.threshold {t root args other k f fs ty} {s : Spend t root}
   intro w rest alt b seen ok
   obtain ⟨first, tail, bit, bits, blocks, _, result, input, step, trace, output, _, count⟩ :=
     typed_threshold_execution s typed allowed policy.nullDummy policy.nullFail (fun x h => mat.bound x (seen x h)) ok
-  obtain ⟨eq, rfl⟩ := List.cons.inj output
-  obtain rfl := sameBool eq
+  obtain ⟨rfl, rfl⟩ := List.cons.inj output
+  simp only [castToBool_boolToElement]
   rw [input] at seen step
-  have firstRow := head seen step
+  have firstRow : RowAgreement s other f bit first := by simpa using head seen step
   have tailRows := trace.rows children (fun x h => seen x (List.mem_append_right _ h))
   have wire : w.toInitialStack = ((first :: blocks).map Witness.toInitialStack).flatten := by
     rw [trace.input, ← List.append_assoc] at input
@@ -384,31 +384,13 @@ theorem nested_threshold_p2sh_unique_of_observes {f condition} (s : Spend .p2sh 
   obtain ⟨top, bs, ok, truth⟩ := p2sh_competing_evaluate s key framed (run.p2sh rfl) policy run.locktime.1 run.locktime.2 accepted
   have mat := CompetingMaterial.of_reuse run gen reuse policy.strictEnc framed
   obtain rfl := evaluate_preserves_alt (compileWithKeyHash_conforms concreteKeyHash f).scopedAltStack ok
-  suffices unit : top = trueElement by
-    subst top
-    obtain ⟨_, mal, nm, _⟩ := run.malleability
-    have recover := tree.classifies run gen reuse policy mat .here s.compiled.typed s.compiled.allowed leafBase observe mal nm
-    rw [if_neg (by rw [s.compiled.topLevel]; decide)] at recover
-    have row := recover (w := other) (rest := []) (alt := []) (bit := true)
-      (by simp [Witness.toInitialStack]) (by simpa [evalAt, Witness.toInitialStack, boolToElement] using ok)
-    exact congrArg s.scriptSig (row.agrees (satisfyFinal_some_satisfy gen) (by simp))
-  cases tree with
-  | alt | swap =>
-    have typed := s.compiled.typed
-    have base := s.compiled.topLevel
-    generalize s.compiled.ty = ty at typed base
-    cases typed
-    contradiction
-  | leaf leaf =>
-    obtain ⟨b, _, _, _, shape, _⟩ := observe gen reuse policy mat leaf .here s.compiled.allowed
-      (fun _ h => List.mem_reverse.mp h) ok
-    rw [(List.cons.inj shape).1] at truth ⊢
-    cases b <;> first | rfl | contradiction
-  | threshold =>
-    obtain ⟨_, _, _, _, _, _, b, _, _, _, shape, _⟩ := typed_threshold_execution s s.compiled.typed s.compiled.allowed
-      policy.nullDummy policy.nullFail (fun x h => mat.bound x (List.mem_reverse.mp h)) ok
-    rw [(List.cons.inj shape).1] at truth ⊢
-    cases b <;> first | rfl | contradiction
+  obtain ⟨_, mal, nm, _⟩ := run.malleability
+  have recover := tree.classifies run gen reuse policy mat .here s.compiled.typed s.compiled.allowed leafBase observe mal nm
+  rw [if_neg (by rw [s.compiled.topLevel]; decide)] at recover
+  have row := recover (w := other) (rest := []) (alt := []) (value := top)
+    (by simp [Witness.toInitialStack]) (by simpa [evalAt, Witness.toInitialStack] using ok)
+  rw [truth] at row
+  exact congrArg s.scriptSig (row.agrees (satisfyFinal_some_satisfy gen) (by simp))
 
 /-- Standard canonical scriptSig uniqueness for recursively nested thresholds
 with PK, PKH and multisig leaves. A false subthreshold may have consumed a

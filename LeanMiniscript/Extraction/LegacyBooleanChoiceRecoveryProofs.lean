@@ -8,7 +8,7 @@ open TapscriptRecovery.OrI TapscriptRecovery.OrBComplete
 
 /-- A checked signature for the dissatisfied child cannot be present in
 either its canonical negative row or its sibling's satisfaction. -/
-private theorem excludesDsatSlot {t root parent pos neg args other expected u v} {s : Spend t root}
+theorem excludesDsatSlot {t root parent pos neg args other expected u v} {s : Spend t root}
     (run : Run s) (gen : satisfyFinal root s.env = some args) (reuse : Reuse s args other)
     (strict : s.flags.script.strictEncoding = true) (path : FragmentPath parent root)
     (pp : FragmentPath pos parent) (pn : FragmentPath neg parent)
@@ -36,18 +36,19 @@ private theorem excludesDsatSlot {t root parent pos neg args other expected u v}
       exact canonical_dsat_items neg s.env (P := fun b => sig ≠ b) empty one
         (fun k h => notKey k ((pn.trans path).keys _ h)) c eq status (canonical c eq status) sig hm rfl
 
-private theorem unsignedTrue {t root f b w other} {s : Spend t root} (row : CompetingRow s other f b w)
+theorem RowAgreement.unsigned {t root f b w other} {s : Spend t root} (row : RowAgreement s other f b w)
     (truth : b = true) (absent : ¬CheckedSlot s other f) : RawUnsigned (satisfactionCandidates f s.env).sat := by
   apply unsignedSat_iff_rawUnsigned.mp
   cases flag : (satisfactionCandidates f s.env).unsignedSat
-  · exact (absent (row.checked truth flag)).elim
+  · exact (absent (row.hit truth flag)).elim
   · rfl
 
 private theorem orSecurity {x y ty m} (env : SatEnv) (typed : HasType .p2wsh (.or_b x y) ty)
     (mal : HasMalleability .p2wsh (.or_b x y) m) (nm : m.nonMalleable = true)
     (allowed : fragmentAllowed (.or_b x y) = true) :
     (satisfactionCandidates x env).dsat.Unconditional ∧ (satisfactionCandidates y env).dsat.Unconditional ∧
-      ((satisfactionCandidates x env).sat.Signed ∨ (satisfactionCandidates y env).sat.Signed) := by
+      ((satisfactionCandidates x env).sat.Signed ∨ (satisfactionCandidates y env).sat.Signed) ∧
+      Expressive x ∧ Expressive y := by
   obtain ⟨ax, ay⟩ := Bool.and_eq_true_iff.mp allowed
   cases typed with
   | or_b tx _ ty _ =>
@@ -57,13 +58,14 @@ private theorem orSecurity {x y ty m} (env : SatEnv) (typed : HasType .p2wsh (.o
       have left := candidateModifiers_of_arity env (candidateArity x ax) tx hx
       have right := candidateModifiers_of_arity env (candidateArity y ay) ty hy
       exact ⟨left.expressiveDsat nm.1.1.1.1 nm.1.1.2, right.expressiveDsat nm.1.1.1.2 nm.1.2,
-        nm.2.imp left.signedSat right.signedSat⟩
+        nm.2.imp left.signedSat right.signedSat, ⟨_, hx, nm.1.1.2⟩, ⟨_, hy, nm.1.2⟩⟩
 
 private theorem orAgreement {t root x y args other u v bx by' expected} {s : Spend t root}
     (run : Run s) (gen : satisfyFinal root s.env = some args) (reuse : Reuse s args other)
     (strict : s.flags.script.strictEncoding = true) (path : FragmentPath (.or_b x y) root)
     (dx : (satisfactionCandidates x s.env).dsat.Unconditional) (dy : (satisfactionCandidates y s.env).dsat.Unconditional)
-    (rx : CompetingRow s other x bx u) (ry : CompetingRow s other y by' v) (truth : (bx || by') = true)
+    (ex : Expressive x) (ey : Expressive y)
+    (rx : RowAgreement s other x bx u) (ry : RowAgreement s other y by' v) (truth : (bx || by') = true)
     (sel : satisfy (.or_b x y) s.env = some expected) : Witness.combine u v = expected := by
   have apart := (List.pairwise_append.mp (path.noDup run.typedKeys)).2.2
   rcases TapscriptRecovery.BooleanRows.or_b_candidate_rows sel with
@@ -75,11 +77,10 @@ private theorem orAgreement {t root x y args other u v bx by' expected} {s : Spe
       cases by'
       · rfl
       · obtain ⟨c, eq, flag, _⟩ := dx
-        exact (excluded (unsigned_combine ⟨c, eq, flag⟩ (unsignedTrue ry rfl absent))).elim
+        exact (excluded (unsigned_combine ⟨c, eq, flag⟩ (ry.unsigned rfl absent))).elim
     subst by'
     obtain rfl : bx = true := by simpa using truth
-    exact wire.symm ▸ congrArg₂ Witness.combine (Option.some.inj (rx.generated.symm.trans sat))
-      (Option.some.inj (ry.generated.symm.trans dsat))
+    exact wire.symm ▸ congrArg₂ Witness.combine (rx.agrees sat (by simp)) (ry.agrees dsat (fun _ => ⟨ey, absent⟩))
   · have absent := excludesDsatSlot run gen reuse strict path (.right .or_b .here) (.left .or_b .here)
       (fun k hx hy => apart k hx k hy rfl) sel sat dsat dx.canonicalWhenUsable
       (fun b h => List.mem_append.mp (wire ▸ h))
@@ -87,11 +88,49 @@ private theorem orAgreement {t root x y args other u v bx by' expected} {s : Spe
       cases bx
       · rfl
       · obtain ⟨c, eq, flag, _⟩ := dy
-        exact (excluded (unsigned_combine (unsignedTrue rx rfl absent) ⟨c, eq, flag⟩)).elim
+        exact (excluded (unsigned_combine (rx.unsigned rfl absent) ⟨c, eq, flag⟩)).elim
     subst bx
     obtain rfl : by' = true := by simpa using truth
-    exact wire.symm ▸ congrArg₂ Witness.combine (Option.some.inj (rx.generated.symm.trans dsat))
-      (Option.some.inj (ry.generated.symm.trans sat))
+    exact wire.symm ▸ congrArg₂ Witness.combine (rx.agrees dsat (fun _ => ⟨ex, absent⟩)) (ry.agrees sat (by simp))
+
+theorem CheckedSlot.of_child {t root other f p} {s : Spend t root} (sub : FragmentPath f p)
+    (hit : CheckedSlot s other f) : CheckedSlot s other p := by
+  obtain ⟨sig, seen, key, hk, ck⟩ := hit
+  exact ⟨sig, seen, key, sub.keys _ hk, ck⟩
+
+/-- A false BOOLOR forces both children false. On a true result, disclosure
+or an unsigned alternative identifies the generator's chosen operand. -/
+theorem RowAgreement.orB {t root args other x y bx by' u v ty m} {s : Spend t root}
+    (run : Run s) (gen : satisfyFinal root s.env = some args) (reuse : Reuse s args other)
+    (policy : StandardCanonical s other) (path : FragmentPath (.or_b x y) root)
+    (typed : HasType .p2wsh (.or_b x y) ty) (mal : HasMalleability .p2wsh (.or_b x y) m)
+    (nm : m.nonMalleable = true) (allowed : fragmentAllowed (.or_b x y) = true)
+    (rx : RowAgreement s other x bx u) (ry : RowAgreement s other y by' v) :
+    RowAgreement s other (.or_b x y) (bx || by') (Witness.combine u v) := by
+  obtain ⟨dx, dy, _, ex, ey⟩ := orSecurity s.env typed mal nm allowed
+  constructor
+  · intro truth signed
+    by_contra absent
+    suffices raw : RawUnsigned (satisfactionCandidates (.or_b x y) s.env).sat by
+      rw [unsignedSat_iff_rawUnsigned.mpr raw] at signed
+      contradiction
+    apply unsigned_select_left_raw
+    rcases Bool.or_eq_true_iff.mp truth with hx | hy
+    · obtain ⟨d, eq, free, _⟩ := dy
+      exact unsigned_select_left_raw (unsigned_combine
+        (rx.unsigned hx (fun h => absent (CheckedSlot.of_child (.left .or_b .here) h))) ⟨d, eq, free⟩)
+    · obtain ⟨d, eq, free, _⟩ := dx
+      exact unsigned_select_right_raw (unsigned_combine ⟨d, eq, free⟩
+        (ry.unsigned hy (fun h => absent (CheckedSlot.of_child (.right .or_b .here) h))))
+  · intro expected sel exclude
+    cases truth : bx || by'
+    · obtain ⟨rfl, rfl⟩ := Bool.or_eq_false_iff.mp truth
+      obtain ⟨i, j, di, dj, rfl⟩ := CandidateResult.combine_usableWitness_iff.mp sel
+      exact congrArg₂ Witness.combine (rx.agrees di (fun _ => ⟨ex, fun h =>
+        (exclude rfl).2 (CheckedSlot.of_child (.left .or_b .here) h)⟩))
+        (ry.agrees dj (fun _ => ⟨ey, fun h => (exclude rfl).2 (CheckedSlot.of_child (.right .or_b .here) h)⟩))
+    · rw [truth] at sel
+      exact orAgreement run gen reuse policy.strictEnc path dx dy ex ey rx ry truth sel
 
 private theorem orRow {t root args other x y bx by' u v ty m} {s : Spend t root}
     (run : Run s) (gen : satisfyFinal root s.env = some args) (reuse : Reuse s args other)
@@ -100,7 +139,7 @@ private theorem orRow {t root args other x y bx by' u v ty m} {s : Spend t root}
     (nm : m.nonMalleable = true) (allowed : fragmentAllowed (.or_b x y) = true)
     (rx : CompetingRow s other x bx u) (ry : CompetingRow s other y by' v) :
     CompetingRow s other (.or_b x y) (bx || by') (Witness.combine u v) := by
-  obtain ⟨dx, dy, signed⟩ := orSecurity s.env typed mal nm allowed
+  obtain ⟨dx, dy, signed, ex, ey⟩ := orSecurity s.env typed mal nm allowed
   cases truth : bx || by' with
   | false =>
     obtain ⟨rfl, rfl⟩ := Bool.or_eq_false_iff.mp truth
@@ -114,7 +153,7 @@ private theorem orRow {t root args other x y bx by' u v ty m} {s : Spend t root}
         (P2WSHNonMalleabilityInversion.encoding_of_checkSigWithEncoding_ok ck) valid
       have sel : satisfy (.or_b x y) s.env = some c.witness := by
         simp only [satisfy, eq, CandidateResult.usableWitness?, use]
-      exact ⟨orAgreement run gen reuse policy.strictEnc path dx dy rx ry truth sel ▸ sel, fun _ _ => ⟨sig, seen, key, hk, ck⟩⟩
+      exact ⟨orAgreement run gen reuse policy.strictEnc path dx dy ex ey rx.agreement ry.agreement truth sel ▸ sel, fun _ _ => ⟨sig, seen, key, hk, ck⟩⟩
     · have ax : ¬ CheckedSlot s other x := by
         rintro ⟨sig, mem, key, hk, ck⟩
         exact hit ⟨sig, mem, key, List.mem_append_left _ hk, ck⟩
@@ -129,10 +168,10 @@ private theorem orRow {t root args other x y bx by' u v ty m} {s : Spend t root}
       · have off : bx = false := by
           cases bx
           · rfl
-          · exact (signed_excludes_unsigned sx (unsignedTrue rx rfl ax)).elim
+          · exact (signed_excludes_unsigned sx (rx.agreement.unsigned rfl ax)).elim
         subst bx
         obtain rfl : by' = true := by simpa using truth
-        have raw := unsignedTrue ry rfl ay
+        have raw := ry.agreement.unsigned rfl ay
         have eq := or_b_select_right (dy := (satisfactionCandidates y s.env).dsat) leftD raw sx
         have chosen : (satisfactionCandidates (.or_b x y) s.env).sat = _ := eq
         have flag := unsignedSat_iff_rawUnsigned.mpr (chosen ▸ unsigned_combine leftD raw)
@@ -142,10 +181,10 @@ private theorem orRow {t root args other x y bx by' u v ty m} {s : Spend t root}
       · have off : by' = false := by
           cases by'
           · rfl
-          · exact (signed_excludes_unsigned sy (unsignedTrue ry rfl ay)).elim
+          · exact (signed_excludes_unsigned sy (ry.agreement.unsigned rfl ay)).elim
         subst by'
         obtain rfl : bx = true := by simpa using truth
-        have raw := unsignedTrue rx rfl ax
+        have raw := rx.agreement.unsigned rfl ax
         have eq := or_b_select_left (dx := (satisfactionCandidates x s.env).dsat) raw rightD sy
         have chosen : (satisfactionCandidates (.or_b x y) s.env).sat = _ := eq
         have flag := unsignedSat_iff_rawUnsigned.mpr (chosen ▸ unsigned_combine raw rightD)
