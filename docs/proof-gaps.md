@@ -616,6 +616,14 @@ nested `or_b` and `or_d` over the short-circuit programs, with either
 admitted W wrapper.
 [Boolean choice recovery](../LeanMiniscript/Extraction/LegacyBooleanChoiceRecoveryProofs.lean).
 
+For arbitrary B/W operands of BOOLAND and BOOLOR, successful arithmetic
+decoding gives the same truth bit as `castToBool` on each stack element.
+`ClassifiesB.andB` and `ClassifiesB.orB` split the actual argument blocks
+in either W output order. An expressive false conjunction with no disclosed
+signature for either child must use both dissatisfactions. The same recovery
+interface covers numeric timelocks, hash openings and `n:` normalization.
+[Numeric operand recovery](../LeanMiniscript/Extraction/LegacyNumericRecoveryProofs.lean).
+
 For `andor`, `or_c` and `or_d`, the BASE segment proofs route a guard
 result through the actual NOTIF, IFDUP, ELSE and ENDIF instructions. Both
 arms of `andor` have exact operation counts. A skipped compiled child
@@ -798,8 +806,6 @@ the slot and role checks used by `transaction_unique`.
    compound rows whose arguments are fixed only after signature exclusion.
    In particular, a false hash lock can consume many nonpreimages. Its
    execution alone cannot identify the bytes of a generated dissatisfaction.
-   General numeric B and W operands can also produce a truthy value other
-   than 1. Recover their rows from the decoded truth value.
    The current run also requires zero signature deletions for the empty
    vector and every supplied signature. In particular an OP_0 at an opcode
    boundary can rule out such a run even when CONST_SCRIPTCODE is off.
