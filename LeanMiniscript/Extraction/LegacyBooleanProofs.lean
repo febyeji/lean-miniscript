@@ -19,30 +19,44 @@ private abbrev row (f : CoreFragment) (env : SatEnv) (sat : Bool) :=
 
 private def combineBool (either a b : Bool) : Bool := if either then a || b else a && b
 
-private theorem splitRows {l r env w} (either sat : Bool)
-    (gen : row (combineFragment either l r) env sat = some w) :
-    ∃ a b u v, row l env a = some u ∧ row r env b = some v ∧
-      combineBool either a b = sat ∧ w = Witness.combine u v := by
+/-- The usable rows for a successful disjunction have exactly one true
+child. All other Boolean projections select two equal child bits. -/
+def BooleanSelection (either sat a b : Bool) : Prop :=
+  if either && sat then (a = true ∧ b = false) ∨ (a = false ∧ b = true) else a = sat ∧ b = sat
+
+theorem booleanRows {l r env w} (either sat : Bool)
+    (gen : generatedRow env (if either then .or_b l r else .and_b l r) sat = some w) :
+    ∃ a b u v, generatedRow env l a = some u ∧ generatedRow env r b = some v ∧
+      BooleanSelection either sat a b ∧ w = Witness.combine u v := by
   have overcomplete {a : CandidateResult} (h : a.markOvercomplete.usableWitness? = some w) : False :=
     (CandidateResult.supports_markOvercomplete a (fun _ => False)).of_usableWitness h
   cases either <;> cases sat
   · rcases CandidateResult.select_usableWitness_cases gen with h | h
     · rcases CandidateResult.select_usableWitness_cases h with sub | sub
       · obtain ⟨u,v,x,y,rfl⟩ := CandidateResult.combine_usableWitness_iff.mp sub
-        exact ⟨false,false,u,v,x,y,rfl,rfl⟩
+        exact ⟨false,false,u,v,x,y,⟨rfl,rfl⟩,rfl⟩
       · exact (overcomplete sub).elim
     · exact (overcomplete h).elim
   · obtain ⟨u,v,x,y,rfl⟩ := CandidateResult.combine_usableWitness_iff.mp gen
-    exact ⟨true,true,u,v,x,y,rfl,rfl⟩
+    exact ⟨true,true,u,v,x,y,⟨rfl,rfl⟩,rfl⟩
   · obtain ⟨u,v,x,y,rfl⟩ := CandidateResult.combine_usableWitness_iff.mp gen
-    exact ⟨false,false,u,v,x,y,rfl,rfl⟩
+    exact ⟨false,false,u,v,x,y,⟨rfl,rfl⟩,rfl⟩
   · rcases CandidateResult.select_usableWitness_cases gen with h | h
     · rcases CandidateResult.select_usableWitness_cases h with sub | sub
       · obtain ⟨u,v,x,y,rfl⟩ := CandidateResult.combine_usableWitness_iff.mp sub
-        exact ⟨true,false,u,v,x,y,rfl,rfl⟩
+        exact ⟨true,false,u,v,x,y,.inl ⟨rfl,rfl⟩,rfl⟩
       · obtain ⟨u,v,x,y,rfl⟩ := CandidateResult.combine_usableWitness_iff.mp sub
-        exact ⟨false,true,u,v,x,y,rfl,rfl⟩
+        exact ⟨false,true,u,v,x,y,.inr ⟨rfl,rfl⟩,rfl⟩
     · exact (overcomplete h).elim
+
+private theorem splitRows {l r env w} (either sat : Bool)
+    (gen : row (combineFragment either l r) env sat = some w) :
+    ∃ a b u v, row l env a = some u ∧ row r env b = some v ∧
+      combineBool either a b = sat ∧ w = Witness.combine u v := by
+  obtain ⟨a, b, u, v, hu, hv, bits, eq⟩ := booleanRows (l := l) (r := .a r) either sat gen
+  refine ⟨a, b, u, v, hu, ?_, ?_, eq⟩
+  · cases b <;> exact hv
+  · cases either <;> cases sat <;> cases a <;> cases b <;> simp_all [BooleanSelection, combineBool]
 
 private theorem combineCost (either : Bool) (l r : CoreFragment) :
     staticOpCount (combineFragment either l r) = staticOpCount l + staticOpCount r + 3 := by
@@ -150,6 +164,17 @@ private theorem binary {t f} (s : Spend t f) (st : RuntimeState) (either a b : B
       show s.context.sigVersion = .base from rfl, active, maxOpsPerScript, maxStackSize, maxScriptElementSize,
       Nat.not_lt.mpr fits, Nat.not_lt.mpr room, frame, dec, bind, Except.bind, Except.map, pure, Except.pure] <;>
     cases a <;> cases b <;> rfl
+
+theorem BaseFrame.booleanOp {t root} (s : Spend t root) (order : WStackOrder) (either sat a b : Bool)
+    (bits : BooleanSelection either sat a b) :
+    BaseFrame s [.op (if either then .OP_BOOLOR else .OP_BOOLAND)] (order.outputs (boolToElement a) (boolToElement b))
+      [boolToElement sat] 1 2 := by
+  have value : combineBool either a b = sat ∧ combineBool either b a = sat := by
+    cases either <;> cases sat <;> cases a <;> cases b <;> simp_all [BooleanSelection, combineBool]
+  intro st active room fits
+  cases order with
+  | savedFirst => simpa [WStackOrder.outputs, frame, segment, value.1] using binary s st either a b active (by omega) fits
+  | resultFirst => simpa [WStackOrder.outputs, frame, segment, value.2] using binary s st either b a active (by omega) fits
 
 private def Executes {t root} (s : Spend t root) (f : CoreFragment) (w : Witness) (v : Bool) : Prop :=
   w.length ≤ staticOpCount f ∧ ∀ st : RuntimeState, st.conditions.all id = true →

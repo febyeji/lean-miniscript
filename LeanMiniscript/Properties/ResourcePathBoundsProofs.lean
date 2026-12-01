@@ -249,6 +249,22 @@ theorem dynamicChargeBound_choiceRight
       exact ⟨max leftLimit rightLimit, rfl,
         Nat.le_trans bound (Nat.le_max_right _ _)⟩
 
+/-- One selected threshold child advances the actual key charge in the
+compiler's count-indexed dynamic program. -/
+theorem dynamicChargeBound_thresholdStep {states : List PathMaximum} {child : OpPathBounds}
+    {count total extra : Nat} (sat : Bool) (prior : dynamicChargeBound (states.getD count none) total)
+    (bound : dynamicChargeBound (if sat then child.sat else child.dsat) extra) :
+    dynamicChargeBound ((opThresholdStep states child).getD (count + sat.toNat) none) (total + extra) := by
+  cases sat with
+  | true =>
+    rw [show count + true.toNat = count + 1 from rfl, opThresholdStep_getD_succ]
+    exact dynamicChargeBound_choiceRight (dynamicChargeBound_sequential prior bound)
+  | false =>
+    simp only [Bool.toNat_false, Nat.add_zero]
+    cases count with
+    | zero => rw [opThresholdStep_getD_zero]; exact dynamicChargeBound_sequential prior bound
+    | succ count => rw [opThresholdStep_getD_succ]; exact dynamicChargeBound_choiceLeft (dynamicChargeBound_sequential prior bound)
+
 private theorem stackTraceBound_thresholdChildSat
     {child : StackPathBounds} {trace : StackTraceBound}
     (selected : child.sat = some trace) (first : Bool) :
