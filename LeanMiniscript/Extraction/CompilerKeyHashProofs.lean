@@ -46,6 +46,8 @@ private theorem threshTail_eq (a b : PubKey → Hash160) (xs : List CoreFragment
     simp only [compileThreshTailWithKeyHash,h,t]
 end
 
+variable [PrimitiveModel]
+
 private theorem extendWidths (f : CoreFragment) (width : ∀ k ∈ f.keyHashInputs, (modelKeyHash k).size = 20) :
     ∃ h : PubKey → Hash160, compileWithKeyHash h f = compile f ∧ ∀ k, (h k).size = 20 := by
   classical

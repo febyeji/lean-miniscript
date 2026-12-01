@@ -16,9 +16,8 @@ inductive HashLock where
 
 namespace HashLock
 
-/-- Apply the hash operation selected by a typed hashlock. Hash functions
-    remain opaque at the formal boundary. -/
-def digest : HashLock → StackElement → StackElement
+/-- Apply the model's digest function for this hashlock. -/
+def digest [PrimitiveModel] : HashLock → StackElement → StackElement
   | .sha256 _, preimage => LeanMiniscript.Script.sha256 preimage
   | .hash256 _, preimage => LeanMiniscript.Script.hash256 preimage
   | .ripemd160 _, preimage => LeanMiniscript.Script.ripemd160 preimage
@@ -38,11 +37,11 @@ def fragment : HashLock → CoreFragment
 
 /-- The complete BIP 379 preimage relation, including the mandatory 32-byte
     input length enforced by the compiled `SIZE 32 EQUALVERIFY` prefix. -/
-def Matches (lock : HashLock) (preimage : StackElement) : Prop :=
+def Matches [PrimitiveModel] (lock : HashLock) (preimage : StackElement) : Prop :=
   preimage.size = 32 ∧ lock.digest preimage = lock.expected
 
 /-- A 32-byte value which executes a hashlock to false rather than aborting. -/
-def Mismatches (lock : HashLock) (nonPreimage : StackElement) : Prop :=
+def Mismatches [PrimitiveModel] (lock : HashLock) (nonPreimage : StackElement) : Prop :=
   nonPreimage.size = 32 ∧ lock.digest nonPreimage ≠ lock.expected
 
 end HashLock
@@ -65,7 +64,7 @@ namespace SatEnv
 
 /-- Every piece of material returned by an environment satisfies the abstract
     cryptographic boundary used by `Eval`. -/
-def Sound (env : SatEnv) : Prop :=
+def Sound [PrimitiveModel] (env : SatEnv) : Prop :=
   (∀ key signature,
       env.signatureFor key = some signature →
       verifySigFor checkSig checkSchnorrSig env.txCtx signature key.bytes = true) ∧
@@ -77,21 +76,21 @@ def Sound (env : SatEnv) : Prop :=
   (∀ lock : HashLock, lock.Mismatches (env.nonPreimageFor lock))
 
 /-- A returned signature verifies under the environment transaction. -/
-theorem Sound.signatureValid {env : SatEnv} (sound : env.Sound)
+theorem Sound.signatureValid [PrimitiveModel] {env : SatEnv} (sound : env.Sound)
     {key : PubKey} {signature : StackElement}
     (selected : env.signatureFor key = some signature) :
     verifySigFor checkSig checkSchnorrSig env.txCtx signature key.bytes = true :=
   sound.1 key signature selected
 
 /-- The canonical empty signature is rejected for every key. -/
-theorem Sound.emptySignatureInvalid {env : SatEnv} (sound : env.Sound)
+theorem Sound.emptySignatureInvalid [PrimitiveModel] {env : SatEnv} (sound : env.Sound)
     (key : PubKey) :
     verifySigFor checkSig checkSchnorrSig env.txCtx falseElement key.bytes = false :=
   sound.2.1 key
 
 /-- Every returned hash preimage has the exact size and digest required by its
     target. -/
-theorem Sound.preimageMatches {env : SatEnv} (sound : env.Sound)
+theorem Sound.preimageMatches [PrimitiveModel] {env : SatEnv} (sound : env.Sound)
     {lock : HashLock} {preimage : StackElement}
     (selected : env.preimageFor lock = some preimage) :
     lock.Matches preimage :=
@@ -99,7 +98,7 @@ theorem Sound.preimageMatches {env : SatEnv} (sound : env.Sound)
 
 /-- Every hash dissatisfaction supplied by the environment is a 32-byte
     nonpreimage. -/
-theorem Sound.nonPreimageMismatches {env : SatEnv} (sound : env.Sound)
+theorem Sound.nonPreimageMismatches [PrimitiveModel] {env : SatEnv} (sound : env.Sound)
     (lock : HashLock) :
     lock.Mismatches (env.nonPreimageFor lock) :=
   sound.2.2.2 lock

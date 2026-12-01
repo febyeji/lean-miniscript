@@ -227,10 +227,10 @@ theorem restrictWith_sound {o flags root env outside}
     · simpa [restrictWith, m] using (ls l m).2
     · simpa [restrictWith, m] using miss l
 
-private theorem modelOpen (l : HashLock) (b : ByteArray) : opens CryptoOracle.model l b = true ↔ l.Matches b := by
+private theorem modelOpen [PrimitiveModel] (l : HashLock) (b : ByteArray) : opens CryptoOracle.model l b = true ↔ l.Matches b := by
   cases l <;> simp [opens, digest, HashLock.Matches, HashLock.digest, CryptoOracle.model]
 
-theorem soundFor_model_iff (env : SatEnv) : SoundFor CryptoOracle.model env ↔ env.Sound := by
+theorem soundFor_model_iff [PrimitiveModel] (env : SatEnv) : SoundFor CryptoOracle.model env ↔ env.Sound := by
   have miss (l : HashLock) (b : ByteArray) :
       (b.size = 32 ∧ opens CryptoOracle.model l b = false) ↔ l.Mismatches b := by
     rw [← Bool.not_eq_true, modelOpen]
