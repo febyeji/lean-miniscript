@@ -535,8 +535,19 @@ keys. The matched signature therefore comes from that position's canonical
 satisfaction. Given the competing child rows, their exact true count and a
 checked slot for each signed true child, `threshold_row_agreement` recovers
 the entire threshold witness. Deriving these premises from an arbitrary
-execution remains open.
+execution is complete for thresholds mixing PK, PKH and multisig leaves.
 [Threshold signature positions](../LeanMiniscript/Extraction/LegacyThresholdDisclosureProofs.lean).
+
+`signature_threshold_p2sh_unique` recovers each competing child row from
+its CHECKSIG or CHECKMULTISIG result. NULLFAIL identifies failed signature
+slots and NULLDUMMY identifies the multisig dummy. On success the proof
+locates a signature checked for that child's key. Each trailing child may
+use either admitted W wrapper. `Recovers.threshold` composes such child
+proofs at any threshold position. It reads each OP_ADD in its actual
+operand order and derives the true count from the terminal OP_EQUAL.
+A compound child may have several possible false paths. Its competing
+arguments still need to be related to the generator's choice.
+[Competing threshold rows](../LeanMiniscript/Extraction/LegacyThresholdRowRecoveryProofs.lean).
 
 For `andor`, `or_c` and `or_d`, the BASE segment proofs route a guard
 result through the actual NOTIF, IFDUP, ELSE and ENDIF instructions. Both
@@ -712,8 +723,8 @@ the slot and role checks used by `transaction_unique`.
    vector, `evaluate_append_success` and `evaluate_conditional` expose the
    child executions. Use the isolated argument of a typed `s:` to
    identify the consumed arguments on false rows and on each selected
-   disjunction arm. For a threshold, extract the competing rows, their true
-   count and the checked slots required by `threshold_row_agreement`.
+   disjunction arm. Extend the child recovery used by `Recovers.threshold`
+   to compound children, including nested false thresholds.
    The current run also requires zero signature deletions for the empty
    vector and every supplied signature. In particular an OP_0 at an opcode
    boundary can rule out such a run even when CONST_SCRIPTCODE is off.
