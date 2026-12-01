@@ -71,7 +71,7 @@ private theorem checkedArm {t root x y keep args other} {s : Spend t root}
           exact (canonical_dsat_items x s.env (P := fun b => sig ≠ b) empty one
             (fun k h => notKey k (px.keys _ h)) d eq status (canonical d eq status) sig inDsat rfl).elim
 
-private theorem unsignedFlag {pair : CandidatePair} : pair.unsignedSat = true ↔ RawUnsigned pair.sat := by
+theorem unsignedSat_iff_rawUnsigned {pair : CandidatePair} : pair.unsignedSat = true ↔ RawUnsigned pair.sat := by
   cases eq : pair.sat <;> simp [CandidatePair.unsignedSat, RawUnsigned, eq]
 
 /-- Recover the generated short-circuit row from the observed arm. A signed
@@ -95,11 +95,11 @@ private theorem shortRow {t root x y keep args other w} {s : Spend t root}
       cases h : (satisfactionCandidates (if left then x else y) s.env).unsignedSat
       · exact (hit (checked h)).elim
       · rfl
-    have raw := unsignedFlag.mp flag
+    have raw := unsignedSat_iff_rawUnsigned.mp flag
     suffices selected : (satisfactionCandidates (shortCircuitFragment keep x y) s.env).sat = shortArm s.env x y left ∧
         RawUnsigned (shortArm s.env x y left) by
       exact ⟨by simpa [generatedRow, satisfy, selected.1] using own, fun _ h =>
-        False.elim (Bool.noConfusion ((unsignedFlag.mpr (selected.1 ▸ selected.2)).symm.trans h))⟩
+        False.elim (Bool.noConfusion ((unsignedSat_iff_rawUnsigned.mpr (selected.1 ▸ selected.2)).symm.trans h))⟩
     rw [satChoice]
     cases left with
     | true =>
@@ -234,7 +234,7 @@ theorem BranchRows.andV {t root other x y returns} {s : Spend t root}
         exact ⟨sig, mem, k, List.mem_append_right _ hk, ck⟩
       | true =>
         have both : (satisfactionCandidates (.and_v x y) s.env).unsignedSat = true :=
-          unsignedFlag.mpr (unsigned_combine (unsignedFlag.mp a) (unsignedFlag.mp b))
+          unsignedSat_iff_rawUnsigned.mpr (unsigned_combine (unsignedSat_iff_rawUnsigned.mp a) (unsignedSat_iff_rawUnsigned.mp b))
         rw [both] at signed
         contradiction
 
@@ -329,15 +329,8 @@ or_d, or_c, and_v, verified guards and signature-free paths. -/
 theorem short_circuit_p2sh_unique {f} (s : Spend .p2sh f) (run : Run s) (key : CoreKeyPathChecker)
     (prog : ShortCircuitProgram f true) : Claim s key .standardCanonicalNonMalleability := by
   apply p2sh_unique_of_competing_recovery s run key
-  intro args other gen reuse policy mat w selected xs alt out bs seen ok rest final
-  obtain ⟨top, rfl, truth⟩ := final
-  obtain ⟨m, mal, nm, _⟩ := run.malleability
-  obtain ⟨bit, v, tail, eq, shape, rfl, row⟩ := BranchRows.boolean.mp
-    (prog.rows run gen reuse policy mat .here s.compiled.allowed s.compiled.typed mal nm) seen ok
-  obtain ⟨rfl, rfl⟩ := List.cons.inj shape
-  obtain rfl : bit = true := by simpa using truth
-  obtain rfl := Option.some.inj (row.generated.symm.trans selected)
-  exact ⟨eq, rfl⟩
+  intro args other gen reuse policy mat
+  exact ObservesB.recovers (prog.observes run gen reuse policy mat .here s.compiled.allowed)
 
 private theorem ShortCircuitProgram.base {f b ty} (prog : ShortCircuitProgram f b) (typed : HasType .p2wsh f ty)
     (returns : b = true) : ty.base = .B := by

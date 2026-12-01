@@ -607,6 +607,15 @@ The same short circuits can act as conditions in compound keys and as
 children of nested thresholds.
 [Short-circuit recovery](../LeanMiniscript/Extraction/LegacyShortCircuitRecoveryProofs.lean).
 
+`ObservesB.orB` recovers both executions under BOOLOR when their B
+and W children identify the two rows. A canonical one-true choice excludes
+a checked signature for the other child. An unsigned satisfaction there
+would supply a competing unsigned candidate, which the usable selection
+also excludes. `boolean_choice_p2sh_unique` gives scriptSig equality for
+nested `or_b` and `or_d` over the short-circuit programs, with either
+admitted W wrapper.
+[Boolean choice recovery](../LeanMiniscript/Extraction/LegacyBooleanChoiceRecoveryProofs.lean).
+
 For `andor`, `or_c` and `or_d`, the BASE segment proofs route a guard
 result through the actual NOTIF, IFDUP, ELSE and ENDIF instructions. Both
 arms of `andor` have exact operation counts. A skipped compiled child
@@ -784,11 +793,13 @@ the slot and role checks used by `transaction_unique`.
    disjunction arm. `ClassifiesB.threshold` now composes child agreements
    for signed and unsigned paths, and `Recovers.compoundKey` follows any
    permitted K tree given recovery for its V and B guards. Short-circuit
-   choices compose when the children identify their observed rows. Remaining
-   cases include general `or_b`, B/V-valued `andor`, and false compound rows
-   whose arguments are fixed only after signature exclusion. A false
-   hash lock can consume many nonpreimages. Its execution alone cannot identify
-   the bytes of a generated dissatisfaction.
+   choices and BOOLOR compose when the children identify their observed
+   rows. Extend B/V-valued `andor` to both branch outcomes and handle false
+   compound rows whose arguments are fixed only after signature exclusion.
+   In particular, a false hash lock can consume many nonpreimages. Its
+   execution alone cannot identify the bytes of a generated dissatisfaction.
+   General numeric B and W operands can also produce a truthy value other
+   than 1. Recover their rows from the decoded truth value.
    The current run also requires zero signature deletions for the empty
    vector and every supplied signature. In particular an OP_0 at an opcode
    boundary can rule out such a run even when CONST_SCRIPTCODE is off.

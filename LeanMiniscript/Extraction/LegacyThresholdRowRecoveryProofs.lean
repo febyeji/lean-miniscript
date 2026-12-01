@@ -29,6 +29,14 @@ def ObservesW {t root} (s : Spend t root) (other : Witness) (f : CoreFragment) :
     ∃ bit w tail, ∃ order : BaseWOutputOrder, xs = w.reverse ++ tail ∧
       out = order.outputs saved (boolToElement bit) ++ tail ∧ bs = alt ∧ CompetingRow s other f bit w
 
+theorem ObservesB.recovers {t root other f} {s : Spend t root} (obs : ObservesB s other f) : Recovers s other f false := by
+  intro w selected xs alt out bs seen ok rest final
+  obtain ⟨top, rfl, truth⟩ := final
+  obtain ⟨bit, v, tail, eq, shape, rfl, row⟩ := obs seen ok
+  obtain ⟨rfl, rfl⟩ := List.cons.inj shape
+  obtain rfl : bit = true := by simpa using truth
+  exact ⟨Option.some.inj (row.generated.symm.trans selected) ▸ eq, rfl⟩
+
 theorem ObservesB.alt {t root other f} {s : Spend t root} (obs : ObservesB s other f) :
     ObservesW s other (.a f) := by
   intro saved xs alt out bs seen ok
