@@ -7,7 +7,7 @@ open LeanMiniscript.Bitcoin LeanMiniscript.Script LeanMiniscript.Extraction
 
 private theorem ordered_match {env : SatEnv} {sigs keys} (rel : OrderedMultiSignatures env sigs keys)
     (v : StackElement → StackElement → ByteArray → Bool) (f : ScriptFlags) (ctx : TxContext)
-    (valid : ∀ key ∈ keys, ∀ sig, env.signatureFor key = some sig → v sig key.bytes ctx.sigHash = true)
+    (valid : ∀ key ∈ keys, ∀ sig ∈ sigs, env.signatureFor key = some sig → v sig key.bytes ctx.sigHash = true)
     (enc : ∀ source ∈ keys, ∀ sig, env.signatureFor source = some sig →
       ∀ key ∈ keys, checkSigEncodingFor f ctx.sigVersion sig key.bytes = .ok ()) :
     checkMultiSigFor v f ctx sigs (keys.map PubKey.bytes) = .ok true := by
@@ -21,21 +21,22 @@ private theorem ordered_match {env : SatEnv} {sigs keys} (rel : OrderedMultiSign
     | cons sig sigs =>
       obtain ⟨source, hs, lookup⟩ := rel.headSelected
       have encoded := enc source hs sig lookup key (.head _)
-      have good := fun j (hj : j ∈ keys) => valid j (.tail _ hj)
       have tailEnc := fun j (hj : j ∈ keys) s h p (hp : p ∈ keys) => enc j (.tail _ hj) s h p (.tail _ hp)
       rw [List.map_cons, checkMultiSigFor, encoded]
       cases matched : v sig key.bytes ctx.sigHash with
       | true =>
         have next := rel.consumeCurrent
-        simpa [bind, Except.bind, Nat.not_lt.mpr next.length_le] using ih next good tailEnc
+        simpa [bind, Except.bind, Nat.not_lt.mpr next.length_le] using
+          ih next (fun j hj b hb => valid j (.tail _ hj) b (.tail _ hb)) tailEnc
       | false =>
         have next : OrderedMultiSignatures env (sig :: sigs) keys := by
           cases rel with
           | skip r => exact r
-          | take selected _ => rw [valid _ (.head _) _ selected] at matched; contradiction
+          | take selected _ => rw [valid _ (.head _) _ (.head _) selected] at matched; contradiction
         have enough := next.length_le
         simp only [List.length_cons] at enough
-        simpa [bind, Except.bind, Nat.not_lt.mpr enough] using ih next good tailEnc
+        simpa [bind, Except.bind, Nat.not_lt.mpr enough] using
+          ih next (fun j hj => valid j (.tail _ hj)) tailEnc
 
 private theorem empty_match (keys : List PubKey) {n : Nat} (pos : 0 < n)
     (v : StackElement → StackElement → ByteArray → Bool) (f : ScriptFlags) (ctx : TxContext)
@@ -60,17 +61,6 @@ private theorem base_rekey {f : ScriptFlags} {sig fromKey toKey : ByteArray}
   cases h : checkSignatureEncoding f sig <;>
     simp [checkSigEncodingFor, checkECDSAEncoding, h, bind, Except.bind, pure, Except.pure] at a b ⊢
   simp [b]
-
-private theorem clean_many (bytes : ByteArray) (sigs : Stack)
-    (clean : ∀ s ∈ sigs, coreFindAndDelete bytes (coreSignaturePush s) = (bytes, 0)) :
-    removeSignatures bytes sigs = (bytes, 0) := by
-  rw [LegacyDeletion.removeSignatures_eq]
-  induction sigs with
-  | nil => rfl
-  | cons sig sigs ih =>
-    have h := clean _ (.head _)
-    rw [LegacyDeletion.coreFindAndDelete_eq] at h
-    simp [LegacyDeletion.deletePushes, h, ih fun s hs => clean s (.tail _ hs)]
 
 private theorem members {env : SatEnv} {sigs keys} (r : OrderedMultiSignatures env sigs keys) :
     ∀ sig ∈ sigs, ∃ key ∈ keys, env.signatureFor key = some sig := by
@@ -130,17 +120,18 @@ theorem generated_multi_frame {t root k keys} (s : Spend t root) (run : Run s)
     obtain ⟨inner, rfl, count, rel⟩ := chosen gen
     refine ⟨by simp [count], ?_⟩
     simp only [List.reverse_cons, List.reverse_reverse]
-    have clean : removeSignatures s.compiled.bytes inner = (s.compiled.bytes, 0) := by
-      apply clean_many
+    have selected : ∀ sig ∈ inner, ∃ k ∈ root.keys, s.env.signatureFor k = some sig := by
       intro sig hs
       obtain ⟨k, hk, lookup⟩ := members rel sig hs
-      exact run.scriptCode sig (.inr ⟨k, member k (List.mem_reverse.mp hk), lookup⟩)
+      exact ⟨k, member k (List.mem_reverse.mp hk), lookup⟩
     apply BaseFrame.multi s allowed inner count true verify verified
-    · simp [clean]
-    · rw [clean, ← List.map_reverse]
+    · intro on
+      exact congrArg Prod.snd (removeSignatures_of_clean _ _ (fun b hb => run.scriptCode on b (.inr (selected b hb))))
+    · rw [← List.map_reverse]
       apply ordered_match rel
-      · intro j hj sig sel
-        exact (EcdsaTransaction.check_iff ..).mpr (run.signature j (member j (List.mem_reverse.mp hj)) sig sel).1
+      · intro j hj sig hs sel
+        exact (EcdsaTransaction.check_iff ..).mpr
+          (run.joint inner (by omega) selected j (member j (List.mem_reverse.mp hj)) sig hs sel)
       · intro j hj sig sel k hk
         exact base_rekey (run.signature j (member j (List.mem_reverse.mp hj)) sig sel).2
           (run.emptyEncoding k (member k (List.mem_reverse.mp hk)))
@@ -155,9 +146,9 @@ theorem generated_multi_frame {t root k keys} (s : Spend t root) (run : Run s)
     simp only [List.reverse_cons, List.reverse_reverse]
     apply BaseFrame.multi s allowed _ (by simp) false verify verified
     · intro on
-      apply congrArg Prod.snd (clean_many _ _ ?_)
+      apply congrArg Prod.snd (removeSignatures_of_clean _ _ ?_)
       intro sig hs
-      exact run.scriptCode sig (.inl ⟨List.eq_of_mem_replicate hs, on⟩)
+      exact run.scriptCode on sig (.inl (List.eq_of_mem_replicate hs))
     · rw [← List.map_reverse]
       apply empty_match _ pos
       · intro _ _; rfl

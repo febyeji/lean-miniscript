@@ -29,10 +29,7 @@ theorem pkhSatisfaction (t : Target) : Obligation .pkh t .satisfaction := by
   | some sig =>
     simp [selected] at generated
     subst args
-    obtain ⟨valid, encoding⟩ := run.signature k (keyMem k) sig selected
-    have clean := run.scriptCode sig (Or.inr ⟨k, keyMem k, selected⟩)
-    have checked : pkCheck s.flags.script s.context s.oracles s.compiled.bytes sig k.bytes = .ok true :=
-      (pk_transaction_iff ..).mpr (by simp [clean, valid, encoding])
+    have checked := run.selectedCheck k (keyMem k) selected
     rw [verdict s run key _ frame, execute_pkh]
     simp [Spend.oracles, transactionSignatureOracle, CryptoOracle.pureLeanHashes] at checked ⊢
     rw [checked]

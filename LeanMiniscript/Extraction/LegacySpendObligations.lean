@@ -37,6 +37,32 @@ the outer digest comparison. -/
 def Spend.Framed {t root} (s : Spend t root) (args : Witness) : Prop :=
   Framing s.flags (t.arguments s.compiled.bytes args) ∧ (t = .p2sh → args.length + 2 ≤ 1000)
 
+theorem removeSignatures_of_clean (bytes : ByteArray) (sigs : Stack)
+    (clean : ∀ s ∈ sigs, coreFindAndDelete bytes (coreSignaturePush s) = (bytes, 0)) :
+    removeSignatures bytes sigs = (bytes, 0) := by
+  rw [LegacyDeletion.removeSignatures_eq]
+  induction sigs with
+  | nil => rfl
+  | cons sig sigs ih =>
+    have h := clean _ (.head _)
+    rw [LegacyDeletion.coreFindAndDelete_eq] at h
+    simp [LegacyDeletion.deletePushes, h, ih fun s hs => clean s (.tail _ hs)]
+
+/-- A canonical run keeps the original scriptCode. With CONST_SCRIPTCODE
+off, CHECKSIG verifies against the result of deleting its own push. -/
+def Spend.signingCode {t root} (s : Spend t root) (sig : ByteArray) : ByteArray :=
+  if s.flags.script.constScriptCode then s.compiled.bytes
+  else (coreFindAndDelete s.compiled.bytes (coreSignaturePush sig)).1
+
+/-- CHECKMULTISIG removes all its signature pushes before trying any key.
+Only signatures supplied for this input, in groups of at most 20, are tested. -/
+def Spend.JointSignatures {t root} (s : Spend t root) : Prop :=
+  ∀ sigs : Stack, sigs.length ≤ 20 →
+    (∀ b ∈ sigs, ∃ k ∈ root.keys, s.env.signatureFor k = some b) →
+    ∀ k ∈ root.keys, ∀ sig ∈ sigs, s.env.signatureFor k = some sig →
+      EcdsaTransaction.Accepts s.tx s.i.val s.amount .base
+        (removeSignatures s.compiled.bytes sigs).1 sig k.bytes
+
 /-- Script and transaction conditions independent of the resulting verdict.
 The locktime checks use the same input as the BASE signer. -/
 structure Run {t root} (s : Spend t root) : Prop where
@@ -48,11 +74,13 @@ structure Run {t root} (s : Spend t root) : Prop where
   malleability : ∃ m, HasMalleability .p2wsh root m ∧ m.nonMalleable = true ∧ m.s = true
   dissatisfactionOps : dissatisfactionOpsWithinLimit .p2wsh root = true
   signature : ∀ k ∈ root.keys, ∀ sig, s.env.signatureFor k = some sig →
-    EcdsaTransaction.Accepts s.tx s.i.val s.amount .base s.compiled.bytes sig k.bytes ∧
+    EcdsaTransaction.Accepts s.tx s.i.val s.amount .base (s.signingCode sig) sig k.bytes ∧
     checkSigEncodingFor s.flags.script .base sig k.bytes = .ok ()
   emptyEncoding : ∀ k ∈ root.keys, checkSigEncodingFor s.flags.script .base falseElement k.bytes = .ok ()
-  scriptCode : ∀ sig, ((sig = falseElement ∧ s.flags.script.constScriptCode = true) ∨ ∃ k ∈ root.keys, s.env.signatureFor k = some sig) →
+  scriptCode : s.flags.script.constScriptCode = true →
+    ∀ sig, (sig = falseElement ∨ ∃ k ∈ root.keys, s.env.signatureFor k = some sig) →
     coreFindAndDelete s.compiled.bytes (coreSignaturePush sig) = (s.compiled.bytes, 0)
+  joint : s.JointSignatures
   preimages : ∀ l ∈ root.hashLocks, ∀ b, s.env.preimageFor l = some b →
     WitnessMaterial.opens (s.oracles .base s.compiled.bytes) l b = true
   nonpreimages : ∀ l ∈ root.hashLocks, (s.env.nonPreimageFor l).size = 32 ∧
@@ -71,12 +99,24 @@ theorem Run.emptyCheck {t root} {s : Spend t root} (run : Run s) (k : PubKey)
   | mk bytes n =>
     have guard : ¬(0 < n ∧ s.flags.script.constScriptCode = true) := by
       rintro ⟨pos, on⟩
-      have clean := run.scriptCode _ (.inl ⟨rfl, on⟩)
+      have clean := run.scriptCode on _ (.inl rfl)
       rw [del] at clean
       have eq := congrArg Prod.snd clean
       exact (Nat.ne_of_gt pos) eq
     simp only [pkCheck, del, Bool.and_eq_true, decide_eq_true_eq, if_neg guard]
     exact checkSigWithEncoding_empty (ctx := s.context) (run.emptyEncoding k mem) rfl
+
+/-- A provided signature uses the effective CHECKSIG scriptCode. -/
+theorem Run.selectedCheck {t root} {s : Spend t root} (run : Run s) (k : PubKey)
+    (member : k ∈ root.keys) {sig} (selected : s.env.signatureFor k = some sig) :
+    pkCheck s.flags.script s.context s.oracles s.compiled.bytes sig k.bytes = .ok true := by
+  obtain ⟨valid, enc⟩ := run.signature k member sig selected
+  apply (pk_transaction_iff ..).mpr
+  have clean := fun on => run.scriptCode on sig (.inr ⟨k, member, selected⟩)
+  refine ⟨fun on => congrArg Prod.snd (clean on), enc, ?_⟩
+  cases on : s.flags.script.constScriptCode with
+  | true => rw [clean on]; simpa [Spend.signingCode, on] using valid
+  | false => simpa [Spend.signingCode, on] using valid
 
 /-- Policy premises for the uniqueness claim on a fixed redeem script.
 The competitor must use the same canonical push serializer. -/
@@ -96,9 +136,10 @@ openings are assumptions on the competing bytes for this transaction. -/
 structure Reuse {t root} (s : Spend t root) (args other : Witness) : Prop where
   signature : ∀ b ∈ other, ∀ k ∈ root.keys,
     EcdsaTransaction.Accepts s.tx s.i.val s.amount .base s.compiled.bytes b k.bytes → b ∈ args
+  /-- StandardCanonical fixes the scriptCode for both key checks. -/
   uniqueKey : ∀ b ∈ other, ∀ k ∈ root.keys, ∀ j ∈ root.keys,
     EcdsaTransaction.Accepts s.tx s.i.val s.amount .base s.compiled.bytes b k.bytes →
-    EcdsaTransaction.Accepts s.tx s.i.val s.amount .base s.compiled.bytes b j.bytes → k = j
+    EcdsaTransaction.Accepts s.tx s.i.val s.amount .base (s.signingCode b) b j.bytes → k = j
   opening : ∀ b ∈ other, ∀ l ∈ root.hashLocks,
     WitnessMaterial.opens (s.oracles .base s.compiled.bytes) l b = true →
     b ∈ args ∧ s.env.preimageFor l = some b
