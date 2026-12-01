@@ -27,7 +27,9 @@ open LeanMiniscript.Extraction.NativeTransaction in
 run_cmd do
   let env ← getEnv
   let mut seen : Std.HashSet Name := {}
-  let mut pending := [``Spend.satisfaction, ``Spend.dissatisfaction, ``Spend.resources, ``Spend.unique].map ([·])
+  let mut pending := [``Spend.satisfaction, ``Spend.dissatisfaction, ``Spend.resources, ``Spend.unique,
+    ``Spend.uniqueAtLeaf, ``Spend.competingScriptPath_iff, ``Spend.competingKeyPath_iff,
+    ``Spend.emptyCompetitor_rejected].map ([·])
   while let path :: rest := pending do
     pending := rest
     let decl := path.head!
@@ -42,4 +44,4 @@ run_cmd do
     if let some value := info.value? (allowOpaque := true) then deps := deps ++ value.getUsedConstants
     if let .inductInfo ind := info then deps := deps ++ ind.ctors.toArray
     pending := deps.toList.map (· :: path) ++ pending
-  logInfo "Audited primitive dependencies of all four native transaction theorems"
+  logInfo "Audited primitive dependencies of the native transaction theorems"

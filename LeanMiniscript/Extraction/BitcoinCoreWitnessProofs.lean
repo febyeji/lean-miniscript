@@ -114,10 +114,11 @@ theorem executeCoreWitnessScript_of_dissatisfaction
     else .error (CoreVerificationError.script .evalFalse)) = .error (.script .evalFalse)
   simp [truth]
 
-private theorem commitment_shape {output script control : ByteArray}
+theorem taprootCommitment_shape {output script control : ByteArray}
     {commitment : TaprootCommitment}
     (verified : verifyTaprootControlBlock output script control = .ok commitment) :
-    output.size = 32 ∧ control[0]! &&& 0xfe = commitment.leafVersion := by
+    output.size = 32 ∧ control[0]! &&& 0xfe = commitment.leafVersion ∧
+      commitment.leafHash = tapleafHash script commitment.leafVersion := by
   unfold verifyTaprootControlBlock at verified
   cases parsed : parseTaprootControlBlock control with
   | error error => simp [parsed, bind, Except.bind] at verified
@@ -136,14 +137,14 @@ private theorem commitment_shape {output script control : ByteArray}
             · cases verified
             · simp only [pure, Except.pure, Except.ok.injEq] at verified
               subst commitment
-              exact ⟨by omega, rfl⟩
+              exact ⟨by omega, rfl, rfl⟩
 
 /-- A committed version-0xc0 control block cannot be removed as an annex. -/
 theorem taprootCommitment_not_annex {output script control root : ByteArray}
     (verified : verifyTaprootControlBlock output script control =
       .ok { leafVersion := 0xc0, leafHash := tapleafHash script 0xc0, merkleRoot := root }) :
     output.size = 32 ∧ (control[0]! == 0x50) = false := by
-  obtain ⟨size, version⟩ := commitment_shape verified
+  obtain ⟨size, version, _⟩ := taprootCommitment_shape verified
   refine ⟨size, ?_⟩
   apply beq_eq_false_iff_ne.mpr
   intro annex
