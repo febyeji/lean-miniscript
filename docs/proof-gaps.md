@@ -624,6 +624,15 @@ signature for either child must use both dissatisfactions. The same recovery
 interface covers numeric timelocks, hash openings and `n:` normalization.
 [Numeric operand recovery](../LeanMiniscript/Extraction/LegacyNumericRecoveryProofs.lean).
 
+For B-, V- and K-valued `andor`, `BranchEvidence.andor` recovers the
+selected arm's competing row from the guard and arm evidence. A checked
+arm key identifies the generated branch. Otherwise a guard signature or
+an unsigned candidate resolves the choice. On an expressive false row
+with signatures excluded, the true-guard route would require a signature
+from the guard's satisfaction or the then arm's forced dissatisfaction.
+This leaves the two generated dissatisfactions on the else route.
+[Conditional row agreement](../LeanMiniscript/Extraction/LegacyAndorRecoveryProofs.lean).
+
 For `andor`, `or_c` and `or_d`, the BASE segment proofs route a guard
 result through the actual NOTIF, IFDUP, ELSE and ENDIF instructions. Both
 arms of `andor` have exact operation counts. A skipped compiled child
@@ -802,8 +811,8 @@ the slot and role checks used by `transaction_unique`.
    for signed and unsigned paths, and `Recovers.compoundKey` follows any
    permitted K tree given recovery for its V and B guards. Short-circuit
    choices and BOOLOR compose when the children identify their observed
-   rows. Extend B/V-valued `andor` to both branch outcomes and handle false
-   compound rows whose arguments are fixed only after signature exclusion.
+   rows. Instantiate the conditional row rule throughout the typed induction,
+   including the forced-dissatisfaction evidence for its children.
    In particular, a false hash lock can consume many nonpreimages. Its
    execution alone cannot identify the bytes of a generated dissatisfaction.
    The current run also requires zero signature deletions for the empty
