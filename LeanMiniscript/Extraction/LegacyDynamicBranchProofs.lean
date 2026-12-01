@@ -1,4 +1,5 @@
 import LeanMiniscript.Extraction.LegacyGeneratedArityProofs
+import LeanMiniscript.Extraction.LegacyAtomicFrameProofs
 import LeanMiniscript.Extraction.LegacyMultiObligationProofs
 import LeanMiniscript.Properties.ResourcePathBoundsProofs
 
@@ -197,9 +198,14 @@ theorem DynamicRows.boolean {t root x y} {s : Spend t root} (either : Bool)
     exact ⟨by omega, finish.weakenPeak (by simp; omega)⟩
 
 mutual
-/-- Nested BASE branches whose B and V leaves may use CHECKSIG or
-CHECKMULTISIG. Each node keeps the enclosing spend's signing script. -/
+/-- Generated B and V branches execute under the enclosing spend's signing script. -/
 inductive SignatureBranch : CoreFragment → Bool → Prop where
+  | zero : SignatureBranch .zero true
+  | one : SignatureBranch .one true
+  | hash (l : HashLock) : SignatureBranch l.fragment true
+  | verifyHash (l : HashLock) : SignatureBranch (.v l.fragment) false
+  | pkh (k : PubKey) : SignatureBranch (.c (.pk_h k)) true
+  | verifyPkh (k : PubKey) : SignatureBranch (.v (.c (.pk_h k))) false
   | pk (k : PubKey) : SignatureBranch (.c (.pk_k k)) true
   | verifyPk (k : PubKey) : SignatureBranch (.v (.c (.pk_k k))) false
   | multi (k : Nat) (keys : List PubKey) : SignatureBranch (.multi k keys) true
@@ -236,8 +242,15 @@ theorem SignatureWBranch.swapOfType {x ty} (child : SignatureBranch x true)
 mutual
 theorem signatureBranch_rows {t root f r} (s : Spend t root) (run : Run s) (tree : SignatureBranch f r)
     (allowed : fragmentAllowed f = true) (keys : ∀ k ∈ f.keys, k ∈ root.keys)
+    (locks : ∀ l ∈ f.hashLocks, l ∈ root.hashLocks)
     (member : ∀ e ∈ compileConcrete f, e ∈ compileConcrete root) : DynamicRows s f r := by
   cases tree with
+  | zero => exact DynamicRows.constant s false
+  | one => exact DynamicRows.constant s true
+  | hash l => exact DynamicRows.hashLock s run l allowed (locks l (by cases l <;> exact .head _)) false
+  | verifyHash l => exact DynamicRows.hashLock s run l allowed (locks l (by cases l <;> exact .head _)) true
+  | pkh k => exact DynamicRows.pkh s run k (keys k (.head _)) false
+  | verifyPkh k => exact DynamicRows.pkh s run k (keys k (.head _)) true
   | pk k => exact DynamicRows.pk s run k (keys k (.head _)) allowed false
   | verifyPk k => exact DynamicRows.pk s run k (keys k (.head _)) allowed true
   | multi k ks => exact DynamicRows.multi s run allowed keys false
@@ -251,6 +264,7 @@ theorem signatureBranch_rows {t root f r} (s : Spend t root) (run : Run s) (tree
     all_goals intro item mem
     all_goals first
       | apply keys item; simp [CoreFragment.keys, mem]
+      | apply locks item; simp [CoreFragment.hashLocks, mem]
       | apply member item; simp only [compileConcrete] at mem; simp [compileConcrete, compileWithKeyHash, mem]
   | andor guard left right =>
     obtain ⟨axy, az⟩ := Bool.and_eq_true_iff.mp allowed
@@ -261,15 +275,18 @@ theorem signatureBranch_rows {t root f r} (s : Spend t root) (run : Run s) (tree
     all_goals intro item mem
     all_goals first
       | apply keys item; simp [CoreFragment.keys, mem]
+      | apply locks item; simp [CoreFragment.hashLocks, mem]
       | apply member item; simp only [compileConcrete] at mem; simp [compileConcrete, compileWithKeyHash, mem]
   | @thresh k x xs head rest =>
     obtain ⟨ax, axs⟩ := Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp allowed).2
     apply DynamicRows.threshold allowed
     · exact signatureBranch_rows s run head ax
-        (fun j m => keys j (List.mem_append_left _ m)) (fun e m => member e (thresholdChildMem (.head _) e m))
+        (fun j m => keys j (List.mem_append_left _ m)) (fun l m => locks l (List.mem_append_left _ m))
+        (fun e m => member e (thresholdChildMem (.head _) e m))
     · intro y m
       exact signatureWBranch_rows s run (rest y m) (permittedMember axs y m)
         (fun j h => keys j (TapscriptWitness.threshold_keys_member (List.mem_cons_of_mem x m) j h))
+        (fun l h => locks l (TapscriptWitness.threshold_locks_member (List.mem_cons_of_mem x m) l h))
         (fun e h => member e (thresholdChildMem (List.mem_cons_of_mem x m) e h))
 termination_by sizeOf f
 decreasing_by
@@ -280,11 +297,12 @@ decreasing_by
 
 theorem signatureWBranch_rows {t root f} (s : Spend t root) (run : Run s) (tree : SignatureWBranch f)
     (allowed : fragmentAllowed f = true) (keys : ∀ k ∈ f.keys, k ∈ root.keys)
+    (locks : ∀ l ∈ f.hashLocks, l ∈ root.hashLocks)
     (member : ∀ e ∈ compileConcrete f, e ∈ compileConcrete root) : DynamicWRows s f := by
   cases tree with
   | alt child | swap child _ =>
     first | apply DynamicWRows.alt | apply DynamicWRows.swap
-    · apply signatureBranch_rows s run child allowed keys
+    · apply signatureBranch_rows s run child allowed keys locks
       intro e h
       apply member
       simp only [compileConcrete] at h
@@ -297,7 +315,7 @@ end
 theorem signatureBranch_claims {t f} (s : Spend t f) (run : Run s) (key : CoreKeyPathChecker)
     (tree : SignatureBranch f true) :
     Claim s key .satisfaction ∧ Claim s key .dissatisfaction ∧ Claim s key .resourceLimits := by
-  have rows := signatureBranch_rows s run tree s.compiled.allowed (fun _ h => h) (fun _ h => h)
+  have rows := signatureBranch_rows s run tree s.compiled.allowed (fun _ h => h) (fun _ h => h) (fun _ h => h)
   have verdict := DynamicRows.verdict s run key rows
   refine ⟨fun _ fr gen => verdict true fr (satisfyFinal_some_satisfy gen), fun _ fr gen => verdict false fr gen, ?_⟩
   intro args fr generated e failed

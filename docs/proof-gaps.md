@@ -540,6 +540,15 @@ At a threshold the same selected child advances the OP_ADD total and
 the compiler's count-indexed maximum key charge.
 [Dynamic branch costs](../LeanMiniscript/Extraction/LegacyDynamicBranchProofs.lean).
 
+The same branch induction accepts constants, PKH and the SHA256, HASH256,
+RIPEMD160 and HASH160 locks. PKH keeps the revealed key above the
+signature while checking its HASH160, then checks the signature against
+the enclosing scriptCode. A selected hash opening passes the 32-byte
+size check and the digest comparison in four charged operations, including
+the fused VERIFY form. A hash lock's dissatisfaction is DONTUSE. These
+leaves can occur inside the mixed branches and thresholds on either target.
+[Atomic BASE frames](../LeanMiniscript/Extraction/LegacyAtomicFrameProofs.lean).
+
 Across the checked legacy profile, every usable generated row consumes
 zero arguments when its type has the `z` modifier and exactly one when
 it has `o`. The result holds for both projections and every environment.
