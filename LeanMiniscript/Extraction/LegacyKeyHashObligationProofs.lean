@@ -1,4 +1,5 @@
 import LeanMiniscript.Extraction.LegacyKeyHashSpendProofs
+import LeanMiniscript.Extraction.LegacySignatureRecoveryProofs
 import LeanMiniscript.Script.DerPolicyProofs
 
 namespace LeanMiniscript.Miniscript.Legacy
@@ -62,29 +63,6 @@ theorem pkhResourceLimits (t : Target) : Obligation .pkh t .resourceLimits := by
     cases failed
     rfl
 
-/-- An admissible SEC key cannot double as a strict DER signature. -/
-private theorem sec_not_signature {k : PubKey} {t} (c : Compiled t (.c (.pk_h k)))
-    {f : ScriptFlags} (strict : f.strictEncoding = true) :
-    checkSigEncodingFor f .base k.bytes k.bytes ≠ .ok () := by
-  have valid : KeyEncoding.validatePublicKey k.bytes = true := c.allowed
-  have shape : (k.bytes.size = 33 ∧ (k.bytes[0]! = 2 ∨ k.bytes[0]! = 3)) ∨
-      (k.bytes.size = 65 ∧ k.bytes[0]! = 4) := by
-    unfold KeyEncoding.validatePublicKey at valid
-    split at valid
-    · rename_i test
-      left; simpa only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] using test
-    · split at valid
-      · rename_i test
-        right; simpa only [Bool.and_eq_true, beq_iff_eq] using test
-      · contradiction
-  have ne : k.bytes.size ≠ 0 := by rcases shape with h | h <;> omega
-  have bad : isValidSignatureEncoding k.bytes = false := by
-    apply Bool.eq_false_iff.mpr
-    intro h
-    have tag := ((DerPolicy.strict_iff _).mp h).2.2.1
-    rcases shape with ⟨_, h|h⟩ | ⟨_,h⟩ <;> rw [h] at tag <;> contradiction
-  simp [checkSigEncodingFor, checkECDSAEncoding, checkSignatureEncoding, ne, strict, bad, bind, Except.bind]
-
 theorem pkhStandardCanonicalNonMalleability (t : Target) : Obligation .pkh t .standardCanonicalNonMalleability := by
   rintro _ ⟨k, rfl⟩ s run key args other _ frame _ policy generated reuse accepted
   rw [verdict s run key other frame, execute_pkh] at accepted
@@ -111,24 +89,18 @@ theorem pkhStandardCanonicalNonMalleability (t : Target) : Obligation .pkh t .st
         cases value with
         | false => simp [checked, Except.bind, stackVerdict, requireTruthy, truth, bind] at accepted
         | true =>
-          obtain ⟨guard, enc, valid⟩ := (pk_transaction_iff ..).mp checked
-          rw [LegacyDeletion.unchanged_of_zero _ _ (guard policy.constScriptCode)] at valid
           have memSig : sig ∈ other := List.mem_reverse.mp (by rw [rev]; simp)
-          have disclosed := reuse.signature sig memSig k (keyMem k) valid
-          have notKey : sig ≠ k.bytes := fun eq => sec_not_signature s.compiled policy.strictEnc (eq ▸ enc)
-          rw [finalPKH] at generated
-          cases chosen : s.env.signatureFor k with
-          | none => simp [chosen] at generated
-          | some published =>
-            simp [chosen] at generated
-            subst args
-            simp [notKey] at disclosed
-            have empty : extra = [] := by
-              cases extra with
-              | nil => rfl
-              | cons x xs =>
-                simp [checked, Except.bind, stackVerdict, requireTruthy, truth, policy.cleanStack, bind,
-                  throw, throwThe, MonadExceptOf.throw] at accepted
-            exact congrArg s.scriptSig (by simpa [disclosed, empty] using congrArg List.reverse rev)
+          have chosen : s.env.signatureFor k = some sig :=
+            (competing_pk_check_iff run generated reuse policy.strictEnc policy.constScriptCode
+              policy.nullFail memSig (keyMem k) true).mp checked
+          have published : args = [sig, k.bytes] := by simpa [finalPKH, chosen, eq_comm] using generated
+          subst args
+          have empty : extra = [] := by
+            cases extra with
+            | nil => rfl
+            | cons x xs =>
+              simp [checked, Except.bind, stackVerdict, requireTruthy, truth, policy.cleanStack, bind,
+                throw, throwThe, MonadExceptOf.throw] at accepted
+          exact congrArg s.scriptSig (by simpa [empty] using congrArg List.reverse rev)
 
 end LeanMiniscript.Miniscript.Legacy

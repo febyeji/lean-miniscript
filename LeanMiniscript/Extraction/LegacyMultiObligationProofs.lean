@@ -1,4 +1,5 @@
 import LeanMiniscript.Extraction.LegacyMultiSpendProofs
+import LeanMiniscript.Extraction.LegacySignatureRecoveryProofs
 
 namespace LeanMiniscript.Miniscript.Legacy
 
@@ -207,7 +208,8 @@ private theorem unchanged {sigs : Stack} {b : ByteArray} (zero : (removeSignatur
 open P2WSHNonMalleabilityInversion in
 private theorem usedFrame {P : StackElement → PubKey → Prop} {f : ScriptFlags} {ctx : TxContext}
     (v : StackElement → StackElement → ByteArray → Bool) (keys : List PubKey) (ss : Stack)
-    (pair : ∀ s ∈ ss, ∀ k ∈ keys, v s k.bytes ctx.sigHash = true → P s k)
+    (pair : ∀ s ∈ ss, ∀ k ∈ keys, checkSigEncodingFor f ctx.sigVersion s k.bytes = .ok () →
+      v s k.bytes ctx.sigHash = true → P s k)
     (matched : checkMultiSigFor v f ctx ss (keys.map PubKey.bytes) = .ok true) :
     ∃ used, used.Sublist keys ∧ SignatureFrame P ss used := by
   induction keys generalizing ss with
@@ -232,7 +234,26 @@ private theorem usedFrame {P : StackElement → PubKey → Prop} {f : ScriptFlag
           split at matched
           · contradiction
           · obtain ⟨used, sub, fr⟩ := ih _ (fun s hs j hj => pair s (.tail _ hs) j (.tail _ hj)) matched
-            exact ⟨k :: used, sub.cons_cons _, .cons (pair _ (.head _) _ (.head _) ok) fr⟩
+            exact ⟨k :: used, sub.cons_cons _, .cons (pair _ (.head _) _ (.head _) encoded ok) fr⟩
+
+open P2WSHNonMalleabilityInversion in
+/-- A successfully matched BASE multisig child consumes signatures in
+key order. Each slot is the environment lookup for a key of this child,
+under the enclosing spend's transaction scriptCode and disclosure premises. -/
+theorem competing_multisig_frame {t root} {s : Spend t root} (run : Run s) {args other}
+    (generated : satisfyFinal root s.env = some args) (reuse : Reuse s args other)
+    (strict : s.flags.script.strictEncoding = true) {sigs : Stack} {keys : List PubKey}
+    (observed : ∀ sig ∈ sigs, sig ∈ other) (members : ∀ k ∈ keys, k ∈ root.keys)
+    (matched : checkMultiSigFor (s.oracles .base s.compiled.bytes).checkSig s.flags.script s.context
+      sigs (keys.map PubKey.bytes) = .ok true) :
+    ∃ used, used.Sublist keys ∧ SignatureFrame (fun sig k => s.env.signatureFor k = some sig) sigs used := by
+  apply usedFrame _ keys sigs ?_ matched
+  intro sig hs k hk encoded checked
+  have valid := (EcdsaTransaction.check_iff ..).mp checked
+  have disclosed := reuse.signature sig (observed sig hs) k (members k hk) valid
+  have material := TapscriptWitness.satisfy_material (satisfyFinal_some_satisfy generated) sig disclosed
+  exact (checked_source_signature run reuse strict (observed sig hs) (members k hk)
+    (fun _ h => h) (fun _ h => h) material encoded valid).2
 
 private theorem invert {t k keys} (s : Spend t (.multi k keys)) (run : Run s)
     (key : CoreKeyPathChecker) (args : Witness) (fr : s.Framed args) (policy : StandardCanonical s args)
@@ -304,6 +325,7 @@ theorem multiStandardCanonicalNonMalleability (t : Target) : Obligation .multi t
   obtain ⟨inner, published, count', ordered⟩ := chosen (satisfyFinal_some_satisfy sat)
   obtain ⟨selected, sub, selectedFrame⟩ := ordered_frame ordered
   have lookup (sig) (hs : sig ∈ ss) (j) (hj : j ∈ keys.reverse)
+      (_encoded : checkSigEncodingFor s.flags.script .base sig j.bytes = .ok ())
       (ok : (s.oracles .base s.compiled.bytes).checkSig sig j.bytes s.context.sigHash = true) :
       s.env.signatureFor j = some sig ∧ j ∈ selected := by
     have valid := (EcdsaTransaction.check_iff ..).mp ok
