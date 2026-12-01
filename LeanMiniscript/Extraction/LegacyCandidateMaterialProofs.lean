@@ -1,5 +1,6 @@
 import LeanMiniscript.Extraction.LegacyCompiledFragmentProofs
 import LeanMiniscript.Extraction.LegacySpendObligations
+import LeanMiniscript.Extraction.GeneratorEnvironmentProofs
 import LeanMiniscript.Miniscript.SatisfactionAvailabilityProofs
 
 namespace LeanMiniscript.Miniscript.Legacy
@@ -69,73 +70,11 @@ theorem defaultsOK_of_run {t f} (s : Spend t f) (run : Run s) : s.defaultsOK = t
   simp only [Spend.defaultsOK, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, okUnit, Bool.not_eq_true']
   exact ⟨⟨congrArg Prod.snd (run.scriptCode _ (.inl rfl)), run.emptyEncoding⟩, run.nonpreimages⟩
 
-private theorem childLists (xs : List CoreFragment) : CoreFragment.keysList xs = xs.flatMap CoreFragment.keys ∧
-    CoreFragment.hashLocksList xs = xs.flatMap CoreFragment.hashLocks := by
-  induction xs with
-  | nil => exact ⟨rfl,rfl⟩
-  | cons x xs ih => simp [CoreFragment.keysList, CoreFragment.hashLocksList, ih.1, ih.2]
-
-private theorem candidateEq (a b : SatEnv) (f : CoreFragment) (tx : a.txCtx = b.txCtx)
-    (keys : ∀ k ∈ f.keys, a.signatureFor k = b.signatureFor k)
-    (locks : ∀ l ∈ f.hashLocks, a.preimageFor l = b.preimageFor l ∧ a.nonPreimageFor l = b.nonPreimageFor l) :
-    satisfactionCandidates f a = satisfactionCandidates f b := by
-  cases f with
-  | zero | one => rfl
-  | pk_k k | pk_h k => simp [satisfactionCandidates, keyCandidates, keys k (by simp [CoreFragment.keys])]
-  | after n | older n => simp [satisfactionCandidates, tx]
-  | hash256 h | sha256 h | hash160 h | ripemd160 h =>
-    obtain ⟨same, other⟩ := locks _ (.head _)
-    simp [satisfactionCandidates, hashCandidates, same, other]
-  | multi k ks =>
-    have same : ks.map (legacyMultiKeyChoice · a) = ks.map (legacyMultiKeyChoice · b) := by
-      apply List.map_congr_left
-      intro key mem
-      simp [legacyMultiKeyChoice, keys key mem]
-    simp [satisfactionCandidates, legacyMultiCandidates, same]
-  | multi_a k ks =>
-    have same : ks.map (multiAKeyChoice · a) = ks.map (multiAKeyChoice · b) := by
-      apply List.map_congr_left
-      intro key mem
-      simp [multiAKeyChoice, keys key mem]
-    simp [satisfactionCandidates, multiACandidates, same]
-  | a x | s x | c x | d x | v x | j x | n x =>
-    simp only [satisfactionCandidates, candidateEq a b x tx keys locks]
-  | and_v x y | and_b x y | or_b x y | or_c x y | or_d x y | or_i x y =>
-    have xEq := candidateEq a b x tx (fun k m => keys k (by simp [CoreFragment.keys, m]))
-      (fun l m => locks l (by simp [CoreFragment.hashLocks, m]))
-    have yEq := candidateEq a b y tx (fun k m => keys k (by simp [CoreFragment.keys, m]))
-      (fun l m => locks l (by simp [CoreFragment.hashLocks, m]))
-    simp only [satisfactionCandidates, xEq, yEq]
-  | andor x y z =>
-    have xEq := candidateEq a b x tx (fun k m => keys k (by simp [CoreFragment.keys, m]))
-      (fun l m => locks l (by simp [CoreFragment.hashLocks, m]))
-    have yEq := candidateEq a b y tx (fun k m => keys k (by simp [CoreFragment.keys, m]))
-      (fun l m => locks l (by simp [CoreFragment.hashLocks, m]))
-    have zEq := candidateEq a b z tx (fun k m => keys k (by simp [CoreFragment.keys, m]))
-      (fun l m => locks l (by simp [CoreFragment.hashLocks, m]))
-    simp only [satisfactionCandidates, xEq, yEq, zEq]
-  | thresh k xs =>
-    have same : xs.map (satisfactionCandidates · a) = xs.map (satisfactionCandidates · b) := by
-      apply List.map_congr_left
-      intro x mem
-      apply candidateEq a b x tx
-      · intro j h
-        exact keys j (by rw [CoreFragment.keys, (childLists xs).1]; exact List.mem_flatMap.mpr ⟨x,mem,h⟩)
-      · intro l h
-        exact locks l (by rw [CoreFragment.hashLocks, (childLists xs).2]; exact List.mem_flatMap.mpr ⟨x,mem,h⟩)
-    simp only [satisfactionCandidates, satisfactionCandidatesList_eq_map, same]
-termination_by sizeOf f
-decreasing_by
-  all_goals subst_vars
-  all_goals try have small := List.sizeOf_lt_of_mem (by assumption : _ ∈ _)
-  all_goals simp_wf
-  all_goals omega
-
 /-- Screening preserves the full pair of candidates, including the witness
 bytes, flags and selected threshold rows, for an existing valid run. -/
 theorem checked_candidates {t f} (s : Spend t f) (run : Run s) :
     satisfactionCandidates f s.checkedEnv = satisfactionCandidates f s.env := by
-  apply candidateEq _ _ _ run.transaction.symm
+  apply GeneratorEnvironment.candidates_congr _ _ _ run.transaction.symm
   · intro k mem
     cases sel : s.env.signatureFor k with
     | none => simp [Spend.checkedEnv, sel]
