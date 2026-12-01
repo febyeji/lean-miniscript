@@ -901,16 +901,29 @@ theorems cover the byte counts and compilation examples above.
 [bare context](https://github.com/rust-bitcoin/rust-miniscript/blob/adf262b349c2837d6e3368c3e057568710c442c8/src/miniscript/context.rs#L746-L847),
 [Lean compiler domain](../LeanMiniscript/Miniscript/LegacyContextProofs.lean).
 
+### OP_SHA1
+
+`SHA1.Fips.compress_eq` relates the executable compressor to the
+five-word feed-forward after 80 FIPS rounds. Its schedule proof relates
+each array entry to the independent recurrence on earlier word indices.
+`hash_eq` proves that hashing a byte array produces the big-endian digest
+of the padded block sequence, and `digest_size` proves its width is 20
+bytes. FIPS specifies messages shorter than 2⁶⁴ bits. The Lean padding
+encodes the low 64 bits of the length. `evaluate_sha1_fips` gives the
+active opcode's stack result for any nonempty input stack and continuation.
+[SHA-1 proofs](../LeanMiniscript/Bitcoin/Sha1Proofs.lean),
+[opcode theorem](../LeanMiniscript/Extraction/BitcoinCoreExecutionProofs.lean),
+[FIPS 180-4, §§4–6.1](https://doi.org/10.6028/NIST.FIPS.180-4).
+
 ## Next proof steps
 
 The general per-input equality compares two Lean programs. The independent
 boundary judgment assumes Core-admissible flags and composes the GetOp,
 script execution, control-block and key-path interfaces. Translation of
 the pinned C++ program itself and the provenance of supplied prevouts are
-separate trust boundaries. OP_SHA1 calls the same pure function on both sides.
-Its vectors exercise that function, and an independent SHA-1 compression
-and digest proof would strengthen this primitive beyond raw/typed agreement.
-[SHA-1 implementation](../LeanMiniscript/Bitcoin/SHA1.lean).
+separate trust boundaries. Native compiled Tapscript uniqueness fixes the
+annex-free script and control-block suffix. The cryptographic disclosure
+and binding assumptions describe the permitted competing witnesses.
 
 **Outside per-input VerifyScript (rank 10).** Transaction and block sigop
 cost aggregates scriptPubKey, redeem-script and witness-program counts

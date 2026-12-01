@@ -5,10 +5,12 @@ namespace LeanMiniscript.Bitcoin.SHA1
 /-! Executable SHA-1 for Bitcoin's OP_SHA1. Compression and padding follow
 FIPS 180-4 and the pinned Core `src/crypto/sha1.cpp` implementation. -/
 
-private def initial : Array UInt32 :=
+/-- Initial five chaining words in big-endian digest order. -/
+def initial : Array UInt32 :=
   #[0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0]
 
-private def compress (state : Array UInt32) (bytes : ByteArray) (offset : Nat) :
+/-- Compress the 64-byte block at the given offset into five chaining words. -/
+def compress (state : Array UInt32) (bytes : ByteArray) (offset : Nat) :
     Array UInt32 := Id.run do
   let mut schedule : Array UInt32 := Array.replicate 80 0
   for i in [0:16] do
