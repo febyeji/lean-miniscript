@@ -569,6 +569,15 @@ block agrees with the count-zero dissatisfaction. Both W wrappers preserve
 these properties.
 [Nested threshold recovery](../LeanMiniscript/Extraction/LegacyNestedThresholdRecoveryProofs.lean).
 
+`compound_checksig_input` traces every permitted K expression through its
+verified guards and the executed arms of `andor`. At the PK or PKH leaf it
+recovers the key, the competing signature slot and the stack suffix.
+`checked_andor_arm` uses a successful check for an arm's key to recover the
+generator's choice. `compound_key_p2sh_unique` proves scriptSig equality for
+these trees when conditions are PK, PKH or multisig and the verified guards
+are nested conjunctions, including hash locks and timelocks.
+[Compound key recovery](../LeanMiniscript/Extraction/LegacyCompoundKeyRecoveryProofs.lean).
+
 For `andor`, `or_c` and `or_d`, the BASE segment proofs route a guard
 result through the actual NOTIF, IFDUP, ELSE and ENDIF instructions. Both
 arms of `andor` have exact operation counts. A skipped compiled child
