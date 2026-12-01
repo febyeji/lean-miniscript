@@ -588,6 +588,15 @@ and multisig children. `guarded_threshold_p2sh_unique` and
 for those families.
 [Signature-free guard recovery](../LeanMiniscript/Extraction/LegacyUnsignedGuardRecoveryProofs.lean).
 
+`mixed_nested_threshold_p2sh_unique` allows those unsigned conditions
+under either W wrapper and at any depth permitted by the type and
+malleability rules. For a true subthreshold, each true child contributes
+either a checked signature or an unsigned satisfaction that the generator
+must select. The final count fixes all other positions. An expressive false
+subthreshold requires every child's satisfaction to be signed, so excluding
+signatures for that subtree forces its count to zero.
+[Nested threshold recovery](../LeanMiniscript/Extraction/LegacyNestedThresholdRecoveryProofs.lean).
+
 For `andor`, `or_c` and `or_d`, the BASE segment proofs route a guard
 result through the actual NOTIF, IFDUP, ELSE and ENDIF instructions. Both
 arms of `andor` have exact operation counts. A skipped compiled child
@@ -762,10 +771,12 @@ the slot and role checks used by `transaction_unique`.
    vector, `evaluate_append_success` and `evaluate_conditional` expose the
    child executions. Use the isolated argument of a typed `s:` to
    identify the consumed arguments on false rows and on each selected
-   disjunction arm. Extend the child recovery used by `Recovers.threshold`
-   to compound children with unsigned paths. Nested thresholds of signature
-   leaves already recover both outcomes. The general execution trace supplies
-   argument blocks, truth bits and count.
+   disjunction arm. `ClassifiesB.threshold` now composes child agreements
+   for signed and unsigned paths, and `Recovers.compoundKey` follows any
+   permitted K tree given recovery for its V and B guards. Extend the child
+   proofs to every admissible Boolean and conditional composition. A false
+   hash lock can consume many nonpreimages. Its execution alone cannot identify
+   the bytes of a generated dissatisfaction.
    The current run also requires zero signature deletions for the empty
    vector and every supplied signature. In particular an OP_0 at an opcode
    boundary can rule out such a run even when CONST_SCRIPTCODE is off.
