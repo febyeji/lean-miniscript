@@ -262,6 +262,23 @@ and the 32 PSBT CLI cases are executable regression checks.
    [Order and signature equations](../LeanMiniscript/Bitcoin/Secp256k1SubgroupProofs.lean),
    [transaction checker specializations](../LeanMiniscript/Extraction/GroupSignatureProofs.lean).
 
+## Round 7
+
+1. **Independent per-input boundary (rank 7).** `core_decides` and
+   `typed_decides` characterize every first-error verdict on Core-admissible
+   flags. The decision tree reads a complete push-only GetOp sequence, the
+   23-byte P2SH template, the BIP141 version and length, and the exact
+   scriptSig push for a wrapped program. Witness rules cover both v0 widths,
+   native and wrapped v1, the native anchor, future programs, annexes, leaf
+   versions, OP_SUCCESS and the witness stack limits. P2WSH commitment uses
+   the independently specified SHA256 digest. `native_decides` includes
+   output-shape and signing-context errors. GetOp, EvalScript, Taproot
+   control-block verification and the key-path checker are the component
+   interfaces of these rules.
+   [Byte predicates](../LeanMiniscript/Extraction/BoundaryByteProofs.lean),
+   [witness rules](../LeanMiniscript/Extraction/WitnessProgramJudgment.lean),
+   [boundary judgments](../LeanMiniscript/Extraction/IndependentBoundaryProofs.lean).
+
 ## Next proof steps
 
 1. **Compiled transaction witness material (rank 8, large).** Specialize
@@ -282,8 +299,3 @@ and the 32 PSBT CLI cases are executable regression checks.
    in scriptPubKeys, redeem scripts and witness programs. Lift those
    counts to transactions and blocks for a scope beyond per-input
    VerifyScript.
-
-Rank 7's first-error decision relation is proved on Core-admissible flags.
-It shares the byte recognizers and witness-program verifier with the Core
-translation. Independently specifying these shared premises would extend
-the boundary comparison. [Boundary proof](../LeanMiniscript/Extraction/VerifyScriptBoundaryProofs.lean).
