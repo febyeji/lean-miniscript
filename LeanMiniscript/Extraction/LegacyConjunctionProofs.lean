@@ -149,6 +149,28 @@ private theorem shortKey (k : PubKey) (ok : KeyEncoding.validatePublicKey k.byte
   have h := compiled_push_bound (f := .c (.pk_k k)) ok (.pushData k.bytes) (by simp [compileConcrete, compileWithKeyHash])
   exact Nat.le_trans h (by decide : 65 ≤ 520)
 
+/-- A PK child in its parent's BASE script accepts an arbitrary stack. The
+two bounds cover its key push and its single charged CHECKSIG. -/
+theorem pk_segment_result {t root} (s : Spend t root) (k : PubKey)
+    (allowed : KeyEncoding.validatePublicKey k.bytes = true) (stack : Stack) (op : Nat)
+    (room : stack.length + 1 ≤ 1000) (budget : op + 1 ≤ 201) :
+    runSegment ⟨s.oracles .base, s.compiled.bytes⟩ s.flags.script s.context
+      (compileConcrete (.c (.pk_k k)))
+      {stack, altStack := [], weight := 0, operationCount := op} =
+      (match stack with
+      | [] => .error (.script .stackUnderflow)
+      | sig :: tail => match pkCheck s.flags.script s.context s.oracles s.compiled.bytes sig k.bytes with
+        | .error e => .error (.script e)
+        | .ok value => .ok {stack := boolToElement value :: tail, altStack := [], weight := 0,
+                            operationCount := op + 1}) := by
+  rw [show compileConcrete (.c (.pk_k k)) = keyStep false k from rfl]
+  change runSegment _ _ _ _ (initial stack op) = _
+  rw [stepResult s false k (shortKey k allowed), if_neg (Nat.not_lt.mpr room), if_neg (Nat.not_lt.mpr budget)]
+  cases stack with
+  | nil => rfl
+  | cons sig tail =>
+    cases pkCheck s.flags.script s.context s.oracles s.compiled.bytes sig k.bytes <;> rfl
+
 /-- Execute a generated PK child against its enclosing BASE scriptCode, with
 the remaining arguments below its signature and the parent's operation count. -/
 theorem generated_pk_segment {t root} (s : Spend t root) (run : Run s) (k : PubKey)

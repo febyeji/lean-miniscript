@@ -108,8 +108,13 @@ def keyConjunction : List PubKey → PubKey → CoreFragment
   | [], last => .c (.pk_k last)
   | k :: ks, last => .and_v (.v (.c (.pk_k k))) (keyConjunction ks last)
 
+/-- A threshold of CHECKSIG children. Each W child swaps its signature
+above the running total before checking it. -/
+def keyThreshold (k : Nat) (first : PubKey) (rest : List PubKey) : CoreFragment :=
+  .thresh k (.c (.pk_k first) :: rest.map fun j => .s (.c (.pk_k j)))
+
 inductive Scope where
-  | whole | pk | pkh | multi | conjunction
+  | whole | pk | pkh | multi | conjunction | threshold
   deriving DecidableEq, Repr
 
 def Scope.includes : Scope → CoreFragment → Prop
@@ -118,6 +123,7 @@ def Scope.includes : Scope → CoreFragment → Prop
   | .pkh, root => ∃ k, root = .c (.pk_h k)
   | .multi, root => ∃ k keys, root = .multi k keys
   | .conjunction, root => ∃ keys last, root = keyConjunction keys last
+  | .threshold, root => ∃ k first ks, root = keyThreshold k first ks
 
 def Obligation (scope : Scope) (target : Target) (property : Property) : Prop :=
   ∀ root, scope.includes root → ∀ (s : Spend target root), Run s → ∀ key, Claim s key property
