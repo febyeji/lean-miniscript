@@ -549,6 +549,16 @@ A compound child may have several possible false paths. Its competing
 arguments still need to be related to the generator's choice.
 [Competing threshold rows](../LeanMiniscript/Extraction/LegacyThresholdRowRecoveryProofs.lean).
 
+For any admitted threshold, `p2sh_threshold_competing_execution` derives
+the actual argument blocks in wire order and exactly k true child results
+from the framed competitor's accepted verdict and standard flags. Its
+trace records each W execution at the incoming partial sum with the two
+operands in their actual order. The concrete typed induction covers compound
+B, V, K and W fragments and proves that unit outputs are encoded Booleans.
+Matching an observed block to its generator projection still needs the
+child's material and malleability properties.
+[Typed competing executions](../LeanMiniscript/Extraction/LegacyTypedCompetingProofs.lean).
+
 For `andor`, `or_c` and `or_d`, the BASE segment proofs route a guard
 result through the actual NOTIF, IFDUP, ELSE and ENDIF instructions. Both
 arms of `andor` have exact operation counts. A skipped compiled child
@@ -724,7 +734,8 @@ the slot and role checks used by `transaction_unique`.
    child executions. Use the isolated argument of a typed `s:` to
    identify the consumed arguments on false rows and on each selected
    disjunction arm. Extend the child recovery used by `Recovers.threshold`
-   to compound children, including nested false thresholds.
+   to compound children, including nested false thresholds. The execution
+   trace already supplies their argument blocks, truth bits and count.
    The current run also requires zero signature deletions for the empty
    vector and every supplied signature. In particular an OP_0 at an opcode
    boundary can rule out such a run even when CONST_SCRIPTCODE is off.
