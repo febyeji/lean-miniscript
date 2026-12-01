@@ -130,12 +130,14 @@ theorem generated_multi_frame {t root k keys} (s : Spend t root) (run : Run s)
     obtain ⟨inner, rfl, count, rel⟩ := chosen gen
     refine ⟨by simp [count], ?_⟩
     simp only [List.reverse_cons, List.reverse_reverse]
-    apply BaseFrame.multi s allowed inner count true verify verified
-    · apply clean_many
+    have clean : removeSignatures s.compiled.bytes inner = (s.compiled.bytes, 0) := by
+      apply clean_many
       intro sig hs
       obtain ⟨k, hk, lookup⟩ := members rel sig hs
       exact run.scriptCode sig (.inr ⟨k, member k (List.mem_reverse.mp hk), lookup⟩)
-    · rw [← List.map_reverse]
+    apply BaseFrame.multi s allowed inner count true verify verified
+    · simp [clean]
+    · rw [clean, ← List.map_reverse]
       apply ordered_match rel
       · intro j hj sig sel
         exact (EcdsaTransaction.check_iff ..).mpr (run.signature j (member j (List.mem_reverse.mp hj)) sig sel).1
@@ -152,9 +154,10 @@ theorem generated_multi_frame {t root k keys} (s : Spend t root) (run : Run s)
     refine ⟨by simp, ?_⟩
     simp only [List.reverse_cons, List.reverse_reverse]
     apply BaseFrame.multi s allowed _ (by simp) false verify verified
-    · apply clean_many
+    · intro on
+      apply congrArg Prod.snd (clean_many _ _ ?_)
       intro sig hs
-      exact run.scriptCode sig (.inl (List.eq_of_mem_replicate hs))
+      exact run.scriptCode sig (.inl ⟨List.eq_of_mem_replicate hs, on⟩)
     · rw [← List.map_reverse]
       apply empty_match _ pos
       · intro _ _; rfl

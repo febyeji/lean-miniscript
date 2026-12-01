@@ -43,12 +43,7 @@ theorem pkhDissatisfaction (t : Target) : Obligation .pkh t .dissatisfaction := 
   rintro _ ⟨k, rfl⟩ s run key args frame generated
   simp at generated
   subst args
-  have clean := run.scriptCode falseElement (Or.inl rfl)
-  have checked : pkCheck s.flags.script s.context s.oracles s.compiled.bytes falseElement k.bytes = .ok false := by
-    simp only [pkCheck, clean]
-    exact checkSigWithEncoding_empty (ecdsa := (s.oracles .base s.compiled.bytes).checkSig)
-      (schnorr := (s.oracles .base s.compiled.bytes).checkSchnorrSig) (ctx := s.context)
-      (run.emptyEncoding k (keyMem k)) rfl
+  have checked := run.emptyCheck k (keyMem k)
   rw [verdict s run key _ frame, execute_pkh]
   simp [Spend.oracles, transactionSignatureOracle, CryptoOracle.pureLeanHashes] at checked ⊢
   rw [checked]

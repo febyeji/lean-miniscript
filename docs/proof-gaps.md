@@ -845,11 +845,15 @@ of the default abstract primitives.
 ## Next proof steps
 
 1. **Legacy run and upstream profile (rank 9).** All eight registered
-   legacy spend obligations hold. Extending `Run` to allow signature
-   deletion would cover additional BASE scriptCodes. Under the current
-   contract, an OP_0 at an opcode boundary can rule out a run even with
-   CONST_SCRIPTCODE disabled. Comparing the upstream maximum satisfaction
-   size estimator and sanity checks also remains open.
+   legacy obligations admit deletion of the empty signature's push when
+   CONST_SCRIPTCODE is off. CHECKSIG and CHECKMULTISIG return false on
+   the empty signature for every resulting scriptCode. With the flag on,
+   the run still requires zero deletions. Provider-selected nonempty
+   signatures currently require zero deletions under both flag settings.
+   Comparing the upstream maximum satisfaction size estimator and sanity
+   checks also remains open.
+   [Legacy run](../LeanMiniscript/Extraction/LegacySpendObligations.lean),
+   [multisig execution](../LeanMiniscript/Extraction/LegacyMultiSpendProofs.lean).
 
 The general per-input equality compares two Lean programs. The independent
 boundary judgment assumes Core-admissible flags and composes the GetOp,

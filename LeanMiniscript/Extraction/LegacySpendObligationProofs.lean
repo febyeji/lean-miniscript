@@ -33,12 +33,7 @@ private theorem accepted_sig {k : PubKey} {t} (s : Spend t (.c (.pk_k k))) (run 
 private theorem rejected_empty {k : PubKey} {t} (s : Spend t (.c (.pk_k k))) (run : Run s)
     (key : CoreKeyPathChecker) (frame : s.Framed [falseElement]) :
     s.verdict key [falseElement] = .error (.script .evalFalse) := by
-  have clean := run.scriptCode falseElement (Or.inl rfl)
-  have check : pkCheck s.flags.script s.context s.oracles s.compiled.bytes falseElement k.bytes = .ok false := by
-    simp only [pkCheck, clean]
-    exact checkSigWithEncoding_empty (ecdsa := (s.oracles .base s.compiled.bytes).checkSig)
-      (schnorr := (s.oracles .base s.compiled.bytes).checkSchnorrSig) (ctx := s.context)
-      (run.emptyEncoding k (pk_mem k)) rfl
+  have check := run.emptyCheck k (pk_mem k)
   rw [verdict s run key _ frame, execute_pk]
   simp [check, stackVerdict, requireTruthy, bind, Except.bind]
 

@@ -51,12 +51,32 @@ structure Run {t root} (s : Spend t root) : Prop where
     EcdsaTransaction.Accepts s.tx s.i.val s.amount .base s.compiled.bytes sig k.bytes ∧
     checkSigEncodingFor s.flags.script .base sig k.bytes = .ok ()
   emptyEncoding : ∀ k ∈ root.keys, checkSigEncodingFor s.flags.script .base falseElement k.bytes = .ok ()
-  scriptCode : ∀ sig, (sig = falseElement ∨ ∃ k ∈ root.keys, s.env.signatureFor k = some sig) →
+  scriptCode : ∀ sig, ((sig = falseElement ∧ s.flags.script.constScriptCode = true) ∨ ∃ k ∈ root.keys, s.env.signatureFor k = some sig) →
     coreFindAndDelete s.compiled.bytes (coreSignaturePush sig) = (s.compiled.bytes, 0)
   preimages : ∀ l ∈ root.hashLocks, ∀ b, s.env.preimageFor l = some b →
     WitnessMaterial.opens (s.oracles .base s.compiled.bytes) l b = true
   nonpreimages : ∀ l ∈ root.hashLocks, (s.env.nonPreimageFor l).size = 32 ∧
     WitnessMaterial.opens (s.oracles .base s.compiled.bytes) l (s.env.nonPreimageFor l) = false
+
+/-- An opcode-boundary OP_0 is the push of the empty signature. The zero
+inside the one-byte push survives both deletions. -/
+example : coreFindAndDelete ⟨#[0x00, 0x01, 0x00, 0x00]⟩ (coreSignaturePush falseElement) =
+    (⟨#[0x01, 0x00]⟩, 2) := by decide
+
+/-- An empty BASE signature fails on every post-deletion scriptCode. -/
+theorem Run.emptyCheck {t root} {s : Spend t root} (run : Run s) (k : PubKey)
+    (mem : k ∈ root.keys) :
+    pkCheck s.flags.script s.context s.oracles s.compiled.bytes falseElement k.bytes = .ok false := by
+  cases del : coreFindAndDelete s.compiled.bytes (coreSignaturePush falseElement) with
+  | mk bytes n =>
+    have guard : ¬(0 < n ∧ s.flags.script.constScriptCode = true) := by
+      rintro ⟨pos, on⟩
+      have clean := run.scriptCode _ (.inl ⟨rfl, on⟩)
+      rw [del] at clean
+      have eq := congrArg Prod.snd clean
+      exact (Nat.ne_of_gt pos) eq
+    simp only [pkCheck, del, Bool.and_eq_true, decide_eq_true_eq, if_neg guard]
+    exact checkSigWithEncoding_empty (ctx := s.context) (run.emptyEncoding k mem) rfl
 
 /-- Policy premises for the uniqueness claim on a fixed redeem script.
 The competitor must use the same canonical push serializer. -/
