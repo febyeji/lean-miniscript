@@ -505,6 +505,17 @@ competitor slots to the next child. Terminal VERIFY fusion preserves this
 inversion for every balanced child, including a CHECKMULTISIGVERIFY terminal.
 [Guarded P2SH recovery](../LeanMiniscript/Extraction/LegacyGuardedRecoveryProofs.lean).
 
+For a multisig child at any syntactic position, including inside a threshold,
+`signature_in_child_satisfaction` locates a competitor's matched signature
+in that child's generated satisfaction. Distinct keys exclude sibling rows.
+STRICTENC excludes selectors and SEC keys, and the spend's material premises
+exclude preimages as signature sources. `competing_multi_input` splits the
+actual stack into k signatures, a NULLDUMMY and the untouched suffix. It also
+recovers k empty signatures on a false result under NULLFAIL. On a true
+result, `Recovers.multisig` identifies every consumed byte in its original
+order, even if the environment supplies more than k usable signatures.
+[Child disclosure and multisig recovery](../LeanMiniscript/Extraction/LegacyChildMultisigProofs.lean).
+
 For `andor`, `or_c` and `or_d`, the BASE segment proofs route a guard
 result through the actual NOTIF, IFDUP, ELSE and ENDIF instructions. Both
 arms of `andor` have exact operation counts. A skipped compiled child

@@ -5,6 +5,30 @@ namespace LeanMiniscript.Miniscript.Legacy
 
 open LeanMiniscript.Bitcoin LeanMiniscript.Script LeanMiniscript.Extraction
 
+/-- Under STRICTENC, a transaction-valid signature can occupy none of the
+selector or SEC-key slots of a canonical dissatisfaction. -/
+theorem checked_signature_roles {t root} {s : Spend t root} (run : Run s)
+    (strict : s.flags.script.strictEncoding = true) {item k}
+    (encoded : checkSigEncodingFor s.flags.script .base item k = .ok ())
+    (valid : EcdsaTransaction.Accepts s.tx s.i.val s.amount .base s.compiled.bytes item k) :
+    item ≠ falseElement ∧ item ≠ trueElement ∧ ∀ j ∈ root.keys, item ≠ j.bytes := by
+  have der : DerPolicy.Strict item := by
+    by_contra bad
+    have nonempty := valid.1
+    simp [checkSigEncodingFor, checkECDSAEncoding, DerPolicy.check_eq, strict, nonempty,
+      bad, bind, Except.bind] at encoded
+  refine ⟨fun eq => valid.1 (eq ▸ rfl), ?_, ?_⟩
+  · rintro rfl
+    have length : 9 ≤ trueElement.size := der.1
+    contradiction
+  · rintro j hj rfl
+    have empty := run.emptyEncoding j hj
+    have sec : isCompressedOrUncompressedPubKey j.bytes = true := by
+      cases h : isCompressedOrUncompressedPubKey j.bytes <;>
+        simp_all [checkSigEncodingFor, checkPubKeyEncoding, bind, Except.bind]
+    have tag := der.2.2.1
+    simp [isCompressedOrUncompressedPubKey, tag] at sec
+
 /-- With STRICTENC, a valid BASE signature found in a child's published
 material is the selected signature for its key in that child. The witness
 material classification applies to both generated projections. -/
@@ -16,21 +40,11 @@ theorem checked_source_signature {t root source} {s : Spend t root} (run : Run s
     (encoded : checkSigEncodingFor s.flags.script .base item k.bytes = .ok ())
     (valid : EcdsaTransaction.Accepts s.tx s.i.val s.amount .base s.compiled.bytes item k.bytes) :
     k ∈ source.keys ∧ s.env.signatureFor k = some item := by
-  have der : DerPolicy.Strict item := by
-    by_contra bad
-    have nonempty := valid.1
-    simp [checkSigEncodingFor, checkECDSAEncoding, DerPolicy.check_eq, strict, nonempty,
-      bad, bind, Except.bind] at encoded
+  obtain ⟨empty, one, pubkey⟩ := checked_signature_roles run strict encoded valid
   rcases material with rfl | rfl | ⟨j, hj, rfl⟩ | ⟨j, hj, hit⟩ | ⟨l, hl, opening⟩
-  · exact (valid.1 rfl).elim
-  · have length : 9 ≤ trueElement.size := der.1
-    contradiction
-  · have empty := run.emptyEncoding j (keys j hj)
-    have sec : isCompressedOrUncompressedPubKey j.bytes = true := by
-      cases h : isCompressedOrUncompressedPubKey j.bytes <;>
-        simp_all [checkSigEncodingFor, checkPubKeyEncoding, bind, Except.bind]
-    have tag := der.2.2.1
-    simp [isCompressedOrUncompressedPubKey, tag] at sec
+  · exact (empty rfl).elim
+  · exact (one rfl).elim
+  · exact (pubkey j (keys j hj) rfl).elim
   · obtain rfl := reuse.uniqueKey item observed k member j (keys j hj) valid (run.signature j (keys j hj) item hit).1
     exact ⟨hj, hit⟩
   · exact (reuse.disjoint item (reuse.signature item observed k member valid) l (locks l hl)

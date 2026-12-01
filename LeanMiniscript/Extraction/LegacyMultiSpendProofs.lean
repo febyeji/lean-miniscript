@@ -201,15 +201,16 @@ theorem multi_output_shape {t k keys} (c : Compiled t (.multi k keys)) :
     simp [VerifyBoundary.program?, snd, Nat.mod_eq_of_lt (by omega : key.bytes.size < 256),
       show c.bytes.size ≠ key.bytes.size + 2 by omega]
 
-private def frame (k : Nat) (keys : List PubKey) (s : Stack) : CheckMultiSigOperands :=
+/-- Operands reached after the compiled k-of-n header has pushed its keys and counts. -/
+def multiOperands (k : Nat) (keys : List PubKey) (s : Stack) : CheckMultiSigOperands :=
   {pubkeys := (keys.map PubKey.bytes).reverse, signatures := s.take k,
    dummy := (s.drop k).head?, rest := (s.drop k).tail}
 
-private theorem decode_frame {k : Nat} {keys : List PubKey}
+theorem decode_multi_operands {k : Nat} {keys : List PubKey}
     (threshold : k ≤ keys.length) (keyBound : keys.length ≤ 20) (s : Stack) (f : ScriptFlags) :
     decodeCheckMultiSigOperands f
       (scriptNat keys.length :: (keys.map PubKey.bytes).reverse ++ scriptNat k :: s) =
-    if s.length < k then .error .stackUnderflow else .ok (frame k keys s) := by
+    if s.length < k then .error .stackUnderflow else .ok (multiOperands k keys s) := by
   have nd := decodeScriptNum_scriptNat_multi_count keys.length f keyBound
   have kd := decodeScriptNum_scriptNat_multi_count k f (threshold.trans keyBound)
   have keyInt : ¬(20 : Int) < keys.length := by omega
@@ -219,7 +220,7 @@ private theorem decode_frame {k : Nat} {keys : List PubKey}
   simp only [Int.ofNat_eq_natCast] at kd
   have kNonneg : ¬((k : Int) < 0) := by omega
   simp [-List.head?_drop, -List.tail_drop, nonneg, kNonneg, decodeCheckMultiSigOperands, bind, Except.bind, nd, kd, keyInt,
-    maxPubKeysPerMultiSig, count, frame]
+    maxPubKeysPerMultiSig, count, multiOperands]
   by_cases under : s.length < k <;> simp [under, -List.head?_drop, -List.tail_drop]
   cases s.drop k <;> rfl
 
@@ -242,8 +243,8 @@ private theorem lastOpcode {t k keys} (c : Compiled t (.multi k keys)) (s : Stac
         {stack := scriptNat keys.length :: (keys.map PubKey.bytes).reverse ++ scriptNat k :: s,
          altStack := [], weight := 0} f.script (baseCtx ctx) =
       if s.length < k then .error (.script .stackUnderflow) else
-        (multiResult (o .base) f.script ctx c.bytes (frame k keys s)).mapError CoreVerificationError.script := by
-  let ops := frame k keys s
+        (multiResult (o .base) f.script ctx c.bytes (multiOperands k keys s)).mapError CoreVerificationError.script := by
+  let ops := multiOperands k keys s
   have nd := decodeScriptNum_scriptNat_multi_count keys.length f.script (multi_params c).2.2.1
   have keyBound := (multi_params c).2.2.1
   have bound : ¬ (20 : Int) < keys.length := by omega
@@ -251,10 +252,10 @@ private theorem lastOpcode {t k keys} (c : Compiled t (.multi k keys)) (s : Stac
   have nonneg : ¬((keys.length : Int) < 0) := by omega
   have cost : ¬ 201 < 1 + keys.length := by omega
   have room : ¬1000 < ops.rest.length + 1 := by
-    dsimp [ops, frame]
+    dsimp [ops, multiOperands]
     simp
     omega
-  have decoded := decode_frame (multi_params c).2.1 (multi_params c).2.2.1 s f.script
+  have decoded := decode_multi_operands (multi_params c).2.1 (multi_params c).2.2.1 s f.script
   by_cases under : s.length < k
   · simp [under] at decoded
     simp +decide [evaluateScriptCodeRuntime, runtimeStep, chargeOperations, chargedOperationCount, opcodeKeyCount,
@@ -359,8 +360,8 @@ theorem BaseFrame.multi {t root} (s : Spend t root) {k : Nat} {keys : List PubKe
   have pushes := packed.segment s {st with stack := args} active (by simp [args, literals, count]; omega)
   have pushed : (literals k keys).reverse ++ args = input := by simp [literals, input, List.reverse_append, List.append_assoc]
   have dec : decodeCheckMultiSigOperands s.flags.script input = .ok operands := by
-    rw [show input = _ from rfl, decode_frame threshold bound args s.flags.script]
-    simp [args, frame, operands, ← count, -List.head?_drop, -List.tail_drop]
+    rw [show input = _ from rfl, decode_multi_operands threshold bound args s.flags.script]
+    simp [args, multiOperands, operands, ← count, -List.head?_drop, -List.tail_drop]
   have dummy : checkMultiSigDummy s.flags.script (some falseElement) = .ok () := by
     simp [checkMultiSigDummy, nullDummySatisfied, stackElementEq, falseElement]
   have nd := decodeScriptNum_scriptNat_multi_count keys.length s.flags.script bound
