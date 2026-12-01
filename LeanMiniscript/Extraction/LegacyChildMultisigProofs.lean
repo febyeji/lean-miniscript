@@ -7,25 +7,25 @@ namespace LeanMiniscript.Miniscript.Legacy
 open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Extraction
 
 open TapscriptWitness in
-/-- Locate a competing BASE signature in its own child's generated satisfaction.
-The path may enter a threshold at any position. -/
-theorem signature_in_child_satisfaction {t root child args other expected} {s : Spend t root}
+/-- Every disclosed BASE signature checked for a child's key occurs in a usable
+canonical satisfaction of that child, even when the child lies under a branch. -/
+theorem signature_discloses_child_satisfaction {t root child args other} {s : Spend t root}
     (run : Run s) (gen : satisfyFinal root s.env = some args) (reuse : Reuse s args other)
     (strict : s.flags.script.strictEncoding = true) (path : FragmentPath child root)
-    (selected : satisfy child s.env = some expected) {sig key} (seen : sig ∈ other) (hk : key ∈ child.keys)
+    {sig key} (seen : sig ∈ other) (hk : key ∈ child.keys)
     (encoded : checkSigEncodingFor s.flags.script .base sig key.bytes = .ok ())
     (valid : EcdsaTransaction.Accepts s.tx s.i.val s.amount .base s.compiled.bytes sig key.bytes) :
-    sig ∈ expected := by
+    ∃ c, (satisfactionCandidates child s.env).sat = .candidate c ∧ c.status = .usable ∧
+      c.origin = .canonical ∧ sig ∈ c.witness := by
   obtain ⟨empty, one, pubkey⟩ := checked_signature_roles run strict encoded valid
-  let P := fun b : ByteArray => b = sig → sig ∈ expected
+  let P := fun b : ByteArray => b = sig → ∃ c, (satisfactionCandidates child s.env).sat = .candidate c ∧
+    c.status = .usable ∧ c.origin = .canonical ∧ sig ∈ c.witness
   have he : P falseElement := fun eq => (empty eq.symm).elim
   have ho : P trueElement := fun eq => (one eq.symm).elim
   have hole : CanonicalPairItems P (satisfactionCandidates child s.env) := by
     constructor
-    · rintro c eq usable _ item member rfl
-      have same : c.witness = expected := by
-        simpa [satisfy, eq, CandidateResult.usableWitness?, usable] using selected
-      exact same ▸ member
+    · rintro c eq usable canonical item member rfl
+      exact ⟨c, eq, usable, canonical, member⟩
     · exact canonical_dsat_items child s.env he ho (fun k mem eq => (pubkey k (path.keys _ mem) eq.symm).elim)
   have foreign {sibling} (sub : FragmentPath sibling root)
       (distinct : ∀ k ∈ child.keys, ∀ j ∈ sibling.keys, k ≠ j) :
@@ -47,6 +47,21 @@ theorem signature_in_child_satisfaction {t root child args other expected} {s : 
   | candidate c =>
     cases status : c.status <;> cases signed : c.hasSig <;> simp [eq, CandidateResult.finalWitness?, status, signed] at gen
     exact located.1 c eq status (canonical c eq status) sig (gen.symm ▸ published) rfl
+
+open TapscriptWitness in
+/-- Locate a competing BASE signature in its own child's generated satisfaction.
+The path may enter a threshold at any position. -/
+theorem signature_in_child_satisfaction {t root child args other expected} {s : Spend t root}
+    (run : Run s) (gen : satisfyFinal root s.env = some args) (reuse : Reuse s args other)
+    (strict : s.flags.script.strictEncoding = true) (path : FragmentPath child root)
+    (selected : satisfy child s.env = some expected) {sig key} (seen : sig ∈ other) (hk : key ∈ child.keys)
+    (encoded : checkSigEncodingFor s.flags.script .base sig key.bytes = .ok ())
+    (valid : EcdsaTransaction.Accepts s.tx s.i.val s.amount .base s.compiled.bytes sig key.bytes) :
+    sig ∈ expected := by
+  obtain ⟨c, eq, usable, _, member⟩ := signature_discloses_child_satisfaction run gen reuse strict path seen hk encoded valid
+  have same : c.witness = expected := by
+    simpa [satisfy, eq, CandidateResult.usableWitness?, usable] using selected
+  exact same ▸ member
 
 private theorem evaluateKeyPushes (o : CryptoOracle) (flags : ScriptFlags) (ctx : TxContext)
     (keys : List PubKey) (suffix : Script) (xs alt : Stack) :

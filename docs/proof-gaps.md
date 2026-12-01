@@ -526,6 +526,16 @@ order. Disjunctions, threshold child selection and the protected main-stack
 operand of a general `s:` child still need competing-row proofs.
 [Conjunction recovery](../LeanMiniscript/Extraction/LegacyBooleanRecoveryProofs.lean).
 
+For a threshold at any depth, `checked_threshold_position` traces a disclosed
+BASE signature to its key's position in the generator's threshold selection.
+A usable canonical dissatisfaction can contain only selectors and public
+keys. The matched signature therefore comes from that position's canonical
+satisfaction. Given the competing child rows, their exact true count and a
+checked slot for each signed true child, `threshold_row_agreement` recovers
+the entire threshold witness. Deriving these premises from an arbitrary
+execution remains open.
+[Threshold signature positions](../LeanMiniscript/Extraction/LegacyThresholdDisclosureProofs.lean).
+
 For `andor`, `or_c` and `or_d`, the BASE segment proofs route a guard
 result through the actual NOTIF, IFDUP, ELSE and ENDIF instructions. Both
 arms of `andor` have exact operation counts. A skipped compiled child
@@ -697,9 +707,11 @@ the slot and role checks used by `transaction_unique`.
 2. **P2SH canonical scriptSig uniqueness (rank 9).** Prove the recovery
    direction of `p2sh_recovery_iff` for arbitrary typed fragments. Given
    the fixed redeem script and an independently supplied competing argument
-   vector, decompose its successful clean BASE execution at each child.
-   Use the standard policy and disclosed-material premises to identify
-   the consumed arguments with the generator's selected row.
+   vector, `evaluate_append_success` and `evaluate_conditional` expose the
+   child executions. Prove that a typed `s:` preserves the parent's operand,
+   then identify the consumed arguments on false rows and on each selected
+   disjunction arm. For a threshold, extract the competing rows, their true
+   count and the checked slots required by `threshold_row_agreement`.
    The current run also requires zero signature deletions for the empty
    vector and every supplied signature. In particular an OP_0 at an opcode
    boundary can rule out such a run even when CONST_SCRIPTCODE is off.

@@ -169,7 +169,7 @@ theorem threshold_locks_member {child : CoreFragment} {children : List CoreFragm
     · exact fun _ h => List.mem_append_right _ (ih member _ h)
 
 
-private theorem threshold_key_position_unique {children : List CoreFragment} {i j : Nat}
+theorem threshold_key_position_unique {children : List CoreFragment} {i j : Nat}
     {first second : CoreFragment} {key : PubKey} (nodup : (CoreFragment.keysList children).Nodup)
     (left : children[i]? = some first) (right : children[j]? = some second)
     (firstKey : key ∈ first.keys) (secondKey : key ∈ second.keys) : i = j := by
