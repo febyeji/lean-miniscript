@@ -56,6 +56,35 @@ theorem coreFindAndDelete_eq (bytes needle : ByteArray) :
   · simp [coreFindAndDelete, delete, empty]
   · simp [coreFindAndDelete, delete, empty, loop_eq bytes needle (by omega) (bytes.size + 1) 0 _ 0 (by omega)]
 
+private theorem scan_unchanged (b needle : ByteArray) (pos : Nat) :
+    (scan b needle pos).2 = 0 → (scan b needle pos).1 = b.extract pos b.size := by
+  rw [scan]
+  split
+  · split
+    · simp
+    · split
+      · simp
+      · rename_i op read
+        intro zero
+        have bounds := readCoreRawInstruction_bounds read
+        exact (congrArg (b.extract pos op.nextOffset ++ ·) (scan_unchanged b needle op.nextOffset zero)).trans
+          (b.extract_eq_extract_append_extract op.nextOffset (by omega) (by omega)).symm
+  · rename_i eof
+    simp [ByteArray.extract_eq_empty_iff.mpr (by omega : min b.size b.size ≤ pos)]
+termination_by b.size - pos
+decreasing_by omega
+
+/-- Under CONST_SCRIPTCODE a successful check reports zero removals. In
+that case the transaction checker sees the exact original script bytes. -/
+theorem unchanged_of_zero (b needle : ByteArray) (zero : (coreFindAndDelete b needle).2 = 0) :
+    (coreFindAndDelete b needle).1 = b := by
+  rw [coreFindAndDelete_eq] at zero ⊢
+  unfold delete at zero ⊢
+  split <;> rename_i h
+  · rfl
+  · simp only [h, ↓reduceIte] at zero
+    simpa using scan_unchanged b needle 0 zero
+
 /-- CHECKMULTISIG removes each signature's serialized push from the result
 of the preceding deletion. The list may contain repeated signatures. -/
 def deletePushes (bytes : ByteArray) : Stack → ByteArray × Nat
