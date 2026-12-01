@@ -549,6 +549,18 @@ the fused VERIFY form. A hash lock's dissatisfaction is DONTUSE. These
 leaves can occur inside the mixed branches and thresholds on either target.
 [Atomic BASE frames](../LeanMiniscript/Extraction/LegacyAtomicFrameProofs.lean).
 
+For `after` and `older`, the BASE frame preserves the encoded lock operand.
+`NumericRows` records its arithmetic decode and truth value. An `and_v`,
+`andor` or `or_d` can return that number to its parent. The `n:` wrapper
+normalizes the result, and a B child with the `u` modifier supplies the
+canonical Boolean required by the threshold rule. Given a successful
+B frame, `v:` either charges one extra OP_VERIFY or replaces the last
+EQUAL, NUMEQUAL, CHECKSIG or CHECKMULTISIG with its VERIFY form. The
+replacement preserves the child's exact charge, including active multisig
+keys, and the BASE signature-deletion input.
+[Numeric B results](../LeanMiniscript/Extraction/LegacyNumericRowProofs.lean),
+[VERIFY frame](../LeanMiniscript/Extraction/LegacyVerifyFrameProofs.lean).
+
 Across the checked legacy profile, every usable generated row consumes
 zero arguments when its type has the `z` modifier and exactly one when
 it has `o`. The result holds for both projections and every environment.
@@ -618,7 +630,8 @@ the slot and role checks used by `transaction_unique`.
    to arbitrary children requires frames for all leaves and wrappers,
    including non-unit B results. The dynamic branch proof covers multisig
    costs through the B/V branches, Boolean operators and thresholds.
-   Type-directed execution still needs the other leaves and wrappers.
+   Type-directed execution still needs compound K children, the nonempty
+   guard of `j:`, and composition of numeric B and W results.
    Swap children can now derive their argument count directly from typing.
 3. **Whole legacy profiles (rank 9, large).** Extend the BASE execution
    proof through P2SH combinators and consensus-valid bare compositions.
