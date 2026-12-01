@@ -104,76 +104,81 @@ private theorem verdict {t k keys} (s : Spend t (.multi k keys)) (run : Run s)
   exact canonical_base_verdict _ _ _ _ _ _ _ fr.1 native (fun _ => p2sh)
     (fun h => ⟨run.p2sh h, fr.2 h, rfl⟩)
 
+/-- Both generated rows for an active multisig child check the signatures
+against the enclosing transaction scriptCode. The prefix reaches a peak
+of k signatures, one dummy, n keys and two counts. -/
+theorem generated_multi_frame {t root k keys} (s : Spend t root) (run : Run s)
+    (allowed : fragmentAllowed (.multi k keys) = true) (member : ∀ j ∈ keys, j ∈ root.keys)
+    (value verify : Bool) (verified : verify = true → value = true) {args}
+    (gen : (if value then satisfy (.multi k keys) s.env else dissatisfy (.multi k keys) s.env) = some args) :
+    args.length = k + 1 ∧ BaseFrame s (compileConcrete (if verify then .v (.multi k keys) else .multi k keys))
+      args.reverse (if verify then [] else [boolToElement value]) (1 + keys.length) (k + keys.length + 3) := by
+  obtain ⟨pos, ub, limit, _⟩ : 1 ≤ k ∧ k ≤ keys.length ∧ keys.length ≤ 20 ∧
+      ∀ j ∈ keys, KeyEncoding.validatePublicKey j.bytes = true := by simpa [fragmentAllowed, and_assoc] using allowed
+  cases value with
+  | true =>
+    obtain ⟨inner, rfl, count, rel⟩ := chosen gen
+    refine ⟨by simp [count], ?_⟩
+    simp only [List.reverse_cons, List.reverse_reverse]
+    apply BaseFrame.multi s allowed inner count true verify verified
+    · apply clean_many
+      intro sig hs
+      obtain ⟨k, hk, lookup⟩ := members rel sig hs
+      exact run.scriptCode sig (.inr ⟨k, member k (List.mem_reverse.mp hk), lookup⟩)
+    · rw [← List.map_reverse]
+      apply ordered_match rel
+      · intro j hj sig sel
+        exact (EcdsaTransaction.check_iff ..).mpr (run.signature j (member j (List.mem_reverse.mp hj)) sig sel).1
+      · intro j hj sig sel k hk
+        exact base_rekey (run.signature j (member j (List.mem_reverse.mp hj)) sig sel).2
+          (run.emptyEncoding k (member k (List.mem_reverse.mp hk)))
+    · exact .inl rfl
+  | false =>
+    have argsEq : args = falseElement :: (List.replicate k falseElement).reverse := by
+      simpa [dissatisfy, satisfactionCandidates, legacyMultiCandidates, Nat.ne_of_gt pos,
+        Nat.not_lt.mpr ub, maxPubKeysPerMultiSig, Nat.not_lt.mpr limit, CandidateResult.usable,
+        CandidateResult.usableWitness?, List.replicate_succ] using gen.symm
+    subst args
+    refine ⟨by simp, ?_⟩
+    simp only [List.reverse_cons, List.reverse_reverse]
+    apply BaseFrame.multi s allowed _ (by simp) false verify verified
+    · apply clean_many
+      intro sig hs
+      exact run.scriptCode sig (.inl (List.eq_of_mem_replicate hs))
+    · rw [← List.map_reverse]
+      apply empty_match _ pos
+      · intro _ _; rfl
+      · intro j hj; exact run.emptyEncoding j (member j (List.mem_reverse.mp hj))
+    · right; right
+      intro sig h
+      rw [List.eq_of_mem_replicate h]
+      rfl
+
 private theorem generated_verdict {t k keys} (s : Spend t (.multi k keys)) (run : Run s)
-    (key : CoreKeyPathChecker) (sigs : Stack) (count : sigs.length = k)
-    (fr : s.Framed (falseElement :: sigs.reverse)) (value : Bool)
-    (clean : removeSignatures s.compiled.bytes sigs = (s.compiled.bytes, 0))
-    (matched : checkMultiSigFor (s.oracles .base s.compiled.bytes).checkSig s.flags.script s.context
-      sigs (keys.map PubKey.bytes).reverse = .ok value)
-    (allowed : value = true ∨ nullFailSatisfied s.flags.script sigs) :
-    s.verdict key (falseElement :: sigs.reverse) = if value then .ok () else .error (.script .evalFalse) := by
+    (key : CoreKeyPathChecker) {args} (fr : s.Framed args) (value : Bool)
+    (gen : (if value then satisfy (.multi k keys) s.env else dissatisfy (.multi k keys) s.env) = some args) :
+    s.verdict key args = if value then .ok () else .error (.script .evalFalse) := by
   obtain ⟨_, ub, limit, _⟩ := multi_params s.compiled
-  have depth : ((falseElement :: sigs.reverse).reverse).length ≤ 1000 := by simp; omega
-  rw [verdict s run key _ fr, execute_multi s.compiled _ _ _ _ depth]
-  have enough : ¬1000 < sigs.length + 1 + (keys.length + 2) := by omega
-  have take : (sigs ++ [falseElement]).take k = sigs := by rw [← count]; simp
-  have drop : (sigs ++ [falseElement]).drop k = [falseElement] := by rw [← count]; simp
-  have ctxEq : {s.context with sigVersion := .base, taproot := none} = s.context := rfl
-  have dummy : checkMultiSigDummy s.flags.script (some falseElement) = .ok () := by
-    simp [checkMultiSigDummy, nullDummySatisfied, stackElementEq, falseElement]
-  simp only [List.reverse_cons, List.reverse_reverse, List.length_append, List.length_singleton, enough,
-    ↓reduceIte, show ¬sigs.length + 1 < k by omega, take, drop]
-  change (Except.mapError CoreVerificationError.script (multiResult _ _ _ _
-    ⟨_, sigs, some falseElement, []⟩)).bind _ = _
-  simp only [multiResult, clean, ctxEq, matched, allowed, dummy, bind, Except.bind, pure, Except.pure]
-  cases value <;> simp [stackVerdict, requireTruthy, bind, Except.bind, Except.mapError]
+  obtain ⟨_, segment⟩ := generated_multi_frame s run s.compiled.allowed (fun _ h => h) value false (by simp) gen
+  let st : RuntimeState := {stack := [], altStack := [], weight := 0}
+  have h := segment st rfl (by dsimp [st]; omega) (by dsimp [st]; omega)
+  rw [compiled_segment_verdict s key args fr run.p2sh, ← TransactionOracleTrace.family_eq_spec]
+  simp only [st, Spend.oracles, List.append_nil, Nat.zero_add, Bool.false_eq_true, ↓reduceIte] at h
+  rw [h]
+  cases value <;> simp [finishSegment, stackVerdict, requireTruthy, Except.bind, bind]
   rfl
 
-private theorem accepted {t k keys} (s : Spend t (.multi k keys)) (run : Run s)
-    (key : CoreKeyPathChecker) (args : Witness) (fr : s.Framed args)
-    (sat : satisfy (.multi k keys) s.env = some args) : s.verdict key args = .ok () := by
-  obtain ⟨inner, rfl, count, rel⟩ := chosen sat
-  apply generated_verdict s run key inner count fr true
-  · apply clean_many
-    intro sig hs
-    obtain ⟨k, hk, lookup⟩ := members rel sig hs
-    exact run.scriptCode sig (.inr ⟨k, List.mem_reverse.mp hk, lookup⟩)
-  · rw [← List.map_reverse]
-    apply ordered_match rel
-    · intro j hj sig sel
-      exact (EcdsaTransaction.check_iff ..).mpr (run.signature j (List.mem_reverse.mp hj) sig sel).1
-    · intro j hj sig sel k hk
-      exact base_rekey (run.signature j (List.mem_reverse.mp hj) sig sel).2 (run.emptyEncoding k (List.mem_reverse.mp hk))
-  · exact .inl rfl
-
 theorem multiSatisfaction (t : Target) : Obligation .multi t .satisfaction := by
-  rintro _ ⟨k,keys,rfl⟩ s run key args fr sat
-  exact accepted s run key args fr (satisfyFinal_some_satisfy sat)
+  rintro _ ⟨_, _, rfl⟩ s run key args fr sat
+  exact generated_verdict s run key fr true (satisfyFinal_some_satisfy sat)
 
 theorem multiDissatisfaction (t : Target) : Obligation .multi t .dissatisfaction := by
-  rintro _ ⟨k,keys,rfl⟩ s run key args fr dsat
-  obtain ⟨pos, ub, limit, _⟩ := multi_params s.compiled
-  have argsEq : args = falseElement :: (List.replicate k falseElement).reverse := by
-    simpa [dissatisfy, satisfactionCandidates, legacyMultiCandidates, Nat.ne_of_gt pos,
-      Nat.not_lt.mpr ub, maxPubKeysPerMultiSig, Nat.not_lt.mpr limit, CandidateResult.usable,
-      CandidateResult.usableWitness?, List.replicate_succ] using dsat.symm
-  subst args
-  apply generated_verdict s run key (List.replicate k falseElement) (by simp) fr false
-  · apply clean_many
-    intro sig hs
-    exact run.scriptCode sig (.inl (List.eq_of_mem_replicate hs))
-  · rw [← List.map_reverse]
-    apply empty_match _ pos
-    · intro _ _; rfl
-    · intro j hj; exact run.emptyEncoding j (List.mem_reverse.mp hj)
-  · right; right
-    intro sig h
-    rw [List.eq_of_mem_replicate h]
-    rfl
+  rintro _ ⟨_, _, rfl⟩ s run key args fr dsat
+  exact generated_verdict s run key fr false dsat
 
 theorem multiResourceLimits (t : Target) : Obligation .multi t .resourceLimits := by
   rintro _ ⟨k,keys,rfl⟩ s run key args fr (sat|dsat) e failed
-  · rw [accepted s run key args fr sat] at failed
+  · rw [generated_verdict s run key fr true sat] at failed
     contradiction
   · rw [multiDissatisfaction t _ ⟨k,keys,rfl⟩ s run key args fr dsat] at failed
     cases failed

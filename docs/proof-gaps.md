@@ -518,6 +518,15 @@ and static-cost bounds. A general `s:` child additionally needs one
 argument on each usable row.
 [Generated threshold proofs](../LeanMiniscript/Extraction/LegacyGeneratedThresholdProofs.lean).
 
+A generated `multi(k,keys)` child can run over an arbitrary parent stack
+suffix and altstack inside active conditionals. `generated_multi_frame`
+checks both usable rows against the enclosing scriptCode. With n keys it
+charges 1+n operations and needs at most k+n+3 stack slots above the
+protected stacks. A satisfied `v:multi` runs the fused CHECKMULTISIGVERIFY
+with the same charge and consumes its output. The registered top-level
+multisig verdicts use these frames.
+[Generated multisig frames](../LeanMiniscript/Extraction/LegacyMultiObligationProofs.lean).
+
 ## Native generator model assumptions
 
 For the transaction oracle, `concreteEnv_sound` constructs an environment
