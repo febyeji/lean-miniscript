@@ -1,4 +1,4 @@
-import LeanMiniscript.Extraction.MiniscriptCompilation
+import LeanMiniscript.Extraction.CompilerKeyHashProofs
 import LeanMiniscript.Extraction.BitcoinCoreSatisfactionProofs
 import LeanMiniscript.Extraction.BitcoinCoreWitnessV0Proofs
 import LeanMiniscript.Properties.ResourceBoundsProofs
@@ -20,8 +20,7 @@ theorem p2wshSatisfaction : P2WSHSatisfaction := by
     ⟨enabled, _, _, _, modeled, sound, encodings, context, agreement⟩ generated
   subst spend rest
   change (oracles .witnessV0 bytes).RefinesModel at agreement
-  have small := compile_pushSize_le (fun data => by rw [hashes data]; decide)
-    sane.checked.wellFormed
+  have small := compiled_pushes_on_keyHashes hashes sane.checked.wellFormed
   have encoded : CoreTapscriptEncoding bytes 0 (compile sane.checked.fragment) :=
     CoreTapscriptEncoding.of_serializeScript _ bytes
       (fun element member => by have := small element member; omega) serialized
@@ -35,11 +34,7 @@ theorem p2wshSatisfaction : P2WSHSatisfaction := by
     have limits := sane.withinResourceLimits
     simp only [WithinResourceLimits, resourceLimitsSatisfied, Bool.and_eq_true] at limits
     have compiledLimit := limits.1.1
-    change serializeScript (compileWithKeyHash modelKeyHash sane.checked.fragment) =
-      .ok bytes at serialized
-    rw [compiledScriptSizeWithinLimit,
-      resourceSerializedScriptSize_eq_compileWithKeyHash modelKeyHash
-        (fun key => hashes key.bytes), Script.serializedScriptSize, serialized] at compiledLimit
+    rw [compiledScriptSizeWithinLimit, compiled_size_on_keyHashes hashes, Script.serializedScriptSize, serialized] at compiledLimit
     simp only [Except.map, scriptSizeWithinContextLimit, saneScriptSizeLimit,
       MAX_STANDARD_P2WSH_SCRIPT_SIZE, decide_eq_true_eq] at compiledLimit
     omega
@@ -60,8 +55,7 @@ theorem p2wshDissatisfaction : P2WSHDissatisfaction := by
     ⟨enabled, _, _, _, modeled, sound, encodings, context, agreement⟩ _valid generated
   subst spend rest
   change (oracles .witnessV0 bytes).RefinesModel at agreement
-  have small := compile_pushSize_le (fun data => by rw [hashes data]; decide)
-    sane.checked.wellFormed
+  have small := compiled_pushes_on_keyHashes hashes sane.checked.wellFormed
   have encoded : CoreTapscriptEncoding bytes 0 (compile sane.checked.fragment) :=
     CoreTapscriptEncoding.of_serializeScript _ bytes
       (fun element member => by have := small element member; omega) serialized
@@ -75,11 +69,7 @@ theorem p2wshDissatisfaction : P2WSHDissatisfaction := by
     have limits := sane.withinResourceLimits
     simp only [WithinResourceLimits, resourceLimitsSatisfied, Bool.and_eq_true] at limits
     have compiledLimit := limits.1.1
-    change serializeScript (compileWithKeyHash modelKeyHash sane.checked.fragment) =
-      .ok bytes at serialized
-    rw [compiledScriptSizeWithinLimit,
-      resourceSerializedScriptSize_eq_compileWithKeyHash modelKeyHash
-        (fun key => hashes key.bytes), Script.serializedScriptSize, serialized] at compiledLimit
+    rw [compiledScriptSizeWithinLimit, compiled_size_on_keyHashes hashes, Script.serializedScriptSize, serialized] at compiledLimit
     simp only [Except.map, scriptSizeWithinContextLimit, saneScriptSizeLimit,
       MAX_STANDARD_P2WSH_SCRIPT_SIZE, decide_eq_true_eq] at compiledLimit
     omega
@@ -100,8 +90,7 @@ theorem p2wshResourceLimits : P2WSHResourceLimits := by
     ⟨enabled, _, _, _, modeled, sound, encodings, context, agreement⟩ generated
   subst spend rest
   change (oracles .witnessV0 bytes).RefinesModel at agreement
-  have small := compile_pushSize_le (fun data => by rw [hashes data]; decide)
-    sane.checked.wellFormed
+  have small := compiled_pushes_on_keyHashes hashes sane.checked.wellFormed
   have encoded : CoreTapscriptEncoding bytes 0 (compile sane.checked.fragment) :=
     CoreTapscriptEncoding.of_serializeScript _ bytes
       (fun element member => by have := small element member; omega) serialized
@@ -117,11 +106,7 @@ theorem p2wshResourceLimits : P2WSHResourceLimits := by
     have limits := sane.withinResourceLimits
     simp only [WithinResourceLimits, resourceLimitsSatisfied, Bool.and_eq_true] at limits
     have compiledLimit := limits.1.1
-    change serializeScript (compileWithKeyHash modelKeyHash sane.checked.fragment) =
-      .ok bytes at serialized
-    rw [compiledScriptSizeWithinLimit,
-      resourceSerializedScriptSize_eq_compileWithKeyHash modelKeyHash
-        (fun key => hashes key.bytes), Script.serializedScriptSize, serialized] at compiledLimit
+    rw [compiledScriptSizeWithinLimit, compiled_size_on_keyHashes hashes, Script.serializedScriptSize, serialized] at compiledLimit
     simp only [Except.map, scriptSizeWithinContextLimit, saneScriptSizeLimit,
       MAX_STANDARD_P2WSH_SCRIPT_SIZE, decide_eq_true_eq] at compiledLimit
     omega
@@ -175,8 +160,7 @@ theorem tapscriptSatisfaction : TapscriptSatisfaction := by
     generated
   subst spend rest
   change (oracles .tapscript bytes).RefinesModel at agreement
-  have small := compile_pushSize_le (fun data => by rw [hashes data]; decide)
-    sane.checked.wellFormed
+  have small := compiled_pushes_on_keyHashes hashes sane.checked.wellFormed
   have encoded : CoreTapscriptEncoding bytes 0 (compile sane.checked.fragment) :=
     CoreTapscriptEncoding.of_serializeScript _ bytes
       (fun element member => by have := small element member; omega) serialized
@@ -212,8 +196,7 @@ theorem tapscriptDissatisfaction : TapscriptDissatisfaction := by
     _valid generated
   subst spend rest
   change (oracles .tapscript bytes).RefinesModel at agreement
-  have small := compile_pushSize_le (fun data => by rw [hashes data]; decide)
-    sane.checked.wellFormed
+  have small := compiled_pushes_on_keyHashes hashes sane.checked.wellFormed
   have encoded : CoreTapscriptEncoding bytes 0 (compile sane.checked.fragment) :=
     CoreTapscriptEncoding.of_serializeScript _ bytes
       (fun element member => by have := small element member; omega) serialized
@@ -249,8 +232,7 @@ theorem tapscriptResourceLimits : TapscriptResourceLimits := by
     ⟨enabled, taproot, _, _, modeled, sound, encodings, context, agreement⟩ generated
   subst spend rest
   change (oracles .tapscript bytes).RefinesModel at agreement
-  have small := compile_pushSize_le (fun data => by rw [hashes data]; decide)
-    sane.checked.wellFormed
+  have small := compiled_pushes_on_keyHashes hashes sane.checked.wellFormed
   have encoded : CoreTapscriptEncoding bytes 0 (compile sane.checked.fragment) :=
     CoreTapscriptEncoding.of_serializeScript _ bytes
       (fun element member => by have := small element member; omega) serialized

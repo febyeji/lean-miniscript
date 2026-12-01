@@ -44,17 +44,33 @@ mutual
     | fragment :: fragments => hashLocks fragment ++ hashLocksList fragments
 end
 
+mutual
+  /-- Exact key-HASH160 inputs of compilation, including unexecuted branches.
+  Plain key pushes and multisig keys are serialized directly. -/
+  def keyHashInputs : CoreFragment → List PubKey
+    | .pk_h k => [k]
+    | .and_v x y | .and_b x y | .or_b x y | .or_c x y | .or_d x y | .or_i x y =>
+        keyHashInputs x ++ keyHashInputs y
+    | .andor x y z => keyHashInputs x ++ keyHashInputs y ++ keyHashInputs z
+    | .a x | .s x | .c x | .d x | .v x | .j x | .n x => keyHashInputs x
+    | .thresh _ xs => keyHashInputsList xs
+    | _ => []
+
+  def keyHashInputsList : List CoreFragment → List PubKey
+    | [] => []
+    | x :: xs => keyHashInputs x ++ keyHashInputsList xs
+end
+
 end LeanMiniscript.Miniscript.CoreFragment
 
 namespace LeanMiniscript.Extraction
 
 open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
 
-/-- `bytes` serialize `compile fragment`, and the model's HASH160 returns 20
-bytes, as Bitcoin's does, so each `pk_h` pushes a 20-byte hash. -/
+/-- The serialized fragment and the digest widths on its PKH compiler inputs. -/
 def CompiledScriptBytes (fragment : CoreFragment) (bytes : ByteArray) : Prop :=
   serializeScript (compile fragment) = .ok bytes ∧
-    ∀ data, (LeanMiniscript.Script.hash160 data).size = 20
+    ∀ k ∈ fragment.keyHashInputs, (modelKeyHash k).size = 20
 
 /-- How Core reaches compiled script bytes `bytes` of `context` from
 `scriptPubKey` when the witness is the arguments followed by `suffix`.

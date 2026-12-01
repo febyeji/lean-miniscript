@@ -283,8 +283,7 @@ theorem p2wshAccepted_runtime
   obtain ⟨spendKey, suffixEq, programTruth⟩ := spend
   subst spendKey suffixEq
   obtain ⟨serialized, hashes⟩ := serialized
-  have small := compile_pushSize_le (fun data => by rw [hashes data]; decide)
-    sane.checked.wellFormed
+  have small := compiled_pushes_on_keyHashes hashes sane.checked.wellFormed
   have encoded : CoreTapscriptEncoding bytes 0 (compile sane.checked.fragment) :=
     CoreTapscriptEncoding.of_serializeScript _ bytes
       (fun element member => by have := small element member; omega) serialized
@@ -292,11 +291,7 @@ theorem p2wshAccepted_runtime
     have limits := sane.withinResourceLimits
     simp only [WithinResourceLimits, resourceLimitsSatisfied, Bool.and_eq_true] at limits
     have compiledLimit := limits.1.1
-    change serializeScript (compileWithKeyHash modelKeyHash sane.checked.fragment) =
-      .ok bytes at serialized
-    rw [compiledScriptSizeWithinLimit,
-      resourceSerializedScriptSize_eq_compileWithKeyHash modelKeyHash
-        (fun key => hashes key.bytes), Script.serializedScriptSize, serialized]
+    rw [compiledScriptSizeWithinLimit, compiled_size_on_keyHashes hashes, Script.serializedScriptSize, serialized]
       at compiledLimit
     simp only [Except.map, scriptSizeWithinContextLimit, saneScriptSizeLimit,
       MAX_STANDARD_P2WSH_SCRIPT_SIZE, decide_eq_true_eq] at compiledLimit
