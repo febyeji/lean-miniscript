@@ -1,7 +1,7 @@
 import LeanMiniscript.Miniscript.Malleability
 import LeanMiniscript.Miniscript.SatisfactionCandidateProofs
 import LeanMiniscript.Miniscript.Types
-import LeanMiniscript.Miniscript.Validation
+import LeanMiniscript.Miniscript.CandidateArityProofs
 import LeanMiniscript.Script.ScriptNumProofs
 
 namespace LeanMiniscript.Miniscript
@@ -938,12 +938,12 @@ theorem choiceSecurity
 
 end MalleabilityCandidateSoundList
 
-/- Correctness typing and structural well-formedness make every BIP 379
+/- Correctness typing and the generator's numeric bounds make every BIP 379
    malleability modifier sound for the concrete satisfaction candidates. -/
 mutual
-theorem malleabilityCandidateSound {ctx : ScriptContext} {fragment : CoreFragment} {ty : MiniType}
+theorem candidateModifiers_of_arity {ctx : ScriptContext} {fragment : CoreFragment} {ty : MiniType}
     {mods : MalleabilityModifiers} (env : SatEnv)
-    (wellFormed : fragment.WellFormed ctx)
+    (arity : fragment.CandidateArity)
     (typed : HasType ctx fragment ty)
     (mal : HasMalleability ctx fragment mods) :
     MalleabilityCandidateSound fragment ty mods env := by
@@ -1069,10 +1069,11 @@ theorem malleabilityCandidateSound {ctx : ScriptContext} {fragment : CoreFragmen
         expressiveDsat := by simp
         keySat := by simp }
   | and_v typedX typedY branch =>
+      simp only [CoreFragment.CandidateArity] at arity
       cases mal with
       | and_v malX malY =>
-          have soundX := malleabilityCandidateSound env wellFormed.1 typedX malX
-          have soundY := malleabilityCandidateSound env wellFormed.2.1 typedY malY
+          have soundX := candidateModifiers_of_arity env arity.1 typedX malX
+          have soundY := candidateModifiers_of_arity env arity.2 typedY malY
           refine {
             signedSat := ?_
             forcedDsat := ?_
@@ -1105,10 +1106,11 @@ theorem malleabilityCandidateSound {ctx : ScriptContext} {fragment : CoreFragmen
               (satisfactionCandidates _ env).sat).Signed
             exact (soundY.keySat keyBase).combine_right
   | and_b typedX typedY =>
+      simp only [CoreFragment.CandidateArity] at arity
       cases mal with
       | and_b malX malY =>
-          have soundX := malleabilityCandidateSound env wellFormed.1 typedX malX
-          have soundY := malleabilityCandidateSound env wellFormed.2.1 typedY malY
+          have soundX := candidateModifiers_of_arity env arity.1 typedX malX
+          have soundY := candidateModifiers_of_arity env arity.2 typedY malY
           refine {
             signedSat := ?_
             forcedDsat := ?_
@@ -1174,10 +1176,11 @@ theorem malleabilityCandidateSound {ctx : ScriptContext} {fragment : CoreFragmen
                 (soundY.expressiveDsat nonMalleable.2 expressiveY)
             exact canonical.select_markOvercomplete.select_markOvercomplete
   | or_b typedX dx typedY dy =>
+      simp only [CoreFragment.CandidateArity] at arity
       cases mal with
       | or_b malX malY =>
-          have soundX := malleabilityCandidateSound env wellFormed.1 typedX malX
-          have soundY := malleabilityCandidateSound env wellFormed.2 typedY malY
+          have soundX := candidateModifiers_of_arity env arity.1 typedX malX
+          have soundY := candidateModifiers_of_arity env arity.2 typedY malY
           refine {
             signedSat := ?_
             forcedDsat := by simp
@@ -1217,10 +1220,11 @@ theorem malleabilityCandidateSound {ctx : ScriptContext} {fragment : CoreFragmen
             exact (soundX.expressiveDsat nmX expressiveX).combine
               (soundY.expressiveDsat nmY expressiveY)
   | or_c typedX dx ux typedY =>
+      simp only [CoreFragment.CandidateArity] at arity
       cases mal with
       | or_c malX malY =>
-          have soundX := malleabilityCandidateSound env wellFormed.1 typedX malX
-          have soundY := malleabilityCandidateSound env wellFormed.2 typedY malY
+          have soundX := candidateModifiers_of_arity env arity.1 typedX malX
+          have soundY := candidateModifiers_of_arity env arity.2 typedY malY
           refine {
             signedSat := ?_
             forcedDsat := fun _ => CandidateResult.signed_impossible
@@ -1244,10 +1248,11 @@ theorem malleabilityCandidateSound {ctx : ScriptContext} {fragment : CoreFragmen
               ((soundX.expressiveDsat nmX expressiveX).canonicalWhenUsable.combine
                 (soundY.canonicalSat nmY))
   | or_d typedX dx ux typedY =>
+      simp only [CoreFragment.CandidateArity] at arity
       cases mal with
       | or_d malX malY =>
-          have soundX := malleabilityCandidateSound env wellFormed.1 typedX malX
-          have soundY := malleabilityCandidateSound env wellFormed.2 typedY malY
+          have soundX := candidateModifiers_of_arity env arity.1 typedX malX
+          have soundY := candidateModifiers_of_arity env arity.2 typedY malY
           refine {
             signedSat := ?_
             forcedDsat := ?_
@@ -1282,10 +1287,11 @@ theorem malleabilityCandidateSound {ctx : ScriptContext} {fragment : CoreFragmen
             exact (soundX.expressiveDsat nmX expressiveX).combine
               (soundY.expressiveDsat nmY expressive)
   | or_i typedX typedY branch bases =>
+      simp only [CoreFragment.CandidateArity] at arity
       cases mal with
       | or_i malX malY =>
-          have soundX := malleabilityCandidateSound env wellFormed.1 typedX malX
-          have soundY := malleabilityCandidateSound env wellFormed.2 typedY malY
+          have soundX := candidateModifiers_of_arity env arity.1 typedX malX
+          have soundY := candidateModifiers_of_arity env arity.2 typedY malY
           refine {
             signedSat := ?_
             forcedDsat := ?_
@@ -1329,11 +1335,12 @@ theorem malleabilityCandidateSound {ctx : ScriptContext} {fragment : CoreFragmen
             exact (soundX.keySat keyBase |>.withSelector _).select
               (soundY.keySat (bases.symm.trans keyBase) |>.withSelector _)
   | andor typedX dx ux typedY typedZ branch bases =>
+      simp only [CoreFragment.CandidateArity] at arity
       cases mal with
       | andor malX malY malZ =>
-          have soundX := malleabilityCandidateSound env wellFormed.1 typedX malX
-          have soundY := malleabilityCandidateSound env wellFormed.2.1 typedY malY
-          have soundZ := malleabilityCandidateSound env wellFormed.2.2.1 typedZ malZ
+          have soundX := candidateModifiers_of_arity env arity.1 typedX malX
+          have soundY := candidateModifiers_of_arity env arity.2.1 typedY malY
+          have soundZ := candidateModifiers_of_arity env arity.2.2 typedZ malZ
           refine {
             signedSat := ?_
             forcedDsat := ?_
@@ -1396,10 +1403,11 @@ theorem malleabilityCandidateSound {ctx : ScriptContext} {fragment : CoreFragmen
             exact (soundY.keySat keyBase |>.combine_right).select
               (soundZ.keySat (bases.symm.trans keyBase) |>.combine_right)
   | @c_wrap X modsX typedX =>
+      simp only [CoreFragment.CandidateArity] at arity
       cases mal with
       | c malX =>
-          have childWellFormed : X.WellFormed ctx := wellFormed
-          have soundX := malleabilityCandidateSound env childWellFormed typedX malX
+          have childArity : X.CandidateArity := arity
+          have soundX := candidateModifiers_of_arity env childArity typedX malX
           exact {
             signedSat := fun _ => soundX.keySat rfl
             forcedDsat := soundX.forcedDsat
@@ -1407,10 +1415,11 @@ theorem malleabilityCandidateSound {ctx : ScriptContext} {fragment : CoreFragmen
             expressiveDsat := soundX.expressiveDsat
             keySat := by simp }
   | @v_wrap X modsX typedX =>
+      simp only [CoreFragment.CandidateArity] at arity
       cases mal with
       | v malX =>
-          have childWellFormed : X.WellFormed ctx := wellFormed
-          have soundX := malleabilityCandidateSound env childWellFormed typedX malX
+          have childArity : X.CandidateArity := arity
+          have soundX := candidateModifiers_of_arity env childArity typedX malX
           exact {
             signedSat := soundX.signedSat
             forcedDsat := fun _ => CandidateResult.signed_impossible
@@ -1418,10 +1427,11 @@ theorem malleabilityCandidateSound {ctx : ScriptContext} {fragment : CoreFragmen
             expressiveDsat := by simp
             keySat := by simp }
   | @a_wrap X modsX typedX =>
+      simp only [CoreFragment.CandidateArity] at arity
       cases mal with
       | a malX =>
-          have childWellFormed : X.WellFormed ctx := wellFormed
-          have soundX := malleabilityCandidateSound env childWellFormed typedX malX
+          have childArity : X.CandidateArity := arity
+          have soundX := candidateModifiers_of_arity env childArity typedX malX
           exact {
             signedSat := soundX.signedSat
             forcedDsat := soundX.forcedDsat
@@ -1429,10 +1439,11 @@ theorem malleabilityCandidateSound {ctx : ScriptContext} {fragment : CoreFragmen
             expressiveDsat := soundX.expressiveDsat
             keySat := by simp }
   | @s_wrap X modsX typedX one =>
+      simp only [CoreFragment.CandidateArity] at arity
       cases mal with
       | s malX =>
-          have childWellFormed : X.WellFormed ctx := wellFormed
-          have soundX := malleabilityCandidateSound env childWellFormed typedX malX
+          have childArity : X.CandidateArity := arity
+          have soundX := candidateModifiers_of_arity env childArity typedX malX
           exact {
             signedSat := soundX.signedSat
             forcedDsat := soundX.forcedDsat
@@ -1440,10 +1451,11 @@ theorem malleabilityCandidateSound {ctx : ScriptContext} {fragment : CoreFragmen
             expressiveDsat := soundX.expressiveDsat
             keySat := by simp }
   | @d_wrap X modsX typedX zero =>
+      simp only [CoreFragment.CandidateArity] at arity
       cases mal with
       | d malX =>
-          have childWellFormed : X.WellFormed ctx := wellFormed
-          have soundX := malleabilityCandidateSound env childWellFormed typedX malX
+          have childArity : X.CandidateArity := arity
+          have soundX := candidateModifiers_of_arity env childArity typedX malX
           exact {
             signedSat := fun signed => soundX.signedSat signed |>.withSelector _
             forcedDsat := by simp
@@ -1453,10 +1465,11 @@ theorem malleabilityCandidateSound {ctx : ScriptContext} {fragment : CoreFragmen
               CandidateResult.unconditional_usable [falseElement]
             keySat := by simp }
   | @j_wrap X modsX typedX nonzero =>
+      simp only [CoreFragment.CandidateArity] at arity
       cases mal with
       | j malX =>
-          have childWellFormed : X.WellFormed ctx := wellFormed
-          have soundX := malleabilityCandidateSound env childWellFormed typedX malX
+          have childArity : X.CandidateArity := arity
+          have soundX := candidateModifiers_of_arity env childArity typedX malX
           refine {
             signedSat := soundX.signedSat
             forcedDsat := by simp
@@ -1471,10 +1484,11 @@ theorem malleabilityCandidateSound {ctx : ScriptContext} {fragment : CoreFragmen
             (soundX.forcedDsat expressive |>.requireNonemptyRuntimeTop
               |>.markNonCanonical)
   | @n_wrap X modsX typedX =>
+      simp only [CoreFragment.CandidateArity] at arity
       cases mal with
       | n malX =>
-          have childWellFormed : X.WellFormed ctx := wellFormed
-          have soundX := malleabilityCandidateSound env childWellFormed typedX malX
+          have childArity : X.CandidateArity := arity
+          have soundX := candidateModifiers_of_arity env childArity typedX malX
           exact {
             signedSat := soundX.signedSat
             forcedDsat := soundX.forcedDsat
@@ -1482,19 +1496,20 @@ theorem malleabilityCandidateSound {ctx : ScriptContext} {fragment : CoreFragmen
             expressiveDsat := soundX.expressiveDsat
             keySat := by simp }
   | @thresh k X Xs modsX restTypes typedX dx ux typedRest restShape positive bounded =>
+      simp only [CoreFragment.CandidateArity] at arity
       cases mal with
       | @thresh _ _ malMods malAll =>
-          have childrenWellFormed : CoreFragment.allWellFormed ctx (X :: Xs) :=
-            wellFormed.2.1
+          have childrenArity : ∀ f ∈ X :: Xs, f.CandidateArity :=
+            arity.2
           have typedAll : HasTypeList ctx (X :: Xs)
               (⟨.B, modsX⟩ :: restTypes) :=
             .cons typedX typedRest
-          have soundAll := malleabilityCandidateSoundList env childrenWellFormed typedAll malAll
+          have soundAll := candidateModifiersList_of_arity env childrenArity typedAll malAll
           have signatureSecurity := soundAll.signatureSecurity
           have safe : ArithmeticScriptNatSafe k :=
             ArithmeticScriptNatSafe.of_lt (by
               simpa [MAX_BIP_ARITHMETIC_VALUE, MAX_BIP_LOCK_VALUE,
-                maxArithmeticScriptNatExclusive] using wellFormed.2.2.2)
+                maxArithmeticScriptNatExclusive] using arity.1)
           have valid : candidateThresholdValid k (X :: Xs).length :=
             ⟨by omega, bounded, safe⟩
           refine {
@@ -1534,10 +1549,10 @@ theorem malleabilityCandidateSound {ctx : ScriptContext} {fragment : CoreFragmen
   | multi k keys positive bounded =>
       cases mal with
       | multi _ _ permits =>
-          simp only [CoreFragment.WellFormed] at wellFormed
+          simp only [CoreFragment.CandidateArity] at arity
           have keyBound : keys.length ≤ maxPubKeysPerMultiSig := by
             simpa [validLegacyMultiKeyCount, maxPubKeysPerMultiSig] using
-              wellFormed.2.2.1
+              arity
           have guard : ¬ (k = 0 ∨ keys.length < k ∨
               maxPubKeysPerMultiSig < keys.length) := by
             simp only [not_or]
@@ -1569,9 +1584,9 @@ theorem malleabilityCandidateSound {ctx : ScriptContext} {fragment : CoreFragmen
   | multi_a k keys positive bounded =>
       cases mal with
       | multi_a _ _ permits =>
-          simp only [CoreFragment.WellFormed] at wellFormed
+          simp only [CoreFragment.CandidateArity] at arity
           have keyBound : keys.length ≤ MAX_PUBKEYS_PER_MULTI_A :=
-            wellFormed.2.2.1
+            arity
           have safe : ArithmeticScriptNatSafe k :=
             ArithmeticScriptNatSafe.of_lt (by
               change k < 2147483648
@@ -1605,9 +1620,9 @@ theorem malleabilityCandidateSound {ctx : ScriptContext} {fragment : CoreFragmen
             keySat := by simp }
 
 /-- Pointwise soundness for threshold child lists. -/
-theorem malleabilityCandidateSoundList {ctx : ScriptContext} {fragments : List CoreFragment}
+theorem candidateModifiersList_of_arity {ctx : ScriptContext} {fragments : List CoreFragment}
     {types : List MiniType} {mods : List MalleabilityModifiers} (env : SatEnv)
-    (wellFormed : CoreFragment.allWellFormed ctx fragments)
+    (arity : ∀ f ∈ fragments, f.CandidateArity)
     (typed : HasTypeList ctx fragments types)
     (mal : HasMalleabilityList ctx fragments mods) :
     MalleabilityCandidateSoundList env fragments types mods := by
@@ -1616,9 +1631,20 @@ theorem malleabilityCandidateSoundList {ctx : ScriptContext} {fragments : List C
   | cons typedHead typedTail =>
       cases mal with
       | cons malHead malTail =>
-          exact .cons (malleabilityCandidateSound env wellFormed.1 typedHead malHead)
-            (malleabilityCandidateSoundList env wellFormed.2 typedTail malTail)
+          exact .cons (candidateModifiers_of_arity env (arity _ (.head _)) typedHead malHead)
+            (candidateModifiersList_of_arity env (fun f m => arity f (.tail _ m)) typedTail malTail)
 end
 
+theorem malleabilityCandidateSound {ctx : ScriptContext} {fragment : CoreFragment} {ty : MiniType}
+    {mods : MalleabilityModifiers} (env : SatEnv) (wellFormed : fragment.WellFormed ctx)
+    (typed : HasType ctx fragment ty) (mal : HasMalleability ctx fragment mods) :
+    MalleabilityCandidateSound fragment ty mods env :=
+  candidateModifiers_of_arity env (fragment.candidateArity_of_wellFormed wellFormed) typed mal
+
+theorem malleabilityCandidateSoundList {ctx : ScriptContext} {fragments : List CoreFragment}
+    {types : List MiniType} {mods : List MalleabilityModifiers} (env : SatEnv)
+    (wellFormed : CoreFragment.allWellFormed ctx fragments) (typed : HasTypeList ctx fragments types)
+    (mal : HasMalleabilityList ctx fragments mods) : MalleabilityCandidateSoundList env fragments types mods :=
+  candidateModifiersList_of_arity env (CoreFragment.candidateArityList_of_wellFormed wellFormed) typed mal
 
 end LeanMiniscript.Miniscript

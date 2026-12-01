@@ -435,6 +435,17 @@ For a nonempty conjunction the standard bare template excludes the
 competitor by policy. The P2SH uniqueness theorem admits those scripts.
 [Key conjunction proofs](../LeanMiniscript/Extraction/LegacyConjunctionProofs.lean).
 
+Across the whole checked profile, the nonmalleability and signature
+modifiers `m` and `s` imply that a structurally satisfiable fragment
+produces a *final* signed witness. Under `m` and `e` it produces a usable
+dissatisfaction. These results cover all threshold children and do not
+require P2WSH key widths. For a fixed BASE input, `checkedEnv` filters
+signatures by encoding, deletion and the transaction ECDSA equation and
+preimages by size and digest. A finite check covers empty signatures and
+negative hash rows. This supplies the legacy run's cryptographic premises
+and preserves both candidate rows of an already valid run.
+[Checked material and availability](../LeanMiniscript/Extraction/LegacyCandidateMaterialProofs.lean).
+
 ## Next proof steps
 
 1. **Reached transaction primitives (rank 8).** Each ECDSA, Schnorr and
