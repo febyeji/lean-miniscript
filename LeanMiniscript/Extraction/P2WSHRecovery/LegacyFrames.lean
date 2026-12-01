@@ -35,7 +35,7 @@ private theorem encoded_match_of_versioned {flags : ScriptFlags} {ctx : TxContex
         · rw [if_neg bound]
           exact ih _ matched
 
-private theorem ordered_frame {env : SatEnv} {sigs : Stack} {keys : List PubKey}
+theorem ordered_frame {env : SatEnv} {sigs : Stack} {keys : List PubKey}
     (ordered : OrderedMultiSignatures env sigs keys) :
     ∃ used, used.Sublist keys ∧ SignatureFrame (fun s k => env.signatureFor k = some s) sigs used := by
   induction ordered with
@@ -47,7 +47,7 @@ private theorem ordered_frame {env : SatEnv} {sigs : Stack} {keys : List PubKey}
     obtain ⟨used, sub, frame⟩ := ih
     exact ⟨_ :: used, sub.cons_cons _, .cons selected frame⟩
 
-private theorem frame_key {P : StackElement → PubKey → Prop} {sigs : Stack} {keys : List PubKey}
+theorem frame_key {P : StackElement → PubKey → Prop} {sigs : Stack} {keys : List PubKey}
     (frame : SignatureFrame P sigs keys) {key : PubKey} (hk : key ∈ keys) :
     ∃ sig ∈ sigs, P sig key := by
   induction frame with
@@ -58,11 +58,11 @@ private theorem frame_key {P : StackElement → PubKey → Prop} {sigs : Stack} 
     · obtain ⟨s, hs, p⟩ := ih mem
       exact ⟨s, .tail _ hs, p⟩
 
-private theorem frame_length {P : StackElement → PubKey → Prop} {sigs : Stack} {keys : List PubKey}
+theorem frame_length {P : StackElement → PubKey → Prop} {sigs : Stack} {keys : List PubKey}
     (frame : SignatureFrame P sigs keys) : sigs.length = keys.length := by
   induction frame <;> simp_all
 
-private theorem frame_eq {env : SatEnv} {a b : Stack} {keys : List PubKey}
+theorem frame_eq {env : SatEnv} {a b : Stack} {keys : List PubKey}
     (fa : SignatureFrame (fun s k => env.signatureFor k = some s) a keys)
     (fb : SignatureFrame (fun s k => env.signatureFor k = some s) b keys) : a = b := by
   induction fa generalizing b with
@@ -73,7 +73,7 @@ private theorem frame_eq {env : SatEnv} {a b : Stack} {keys : List PubKey}
 
 /-- Membership determines the relative order of two subsequences of an
     ambient list of distinct keys. -/
-private theorem sublist_of_common {α : Type} {a b keys : List α}
+theorem sublist_of_common {α : Type} {a b keys : List α}
     (ha : a.Sublist keys) (hb : b.Sublist keys) (nd : keys.Nodup)
     (incl : a ⊆ b) : a.Sublist b := by
   induction hb generalizing a with

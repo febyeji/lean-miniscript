@@ -1,6 +1,7 @@
 import Lean
 import LeanMiniscript.Extraction.LegacySpendObligationProofs
 import LeanMiniscript.Extraction.LegacyKeyHashObligationProofs
+import LeanMiniscript.Extraction.LegacyMultiObligationProofs
 
 /-! Count whole-profile and key-template claims for the project
 extension outside BIP379. Each proof must have the exact target, fragment
@@ -32,7 +33,8 @@ private def inspectProof (scope target propertyName : Name) : MetaM (Bool × Nam
 def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
   let env ← importModules #[{ module := `LeanMiniscript.Extraction.LegacySpendObligationProofs },
-    { module := `LeanMiniscript.Extraction.LegacyKeyHashObligationProofs }] {}
+    { module := `LeanMiniscript.Extraction.LegacyKeyHashObligationProofs },
+    { module := `LeanMiniscript.Extraction.LegacyMultiObligationProofs }] {}
   let targets ← constructors env ``Target
   let properties ← constructors env ``Property
   let mut exitCode : UInt32 := 0
