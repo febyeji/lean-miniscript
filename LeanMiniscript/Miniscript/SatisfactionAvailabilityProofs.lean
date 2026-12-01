@@ -327,7 +327,7 @@ private theorem or_of_bool {a b : Bool} (h : (a || b) = true) : a = true ∨ b =
 
 mutual
 private theorem fragment_available {ctx fragment ty mods} (env : SatEnv)
-    (wf : CoreFragment.WellFormed ctx fragment) (typed : HasType ctx fragment ty)
+    (arity : fragment.CandidateArity) (typed : HasType ctx fragment ty)
     (mal : HasMalleability ctx fragment mods) (nm : mods.nonMalleable = true) :
     UsableWhenPossible (satisfactionCandidates fragment env).sat ∧
       (mods.e = true → UnsignedUsable (satisfactionCandidates fragment env).dsat) := by
@@ -349,62 +349,67 @@ private theorem fragment_available {ctx fragment ty mods} (env : SatEnv)
     simp only [satisfactionCandidates, hashCandidates]
     split <;> first | rfl | trivial
   | and_v tx ty _ =>
+    simp only [CoreFragment.CandidateArity] at arity
     cases mal with
     | and_v mx my =>
       obtain ⟨nx, ny⟩ := and_of_bool nm
-      exact ⟨(fragment_available env wf.1 tx mx nx).1.combine
-        (fragment_available env wf.2.1 ty my ny).1, by simp⟩
+      exact ⟨(fragment_available env arity.1 tx mx nx).1.combine
+        (fragment_available env arity.2 ty my ny).1, by simp⟩
   | and_b tx ty =>
+    simp only [CoreFragment.CandidateArity] at arity
     cases mal with
     | and_b mx my =>
       obtain ⟨nx, ny⟩ := and_of_bool nm
-      obtain ⟨ux, dx⟩ := fragment_available env wf.1 tx mx nx
-      obtain ⟨uy, dy⟩ := fragment_available env wf.2.1 ty my ny
+      obtain ⟨ux, dx⟩ := fragment_available env arity.1 tx mx nx
+      obtain ⟨uy, dy⟩ := fragment_available env arity.2 ty my ny
       refine ⟨ux.combine uy, fun e => ?_⟩
       obtain ⟨ex, ey, sx, sy⟩ := (boolAnd4_eq_true ..).mp e
-      have xs := (malleabilityCandidateSound env wf.1 tx mx).signedSat sx
-      have ys := (malleabilityCandidateSound env wf.2.1 ty my).signedSat sy
+      have xs := (candidateModifiers_of_arity env arity.1 tx mx).signedSat sx
+      have ys := (candidateModifiers_of_arity env arity.2 ty my).signedSat sy
       exact (((dx ex).combine (dy ey)).select_left ys.combine_right.markOvercomplete).select_left
         xs.combine_left.markOvercomplete
   | or_b tx _ ty _ =>
+    simp only [CoreFragment.CandidateArity] at arity
     cases mal with
     | or_b mx my =>
       obtain ⟨nx, ny, ex, ey, choice⟩ := (boolAnd5_eq_true ..).mp nm
-      obtain ⟨ux, dx⟩ := fragment_available env wf.1 tx mx nx
-      obtain ⟨uy, dy⟩ := fragment_available env wf.2 ty my ny
+      obtain ⟨ux, dx⟩ := fragment_available env arity.1 tx mx nx
+      obtain ⟨uy, dy⟩ := fragment_available env arity.2 ty my ny
       have fx := dx ex
       have fy := dy ey
       refine ⟨?_, fun _ => fx.combine fy⟩
       apply UsableWhenPossible.extra
       · apply (ux.combine fy.usable).select (fx.usable.combine uy)
         rcases or_of_bool choice with sx | sy
-        · exact .inl ((malleabilityCandidateSound env wf.1 tx mx).signedSat sx).combine_left
-        · exact .inr ((malleabilityCandidateSound env wf.2 ty my).signedSat sy).combine_right
+        · exact .inl ((candidateModifiers_of_arity env arity.1 tx mx).signedSat sx).combine_left
+        · exact .inr ((candidateModifiers_of_arity env arity.2 ty my).signedSat sy).combine_right
       · rcases or_of_bool choice with sx | sy
-        · exact ((malleabilityCandidateSound env wf.1 tx mx).signedSat sx).combine_left
-        · exact ((malleabilityCandidateSound env wf.2 ty my).signedSat sy).combine_right
+        · exact ((candidateModifiers_of_arity env arity.1 tx mx).signedSat sx).combine_left
+        · exact ((candidateModifiers_of_arity env arity.2 ty my).signedSat sy).combine_right
       · intro both
         exact (CandidateResult.select_possible_iff ..).mpr (.inl
           (((CandidateResult.combine_possible_iff ..).mp both).1.combine fy.possible))
   | or_c tx _ _ ty | or_d tx _ _ ty =>
+    simp only [CoreFragment.CandidateArity] at arity
     cases mal
     rename_i mx my
     obtain ⟨nx, ny, ex, choice⟩ := (boolAnd4_eq_true ..).mp nm
-    obtain ⟨ux, dx⟩ := fragment_available env wf.1 tx mx nx
-    obtain ⟨uy, dy⟩ := fragment_available env wf.2 ty my ny
+    obtain ⟨ux, dx⟩ := fragment_available env arity.1 tx mx nx
+    obtain ⟨uy, dy⟩ := fragment_available env arity.2 ty my ny
     refine ⟨ux.select ((dx ex).usable.combine uy) ?_, ?_⟩
     · rcases or_of_bool choice with sx | sy
-      · exact .inl ((malleabilityCandidateSound env wf.1 tx mx).signedSat sx)
-      · exact .inr ((malleabilityCandidateSound env wf.2 ty my).signedSat sy).combine_right
+      · exact .inl ((candidateModifiers_of_arity env arity.1 tx mx).signedSat sx)
+      · exact .inr ((candidateModifiers_of_arity env arity.2 ty my).signedSat sy).combine_right
     · first | exact fun e => (dx ex).combine (dy e) | simp
   | or_i tx ty _ _ =>
+    simp only [CoreFragment.CandidateArity] at arity
     cases mal with
     | or_i mx my =>
       obtain ⟨nx, ny, choice⟩ := (boolAnd3_eq_true ..).mp nm
-      obtain ⟨ux, dx⟩ := fragment_available env wf.1 tx mx nx
-      obtain ⟨uy, dy⟩ := fragment_available env wf.2 ty my ny
-      have cx := malleabilityCandidateSound env wf.1 tx mx
-      have cy := malleabilityCandidateSound env wf.2 ty my
+      obtain ⟨ux, dx⟩ := fragment_available env arity.1 tx mx nx
+      obtain ⟨uy, dy⟩ := fragment_available env arity.2 ty my ny
+      have cx := candidateModifiers_of_arity env arity.1 tx mx
+      have cy := candidateModifiers_of_arity env arity.2 ty my
       refine ⟨(ux.selector _).select (uy.selector _) ?_, fun e => ?_⟩
       · rcases or_of_bool choice with sx | sy
         · exact .inl ((cx.signedSat sx).withSelector _)
@@ -415,15 +420,16 @@ private theorem fragment_available {ctx fragment ty mods} (env : SatEnv)
         · obtain ⟨ey, fx⟩ := and_of_bool right
           exact UnsignedUsable.select_right ((cx.forcedDsat fx).withSelector _) ((dy ey).selector _)
   | andor tx _ _ ty tz _ _ =>
+    simp only [CoreFragment.CandidateArity] at arity
     cases mal with
     | andor mx my mz =>
       obtain ⟨nx, ny, nz, ex, choice⟩ := (boolAnd5_eq_true ..).mp nm
-      obtain ⟨ux, dx⟩ := fragment_available env wf.1 tx mx nx
-      obtain ⟨uy, _⟩ := fragment_available env wf.2.1 ty my ny
-      obtain ⟨uz, dz⟩ := fragment_available env wf.2.2.1 tz mz nz
-      have cx := malleabilityCandidateSound env wf.1 tx mx
-      have cy := malleabilityCandidateSound env wf.2.1 ty my
-      have cz := malleabilityCandidateSound env wf.2.2.1 tz mz
+      obtain ⟨ux, dx⟩ := fragment_available env arity.1 tx mx nx
+      obtain ⟨uy, _⟩ := fragment_available env arity.2.1 ty my ny
+      obtain ⟨uz, dz⟩ := fragment_available env arity.2.2 tz mz nz
+      have cx := candidateModifiers_of_arity env arity.1 tx mx
+      have cy := candidateModifiers_of_arity env arity.2.1 ty my
+      have cz := candidateModifiers_of_arity env arity.2.2 tz mz
       refine ⟨(ux.combine uy).select ((dx ex).usable.combine uz) ?_, fun e => ?_⟩
       · rcases or_of_bool choice with xy | sz
         · rcases or_of_bool xy with sx | sy
@@ -436,49 +442,56 @@ private theorem fragment_available {ctx fragment ty mods} (env : SatEnv)
         · exact (cx.signedSat sx).combine_left.markNonCanonical
         · exact (cy.forcedDsat fy).combine_right.markNonCanonical
   | @a_wrap x _ t | @c_wrap x _ t | @n_wrap x _ t | @s_wrap x _ t _ =>
+    simp only [CoreFragment.CandidateArity] at arity
     cases mal; rename_i m
-    have child := fragment_available (fragment := x) env wf t m nm
+    have child := fragment_available (fragment := x) env arity t m nm
     exact child
   | @v_wrap x _ t =>
+    simp only [CoreFragment.CandidateArity] at arity
     cases mal; rename_i m
-    exact ⟨(fragment_available (fragment := x) env wf t m nm).1, by simp⟩
+    exact ⟨(fragment_available (fragment := x) env arity t m nm).1, by simp⟩
   | @d_wrap x _ t _ =>
+    simp only [CoreFragment.CandidateArity] at arity
     cases mal; rename_i m
-    exact ⟨(fragment_available (fragment := x) env wf t m nm).1.selector _, fun _ => unsigned_witness _⟩
+    exact ⟨(fragment_available (fragment := x) env arity t m nm).1.selector _, fun _ => unsigned_witness _⟩
   | @j_wrap x _ t _ =>
+    simp only [CoreFragment.CandidateArity] at arity
     cases mal; rename_i m
-    refine ⟨(fragment_available (fragment := x) env wf t m nm).1, fun e => ?_⟩
+    refine ⟨(fragment_available (fragment := x) env arity t m nm).1, fun e => ?_⟩
     exact (unsigned_witness _).select_left
-      ((malleabilityCandidateSound (fragment := x) env wf t m).forcedDsat e).requireNonemptyRuntimeTop.markNonCanonical
+      ((candidateModifiers_of_arity (fragment := x) env arity t m).forcedDsat e).requireNonemptyRuntimeTop.markNonCanonical
   | @thresh k x xs modsX types tx dx ux ts shape pos bound =>
+    simp only [CoreFragment.CandidateArity] at arity
     cases mal with
     | @thresh _ _ modifiers ms =>
       obtain ⟨allM, allE, limit⟩ := (boolAnd3_eq_true ..).mp nm
       have ts' := HasTypeList.cons tx ts
-      have ready := children_available env wf.2.1 ts' ms allM allE
-      have security := (malleabilityCandidateSoundList env wf.2.1 ts' ms).signatureSecurity
+      have ready := children_available env arity.2 ts' ms allM allE
+      have security := (candidateModifiersList_of_arity env arity.2 ts' ms).signatureSecurity
       have valid : candidateThresholdValid k (x :: xs).length :=
         ⟨by omega, bound, ArithmeticScriptNatSafe.of_lt (by
-          simpa [MAX_BIP_ARITHMETIC_VALUE, MAX_BIP_LOCK_VALUE, maxArithmeticScriptNatExclusive] using wf.2.2.2)⟩
+          simpa [MAX_BIP_ARITHMETIC_VALUE, MAX_BIP_LOCK_VALUE, maxArithmeticScriptNatExclusive] using arity.1)⟩
       simp only [satisfactionCandidates, valid, ↓reduceIte]
       exact ⟨threshold_usable security _ (by simpa [MalleabilityModifiers.atMostNonS] using limit)
         (fun p h => ⟨(ready p h).1, (ready p h).2.1⟩),
         fun e => threshold_free _ _ (fun p h => ⟨(ready p h).1, (ready p h).2.1, (ready p h).2.2 e⟩)⟩
   | multi k keys pos bound =>
+    simp only [CoreFragment.CandidateArity] at arity
     cases mal
-    have size : keys.length ≤ maxPubKeysPerMultiSig := wf.2.2.1
+    have size : keys.length ≤ maxPubKeysPerMultiSig := arity
     have guard : ¬ (k = 0 ∨ keys.length < k ∨ maxPubKeysPerMultiSig < keys.length) := by omega
     simp only [satisfactionCandidates, legacyMultiCandidates, guard, ↓reduceIte]
     exact ⟨legacy_key_rows .., fun _ => unsigned_witness _⟩
   | multi_a k keys pos bound =>
+    simp only [CoreFragment.CandidateArity] at arity
     cases mal
-    have size : keys.length ≤ MAX_PUBKEYS_PER_MULTI_A := wf.2.2.1
+    have size : keys.length ≤ MAX_PUBKEYS_PER_MULTI_A := arity
     have valid : candidateThresholdValid k keys.length :=
       ⟨by omega, bound, ArithmeticScriptNatSafe.of_lt (by change k < 2147483648; simp [MAX_PUBKEYS_PER_MULTI_A] at size; omega)⟩
     simp only [satisfactionCandidates, multiACandidates, valid, ↓reduceIte]
     exact ⟨additive_key_rows .., fun _ => unsigned_witness _⟩
 
-private theorem children_available {ctx fs ts mods} (env : SatEnv) (wf : CoreFragment.allWellFormed ctx fs)
+private theorem children_available {ctx fs ts mods} (env : SatEnv) (arity : ∀ f ∈ fs, f.CandidateArity)
     (typed : HasTypeList ctx fs ts) (mal : HasMalleabilityList ctx fs mods)
     (nm : MalleabilityModifiers.allNonMalleable mods = true) (e : MalleabilityModifiers.allE mods = true) :
     ∀ p ∈ satisfactionCandidatesList fs env, UsableWhenPossible p.sat ∧ UnsignedUsable p.dsat ∧
@@ -492,25 +505,39 @@ private theorem children_available {ctx fs ts mods} (env : SatEnv) (wf : CoreFra
       obtain ⟨ex, es⟩ := and_of_bool e
       intro p member
       rcases List.mem_cons.mp member with rfl | h
-      · obtain ⟨sat, dsat⟩ := fragment_available env wf.1 t m nx
-        exact ⟨sat, dsat ex, fun s => (malleabilityCandidateSound env wf.1 t m).signedSat (and_of_bool s).1⟩
-      · obtain ⟨sat, dsat, signed⟩ := children_available env wf.2 ts ms ns es p h
+      · obtain ⟨sat, dsat⟩ := fragment_available env (arity _ (.head _)) t m nx
+        exact ⟨sat, dsat ex, fun s => (candidateModifiers_of_arity env (arity _ (.head _)) t m).signedSat (and_of_bool s).1⟩
+      · obtain ⟨sat, dsat, signed⟩ := children_available env (fun f m => arity f (.tail _ m)) ts ms ns es p h
         exact ⟨sat, dsat, fun s => signed (and_of_bool s).2⟩
 end
+
+/-- A structurally possible satisfaction survives both the DONTUSE and HASSIG
+filters under the indicated malleability modifiers. -/
+theorem finalWitness_of_possible_arity {ctx f ty mods} (env : SatEnv) (arity : CoreFragment.CandidateArity f)
+    (typed : HasType ctx f ty) (mal : HasMalleability ctx f mods) (nm : mods.nonMalleable = true)
+    (signs : mods.s = true) (possible : (satisfactionCandidates f env).sat.Possible) :
+    ∃ witness, satisfyFinal f env = some witness := by
+  have usable := (fragment_available env arity typed mal nm).1
+  have signed := (candidateModifiers_of_arity env arity typed mal).signedSat signs
+  cases h : (satisfactionCandidates f env).sat with
+  | impossible => exact (possible h).elim
+  | candidate c =>
+    exact ⟨c.witness, (CandidateResult.finalWitness?_eq_some_iff ..).mpr
+      ⟨c, h, by simpa only [h, UsableWhenPossible] using usable, signed c h, rfl⟩⟩
+
+/-- An expressive, nonmalleable fragment has an unsigned usable dissatisfaction. -/
+theorem dissatisfaction_of_expressive_arity {ctx f ty mods} (env : SatEnv) (arity : CoreFragment.CandidateArity f)
+    (typed : HasType ctx f ty) (mal : HasMalleability ctx f mods) (nm : mods.nonMalleable = true)
+    (expressive : mods.e = true) : ∃ witness, dissatisfy f env = some witness := by
+  obtain ⟨c, hc, _, usable⟩ := (fragment_available env arity typed mal nm).2 expressive
+  exact ⟨c.witness, by simp [dissatisfy, hc, CandidateResult.usableWitness?, usable]⟩
 
 /-- Static sanity ensures a possible satisfaction survives the BIP379
 DONTUSE and HASSIG filters. -/
 theorem SaneFragment.satisfyFinal_of_possible {ctx} (sane : SaneFragment ctx) (env : SatEnv)
     (possible : (satisfactionCandidates sane.checked.fragment env).sat.Possible) :
-    ∃ witness, satisfyFinal sane.checked.fragment env = some witness := by
-  have usable := (fragment_available env sane.checked.wellFormed sane.checked.hasType
-    sane.hasMalleability sane.nonMalleable).1
-  have signed := (malleabilityCandidateSound env sane.checked.wellFormed sane.checked.hasType
-    sane.hasMalleability).signedSat sane.needsSignature
-  cases h : (satisfactionCandidates sane.checked.fragment env).sat with
-  | impossible => exact (possible h).elim
-  | candidate c =>
-    exact ⟨c.witness, (CandidateResult.finalWitness?_eq_some_iff ..).mpr
-      ⟨c, h, by simpa only [h, UsableWhenPossible] using usable, signed c h, rfl⟩⟩
+    ∃ witness, satisfyFinal sane.checked.fragment env = some witness :=
+  finalWitness_of_possible_arity env (sane.checked.fragment.candidateArity_of_wellFormed sane.checked.wellFormed)
+    sane.checked.hasType sane.hasMalleability sane.nonMalleable sane.needsSignature possible
 
 end LeanMiniscript.Miniscript

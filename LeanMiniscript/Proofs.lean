@@ -75,6 +75,7 @@ import LeanMiniscript.Extraction.LegacySpendObligationProofs
 import LeanMiniscript.Extraction.LegacyKeyHashObligationProofs
 import LeanMiniscript.Extraction.LegacyBareProfileProofs
 import LeanMiniscript.Extraction.LegacyConjunctionProofs
+import LeanMiniscript.Extraction.LegacyCandidateMaterialProofs
 import LeanMiniscript.Extraction.CompiledOracleTraceProofs
 import LeanMiniscript.Extraction.LegacySignatureDeletionProofs
 import LeanMiniscript.Extraction.Bip340TransactionProofs
