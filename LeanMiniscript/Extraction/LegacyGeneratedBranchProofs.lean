@@ -21,15 +21,17 @@ theorem shortCircuitCount (keep : Bool) (x y : CoreFragment) :
     staticOpCount (shortCircuitFragment keep x y) = staticOpCount x + (if keep then 2 else 1) + staticOpCount y + 1 := by
   cases keep <;> simp only [staticOpCount, shortCircuitFragment, Bool.false_eq_true, ↓reduceIte, compileConcrete, compileWithKeyHash, nonPushOpCount_append] <;> rfl
 
+theorem andVRows {x y env w} (sat : Bool) (gen : generatedRow env (.and_v x y) sat = some w) :
+    ∃ u v, satisfy x env = some u ∧ generatedRow env y sat = some v ∧ w = Witness.combine u v := by
+  cases sat
+  · exact CandidateResult.combine_usableWitness_iff.mp (CandidateResult.markNonCanonical_usableWitness_iff.mp gen)
+  · exact CandidateResult.combine_usableWitness_iff.mp gen
+
 theorem StaticRows.andV {t root x y returns} {s : Spend t root}
     (left : StaticRows s x false) (right : StaticRows s y returns) :
     StaticRows s (.and_v x y) returns := by
   intro sat w gen
-  have rows : ∃ u v, satisfy x s.env = some u ∧ generatedRow s.env y sat = some v ∧ w = Witness.combine u v := by
-    cases sat
-    · exact CandidateResult.combine_usableWitness_iff.mp (CandidateResult.markNonCanonical_usableWitness_iff.mp gen)
-    · exact CandidateResult.combine_usableWitness_iff.mp gen
-  obtain ⟨u, v, hu, hv, rfl⟩ := rows
+  obtain ⟨u, v, hu, hv, rfl⟩ := andVRows sat gen
   obtain ⟨lu, runX⟩ := left true u hu
   obtain ⟨lv, runY⟩ := right sat v hv
   have cost : staticOpCount (.and_v x y) = staticOpCount x + staticOpCount y := nonPushOpCount_append _ _

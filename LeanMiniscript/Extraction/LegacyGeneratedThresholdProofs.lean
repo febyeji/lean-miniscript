@@ -163,6 +163,19 @@ private theorem thresholdCost (k : Nat) (x : CoreFragment) (xs : List CoreFragme
   rw [nonPushOpCount_append, nonPushOpCount_append]
   rfl
 
+theorem singletonThresholdRow {env k x w} (allowed : fragmentAllowed (.thresh k [x]) = true)
+    (sat : Bool) (gen : generatedRow env (.thresh k [x]) sat = some w) :
+    ∃ bit : Bool, generatedRow env x bit = some w := by
+  obtain ⟨_, rows⟩ := thresholdSelection allowed sat gen
+  generalize hw : w.reverse = stack at rows
+  generalize hn : (if sat then k else 0) = n at rows
+  cases rows with
+  | cons bit row tail =>
+    cases tail
+    have eq := congrArg List.reverse hw
+    simp only [List.reverse_reverse, List.append_nil] at eq
+    exact ⟨bit, eq ▸ row⟩
+
 /-- Every generated threshold row runs the actual B child, W children,
 OP_ADD instructions and final OP_EQUAL. The DP trace bounds each intermediate
 sum by k for satisfaction and by zero for dissatisfaction. -/
