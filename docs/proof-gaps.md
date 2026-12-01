@@ -573,6 +573,18 @@ unit numbers for OP_ADD. The legacy profile already excludes `d:` and
 [compound key frames](../LeanMiniscript/Extraction/LegacyKeyRowProofs.lean),
 [numeric W frames](../LeanMiniscript/Extraction/LegacyNumericBooleanProofs.lean).
 
+For arbitrary typed programs, `typed_claims_of_bounded_signatures`
+includes nested `j:` when every signature selected at a key in the fragment
+is at most 520 bytes. DERSIG, LOW_S or STRICTENC supplies this bound
+through the run's encoding check. The `n` modifier gives a nonempty
+top argument on satisfaction. The size guard either enters its child or
+skips the balanced body with the canonical empty dissatisfaction. A
+skipped multisig incurs its static opcode charge. The whole obligations
+also quantify over runs with all three DER flags off and only bound the
+arguments of the selected, framed row.
+[Size guard](../LeanMiniscript/Extraction/LegacySizeGuardProofs.lean),
+[typed claims](../LeanMiniscript/Extraction/LegacyTypedRowProofs.lean).
+
 Across the checked legacy profile, every usable generated row consumes
 zero arguments when its type has the `z` modifier and exactly one when
 it has `o`. The result holds for both projections and every environment.
@@ -632,12 +644,10 @@ the slot and role checks used by `transaction_unique`.
    [Compiler input proofs](../LeanMiniscript/Extraction/CompilerKeyHashProofs.lean),
    [Runtime trace](../LeanMiniscript/Script/ReachedOracleProofs.lean),
    [transaction obligations](../LeanMiniscript/Extraction/CompiledOracleTraceProofs.lean).
-2. **Generated BASE execution (rank 9).** Extend the typed induction to
-   `j:X`. Its size guard needs the nonempty runtime top on generated
-   satisfactions of a child with the `n` modifier, and the size operand
-   must decode under the selected flags. The scriptSig framing premise
-   bounds elements of the selected row. The empty dissatisfaction must
-   skip the balanced child and charge its static opcodes.
+2. **Generated BASE execution (rank 9).** Carry the 520-byte per-item
+   bound of the selected framed row through each generator split to
+   `j:`. This would remove the global signature-size premise in runs
+   with DERSIG, LOW_S and STRICTENC all disabled.
 3. **Whole legacy profiles (rank 9, large).** Extend the BASE execution
    proof through P2SH combinators and consensus-valid bare compositions.
    Check both dynamic opcode paths and derive the missing three bare and
