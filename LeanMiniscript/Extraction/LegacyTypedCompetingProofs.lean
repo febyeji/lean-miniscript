@@ -306,6 +306,45 @@ decreasing_by
   all_goals simp_wf
   all_goals omega
 
+/-- A successful and_v consumes the V guard's arguments before entering the
+second child with the remaining stack and the original alternate stack. -/
+theorem evaluate_andV_children {t root x y m} {s : Spend t root}
+    (typed : HasType .p2wsh x ⟨.V, m⟩) (allowed : fragmentAllowed x = true)
+    (dummy : s.flags.script.nullDummy = true) (null : s.flags.script.nullFail = true)
+    {xs alt out bs} (bounded : Bounded xs)
+    (ok : exec s (compileConcrete (.and_v x y)) xs alt = .success out bs) :
+    ∃ args rest, xs = args ++ rest ∧ exec s (compileConcrete x) xs alt = .success rest alt ∧
+      exec s (compileConcrete y) rest alt = .success out bs := by
+  obtain ⟨mid, aux, first, second⟩ := evaluate_append_success (compileConcrete_balancedControlFlow x) ok
+  obtain rfl := evaluate_preserves_alt (compileWithKeyHash_conforms concreteKeyHash x).scopedAltStack first
+  cases typedFrame s dummy null typed allowed bounded first with
+  | v args _ => exact ⟨args, _, rfl, first, second⟩
+
+/-- The Bdu condition of andor returns a Boolean and consumes exactly its
+own argument prefix. Only the selected arm executes on the remaining stack. -/
+theorem evaluate_andor_children {t root x y z m} {s : Spend t root}
+    (typed : HasType .p2wsh x ⟨.B, m⟩) (unit : m.u = true) (allowed : fragmentAllowed x = true)
+    (dummy : s.flags.script.nullDummy = true) (null : s.flags.script.nullFail = true)
+    {xs alt out bs} (bounded : Bounded xs)
+    (ok : exec s (compileConcrete (.andor x y z)) xs alt = .success out bs) :
+    ∃ args rest bit, xs = args ++ rest ∧
+      exec s (compileConcrete x) xs alt = .success (boolToElement bit :: rest) alt ∧
+      exec s (compileConcrete (if bit then y else z)) rest alt = .success out bs := by
+  have ev : exec s (compileConcrete x ++ ([.op .OP_NOTIF] ++ compileConcrete z ++ [.op .OP_ELSE] ++
+      compileConcrete y ++ [.op .OP_ENDIF])) xs alt = .success out bs := by
+    simpa [compileConcrete, compileWithKeyHash, List.append_assoc] using ok
+  obtain ⟨mid, aux, first, last⟩ := evaluate_append_success (compileConcrete_balancedControlFlow x) ev
+  obtain rfl := evaluate_preserves_alt (compileWithKeyHash_conforms concreteKeyHash x).scopedAltStack first
+  obtain ⟨args, rest, v, rfl, rfl, u⟩ := (typedFrame s dummy null typed allowed bounded first).bInv
+  obtain ⟨bit, rfl⟩ := u unit
+  have route := evaluate_conditional (s.oracles .base s.compiled.bytes) s.flags.script s.context (e := .op .OP_NOTIF) rfl
+    (compileConcrete z) (some (compileConcrete y)) (compileConcrete_balancedControlFlow z)
+    (by simpa using compileConcrete_balancedControlFlow y) [] (boolToElement bit :: rest) aux
+  simp only [List.append_nil, List.cons_append, List.nil_append, List.append_assoc] at route last
+  rw [route] at last
+  have min : minimalIfSatisfied s.flags.script s.context.sigVersion (boolToElement bit) := trivial
+  exact ⟨args, rest, bit, rfl, first, by cases bit <;> simpa [min, ScriptElement.branchChoice] using last⟩
+
 /-- In every successful execution of an admitted threshold, each child
 consumes its own argument block and produces a Boolean. The terminal result
 is true exactly when the number of true child results equals k. -/
