@@ -194,17 +194,6 @@ theorem multiResourceLimits (t : Target) : Obligation .multi t .resourceLimits :
     cases failed
     rfl
 
-private theorem unchanged {sigs : Stack} {b : ByteArray} (zero : (removeSignatures b sigs).2 = 0) :
-    (removeSignatures b sigs).1 = b := by
-  rw [LegacyDeletion.removeSignatures_eq] at zero ⊢
-  induction sigs generalizing b with
-  | nil => rfl
-  | cons sig sigs ih =>
-    simp only [LegacyDeletion.deletePushes] at zero ⊢
-    obtain ⟨head, tail⟩ := Nat.add_eq_zero_iff.mp zero
-    rw [ih tail, ← LegacyDeletion.coreFindAndDelete_eq]
-    exact LegacyDeletion.unchanged_of_zero _ _ (by simpa only [LegacyDeletion.coreFindAndDelete_eq] using head)
-
 open P2WSHNonMalleabilityInversion in
 private theorem usedFrame {P : StackElement → PubKey → Prop} {f : ScriptFlags} {ctx : TxContext}
     (v : StackElement → StackElement → ByteArray → Bool) (keys : List PubKey) (ss : Stack)
@@ -285,7 +274,7 @@ private theorem invert {t k keys} (s : Spend t (.multi k keys)) (run : Run s)
     · simp [multiResult, del, guard, policy.constScriptCode, bind, Except.bind, Except.mapError,
         throw, throwThe, MonadExceptOf.throw] at accepted
     have eq : code = s.compiled.bytes := by
-      have eq := unchanged (sigs := ss) (b := s.compiled.bytes) (by simp [deleted, Nat.eq_zero_of_not_pos guard])
+      have eq := LegacyDeletion.removeSignatures_unchanged (sigs := ss) (b := s.compiled.bytes) (by simp [deleted, Nat.eq_zero_of_not_pos guard])
       simpa [deleted] using eq
     subst code
     have ctxEq : {s.context with sigVersion := .base, taproot := none} = s.context := rfl

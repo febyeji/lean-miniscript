@@ -486,6 +486,16 @@ competitor's input.
 [Signature-slot recovery](../LeanMiniscript/Extraction/LegacySignatureRecoveryProofs.lean),
 [multisig matches](../LeanMiniscript/Extraction/LegacyMultiObligationProofs.lean).
 
+`p2sh_competing_evaluate` takes a successful framed competitor under
+CLEANSTACK, CONST_SCRIPTCODE and the two enabled timelock flags to an
+execution of the concrete compiler output with the original redeem bytes.
+Its final main stack has one truthy item. At each balanced child boundary
+`evaluate_append_success` recovers the intermediate main and alternate stacks.
+`evaluate_conditional` identifies the selected body and its input after the
+selector is consumed. Identifying the original argument prefix of each
+selected child still requires a fragment-specific proof.
+[Competing BASE execution](../LeanMiniscript/Extraction/LegacyCompetingExecutionProofs.lean).
+
 For `andor`, `or_c` and `or_d`, the BASE segment proofs route a guard
 result through the actual NOTIF, IFDUP, ELSE and ENDIF instructions. Both
 arms of `andor` have exact operation counts. A skipped compiled child
