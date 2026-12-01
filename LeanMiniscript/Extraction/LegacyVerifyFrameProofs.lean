@@ -154,12 +154,13 @@ theorem BaseFrame.verify {t root} {s : Spend t root} {code input top extra peak}
         rw [pair.runtime _ _ _ rfl mid _ step active rfl truth]
         rfl
 
-theorem NumericRows.verify {t root} {s : Spend t root} {f mods} (rows : NumericRows s f mods) :
-    DynamicRows s (.v f) false := by
+theorem NumericRows.verify {framed : Bool} {t root} {s : Spend t root} {f mods} (rows : NumericRows s f mods framed) :
+    DynamicRows s (.v f) false framed := by
   intro sat w gen
+  have raw := gen.generated
   cases sat
   · contradiction
-  obtain ⟨_, _, extra, facts, charge, len, frame⟩ := rows true w gen
+  obtain ⟨_, _, extra, facts, charge, len, frame⟩ := rows true w (gen.reuse raw)
   have v := frame.verify facts.truth
   have bound : staticOpCount f ≤ staticOpCount (.v f) := by
     change nonPushOpCount (compileConcrete f) ≤ nonPushOpCount (compileVerify (compileConcrete f))

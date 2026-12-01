@@ -8,21 +8,21 @@ variable {t : Target} {root : CoreFragment}
 
 /-- Generated B children can leave any well-formed Script number. The u
 modifier fixes its bytes on success, and a usable false row leaves OP_0. -/
-def NumericRows (s : Spend t root) (f : CoreFragment) (mods : CorrectnessModifiers) : Prop :=
-  ∀ sat : Bool, ∀ w, generatedRow s.env f sat = some w →
+def NumericRows (s : Spend t root) (f : CoreFragment) (mods : CorrectnessModifiers) (framed : Bool := false) : Prop :=
+  ∀ sat : Bool, ∀ w, RowSelection framed w (generatedRow s.env f sat = some w) →
     ∃ top value extra, BooleanResultFacts top value sat mods s.flags.script ∧
       dynamicChargeBound (projectedDynamicOps f sat) extra ∧
       let ops := staticOpCount f + extra
       w.length ≤ ops ∧ BaseFrame s (compileConcrete f) w.reverse [top] ops (3 * ops + 1)
 
-theorem DynamicRows.numeric {s : Spend t root} {f} (row : DynamicRows s f true) (mods) :
-    NumericRows s f mods := by
+theorem DynamicRows.numeric {framed : Bool} {s : Spend t root} {f} (row : DynamicRows s f true framed) (mods) :
+    NumericRows s f mods framed := by
   intro sat w gen
   obtain ⟨_, charge, len, frame⟩ := row sat w gen
   exact ⟨_, _, _, BooleanResultFacts.canonical sat mods _, charge, len, frame⟩
 
-theorem NumericRows.unit {s : Spend t root} {f mods} (row : NumericRows s f mods) (unit : mods.u = true) :
-    DynamicRows s f true := by
+theorem NumericRows.unit {framed : Bool} {s : Spend t root} {f mods} (row : NumericRows s f mods framed) (unit : mods.u = true) :
+    DynamicRows s f true framed := by
   intro sat w gen
   obtain ⟨_, _, _, facts, charge, len, frame⟩ := row sat w gen
   rw [facts.eq_boolToElement_of_unit unit] at frame
@@ -75,11 +75,11 @@ theorem BaseFrame.nonzero (s : Spend t root) {top value sat mods}
     facts.nonzero, Nat.not_lt.mpr fits, show ¬1000 < st.stack.length + 1 + st.altStack.length by omega,
     bind, Except.bind, Except.map, pure, Except.pure]
 
-theorem NumericRows.normalize {s : Spend t root} {f mods} (child : NumericRows s f mods) :
-    DynamicRows s (.n f) true := by
+theorem NumericRows.normalize {framed : Bool} {s : Spend t root} {f mods} (child : NumericRows s f mods framed) :
+    DynamicRows s (.n f) true framed := by
   intro sat w gen
-  have row : generatedRow s.env f sat = some w := by cases sat <;> exact gen
-  obtain ⟨top, value, extra, facts, charge, len, frame⟩ := child sat w row
+  have row : generatedRow s.env f sat = some w := by cases sat <;> exact gen.generated
+  obtain ⟨top, value, extra, facts, charge, len, frame⟩ := child sat w (gen.reuse row)
   have cost : staticOpCount (.n f) = staticOpCount f + 1 := nonPushOpCount_append _ [.op .OP_0NOTEQUAL]
   refine ⟨extra, charge, ?_⟩
   dsimp only
@@ -88,12 +88,12 @@ theorem NumericRows.normalize {s : Spend t root} {f mods} (child : NumericRows s
 
 /-- An and_v guard consumes its arguments before the B child leaves its
 actual number on the stack. The type of and_v inherits the child's u. -/
-theorem NumericRows.andV {s : Spend t root} {x y mx my} (guard : DynamicRows s x false)
-    (child : NumericRows s y my) (unit : mx.u = true → my.u = true) : NumericRows s (.and_v x y) mx := by
+theorem NumericRows.andV {framed : Bool} {s : Spend t root} {x y mx my} (guard : DynamicRows s x false framed)
+    (child : NumericRows s y my framed) (unit : mx.u = true → my.u = true) : NumericRows s (.and_v x y) mx framed := by
   intro sat w gen
-  obtain ⟨u, v, hu, hv, rfl⟩ := andVRows sat gen
-  obtain ⟨dx, bx, lu, hx⟩ := guard true u hu
-  obtain ⟨top, value, dy, facts, by', lv, hy⟩ := child sat v hv
+  obtain ⟨u, v, hu, hv, rfl⟩ := andVRows sat gen.generated
+  obtain ⟨dx, bx, lu, hx⟩ := guard true u (gen.first hu)
+  obtain ⟨top, value, dy, facts, by', lv, hy⟩ := child sat v (gen.second hv)
   refine ⟨top, value, dx + dy, facts.monoUnit unit, ?_, ?_⟩
   · cases sat <;> exact dynamicChargeBound_sequential bx by'
   · dsimp only
@@ -102,16 +102,16 @@ theorem NumericRows.andV {s : Spend t root} {x y mx my} (guard : DynamicRows s x
     simp only [Witness.combine, List.reverse_append, List.length_append]
     exact ⟨by omega, (hx.andV hy).weakenPeak (by simp; omega)⟩
 
-theorem NumericRows.andor {s : Spend t root} {x y z my mz mods}
+theorem NumericRows.andor {framed : Bool} {s : Spend t root} {x y z my mz mods}
     (members : ∀ e ∈ compileConcrete (.andor x y z), e ∈ compileConcrete root)
-    (guard : DynamicRows s x true) (left : NumericRows s y my) (right : NumericRows s z mz)
+    (guard : DynamicRows s x true framed) (left : NumericRows s y my framed) (right : NumericRows s z mz framed)
     (uy : mods.u = true → my.u = true) (uz : mods.u = true → mz.u = true) :
-    NumericRows s (.andor x y z) mods := by
+    NumericRows s (.andor x y z) mods framed := by
   intro sat w gen
-  obtain ⟨bit, u, v, hu, hv, rfl⟩ := andorRows sat gen
-  obtain ⟨dx, bx, lu, hx⟩ := guard bit u hu
-  have child : NumericRows s (if bit then y else z) (if bit then my else mz) := by cases bit <;> assumption
-  obtain ⟨top, value, dy, facts, by', lv, hy⟩ := child sat v hv
+  obtain ⟨bit, u, v, hu, hv, rfl⟩ := andorRows sat gen.generated
+  obtain ⟨dx, bx, lu, hx⟩ := guard bit u (gen.first hu)
+  have child : NumericRows s (if bit then y else z) (if bit then my else mz) framed := by cases bit <;> assumption
+  obtain ⟨top, value, dy, facts, by', lv, hy⟩ := child sat v (gen.second hv)
   have step := BaseFrame.andor bit members (show castToBool (boolToElement bit) = bit by cases bit <;> rfl) hx hy
   refine ⟨top, value, dx + dy, facts.monoUnit (by cases bit <;> assumption), ?_, ?_⟩
   · cases bit <;> cases sat <;>
@@ -127,14 +127,14 @@ theorem NumericRows.andor {s : Spend t root} {x y z my mz mods}
       dsimp only [staticOpCount]
       omega
 
-theorem NumericRows.orD {s : Spend t root} {x y my mods}
+theorem NumericRows.orD {framed : Bool} {s : Spend t root} {x y my mods}
     (members : ∀ e ∈ compileConcrete y, e ∈ compileConcrete root)
-    (guard : DynamicRows s x true) (right : NumericRows s y my) (unit : mods.u = true → my.u = true) :
-    NumericRows s (.or_d x y) mods := by
+    (guard : DynamicRows s x true framed) (right : NumericRows s y my framed) (unit : mods.u = true → my.u = true) :
+    NumericRows s (.or_d x y) mods framed := by
   intro sat w gen
   have cost : staticOpCount (.or_d x y) = staticOpCount x + 2 + staticOpCount y + 1 := shortCircuitCount true x y
-  rcases shortCircuitRows true sat gen with ⟨rfl, hg⟩ | ⟨u, v, hu, hv, rfl⟩
-  · obtain ⟨d, charge, len, frame⟩ := guard true w hg
+  rcases shortCircuitRows true sat gen.generated with ⟨rfl, hg⟩ | ⟨u, v, hu, hv, rfl⟩
+  · obtain ⟨d, charge, len, frame⟩ := guard true w (gen.reuse hg)
     refine ⟨_, _, d, BooleanResultFacts.canonical true mods _, dynamicChargeBound_choiceLeft charge, ?_⟩
     dsimp only
     rw [cost]
@@ -142,8 +142,8 @@ theorem NumericRows.orD {s : Spend t root} {x y my mods}
     simp only [↓reduceIte] at step
     rw [show staticOpCount x + d + 2 + staticOpCount y + 1 = staticOpCount x + 2 + staticOpCount y + 1 + d by omega] at step
     exact ⟨by omega, step.weakenPeak (by omega)⟩
-  · obtain ⟨dx, bx, lu, hx⟩ := guard false u hu
-    obtain ⟨top, value, dy, facts, by', lv, hy⟩ := right sat v hv
+  · obtain ⟨dx, bx, lu, hx⟩ := guard false u (gen.first hu)
+    obtain ⟨top, value, dy, facts, by', lv, hy⟩ := right sat v (gen.second hv)
     refine ⟨top, value, dx + dy, facts.monoUnit unit, ?_, ?_⟩
     · cases sat
       · exact dynamicChargeBound_sequential bx by'
@@ -157,10 +157,14 @@ theorem NumericRows.orD {s : Spend t root} {x y my mods}
           staticOpCount x + 2 + staticOpCount y + 1 + (dx + dy) by omega] at step
       exact ⟨by omega, step.weakenPeak (by omega)⟩
 
-theorem NumericRows.verdict {f mods} (s : Spend t f) (run : Run s) (key : CoreKeyPathChecker)
-    (rows : NumericRows s f mods) (sat : Bool) {w} (fr : s.Framed w) (gen : generatedRow s.env f sat = some w) :
+theorem NumericRows.verdict {framed : Bool} {f mods} (s : Spend t f) (run : Run s) (key : CoreKeyPathChecker)
+    (rows : NumericRows s f mods framed) (sat : Bool) {w} (fr : s.Framed w) (gen : generatedRow s.env f sat = some w) :
     s.verdict key w = if sat then .ok () else .error (.script .evalFalse) := by
-  obtain ⟨_, _, _, facts, charge, _, frame⟩ := rows sat w gen
+  have small : w.ItemsBounded := by
+    intro item mem
+    apply (fr.1.items item ?_).1
+    cases t <;> simp [Target.arguments, mem]
+  obtain ⟨_, _, _, facts, charge, _, frame⟩ := rows sat w (rowSelection_iff.mpr ⟨gen, fun _ => small⟩)
   exact generated_frame_verdict s run key sat fr facts.truth charge frame
 
 end LeanMiniscript.Miniscript.Legacy

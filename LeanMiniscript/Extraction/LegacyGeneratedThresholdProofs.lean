@@ -212,8 +212,8 @@ theorem StaticRows.threshold {t root k x xs} {s : Spend t root}
 
 /-- A W child charges the keys it actually checks and returns the saved
 accumulator beside its Boolean, in the order set by its wrapper. -/
-def DynamicWRows {t root} (s : Spend t root) (f : CoreFragment) : Prop :=
-  ∀ sat : Bool, ∀ w, generatedRow s.env f sat = some w →
+def DynamicWRows {t root} (s : Spend t root) (f : CoreFragment) (framed : Bool := false) : Prop :=
+  ∀ sat : Bool, ∀ w, RowSelection framed w (generatedRow s.env f sat = some w) →
     ∃ extra, dynamicChargeBound (projectedDynamicOps f sat) extra ∧
       let ops := staticOpCount f + extra
       w.length ≤ ops ∧ ∀ saved : ByteArray, ∃ order : WStackOrder,
@@ -252,8 +252,9 @@ theorem DynamicWRows.swap {t root f} {s : Spend t root} (child : DynamicRows s f
 
 open ResourceAnalysis
 
-private theorem dynamicTail {t root xs total args} {s : Spend t root} (rows : Selected s.env xs total args)
-    (children : ∀ x ∈ xs, DynamicWRows s x) (acc : Nat) (safe : acc + total < maxArithmeticScriptNatExclusive) :
+private theorem dynamicTail {framed : Bool} {t root xs total args} {s : Spend t root} (rows : Selected s.env xs total args)
+    (small : framed = true → Witness.ItemsBounded args)
+    (children : ∀ x ∈ xs, DynamicWRows s x framed) (acc : Nat) (safe : acc + total < maxArithmeticScriptNatExclusive) :
     ∃ extra,
       (∀ states prior, dynamicChargeBound (List.getD states acc none) prior →
         dynamicChargeBound ((opThresholdFold states (opPathBoundsList xs)).getD (acc + total) none) (prior + extra)) ∧
@@ -265,9 +266,10 @@ private theorem dynamicTail {t root xs total args} {s : Spend t root} (rows : Se
     intro st _ _ _
     simp [tailCode, tailOps, compileThreshTailWithKeyHash, nonPushOpCount, runSegment]
   | @cons x xs w n args b selected _ ih =>
-    obtain ⟨dx, bx, len, child⟩ := children x (.head _) b w selected
+    obtain ⟨dx, bx, len, child⟩ := children x (.head _) b w (rowSelection_iff.mpr
+      ⟨selected, fun h item mem => (Witness.ItemsBounded.append.mp (small h)).1 item (List.mem_reverse.mpr mem)⟩)
     obtain ⟨order, step⟩ := child (scriptNat acc)
-    obtain ⟨dt, propagate, al, rest⟩ := ih (fun y mem => children y (.tail _ mem)) (acc + b.toNat) (by omega)
+    obtain ⟨dt, propagate, al, rest⟩ := ih (fun h => (Witness.ItemsBounded.append.mp (small h)).2) (fun y mem => children y (.tail _ mem)) (acc + b.toNat) (by omega)
     refine ⟨dx + dt, ?_, ?_⟩
     · intro states prior bound
       simpa only [opPathBoundsList, opThresholdFold, Nat.add_assoc] using
@@ -286,22 +288,26 @@ private theorem dynamicTail {t root xs total args} {s : Spend t root} (rows : Se
 
 /-- Advance the compiler's cost table and the BASE stack accumulator with
 the same selected rows. A child adds its key charge on either projection. -/
-theorem DynamicRows.threshold {t root k x xs} {s : Spend t root}
+theorem DynamicRows.threshold {framed : Bool} {t root k x xs} {s : Spend t root}
     (allowed : fragmentAllowed (.thresh k (x :: xs)) = true)
-    (head : DynamicRows s x true) (children : ∀ y ∈ xs, DynamicWRows s y) :
-    DynamicRows s (.thresh k (x :: xs)) true := by
+    (head : DynamicRows s x true framed) (children : ∀ y ∈ xs, DynamicWRows s y framed) :
+    DynamicRows (framed := framed) s (.thresh k (x :: xs)) true := by
   intro sat w gen
-  obtain ⟨valid, rows⟩ := thresholdSelection allowed sat gen
+  obtain ⟨valid, rows⟩ := thresholdSelection allowed sat gen.generated
   have small := compiled_push_bound allowed (.pushNum k) (by simp [compileConcrete, compileWithKeyHash])
   generalize count : (if sat then k else 0) = total at rows
   generalize input : w.reverse = stack at rows
   cases rows with
   | @cons _ _ u n args b first tail =>
-    obtain ⟨dx, bx, ul, firstRun⟩ := head b u first
+    obtain ⟨dx, bx, ul, firstRun⟩ := head b u (rowSelection_iff.mpr
+      ⟨first, fun flag item mem => (rowSelection_iff.mp gen).2 flag item
+        (List.mem_reverse.mp (by rw [input]; exact List.mem_append_left args (List.mem_reverse.mpr mem)))⟩)
     have safe : b.toNat + n < maxArithmeticScriptNatExclusive := by
       rw [← count]
       cases sat <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> first | exact valid.2.2.1 | decide
-    obtain ⟨dt, propagate, al, tailRun⟩ := dynamicTail tail children b.toNat safe
+    obtain ⟨dt, propagate, al, tailRun⟩ := dynamicTail tail
+      (fun flag item mem => (rowSelection_iff.mp gen).2 flag item
+        (List.mem_reverse.mp (by rw [input]; exact List.mem_append_right u.reverse mem))) children b.toNat safe
     have initial : dynamicChargeBound ([some 0].getD 0 none) 0 := ⟨0, rfl, Nat.zero_le _⟩
     have charged := propagate (opThresholdStep [some 0] (opPathBounds x)) dx
       (by simpa using dynamicChargeBound_thresholdStep b initial bx)

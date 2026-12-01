@@ -6,23 +6,23 @@ open LeanMiniscript.Bitcoin LeanMiniscript.Script LeanMiniscript.Extraction Lean
 
 /-- W preserves its parent's operand alongside the child's Script number
 in the stack order determined by a: or s:. -/
-def NumericWRows {t root} (s : Spend t root) (f : CoreFragment) (mods : CorrectnessModifiers) : Prop :=
-  ∀ sat : Bool, ∀ w, generatedRow s.env f sat = some w →
+def NumericWRows {t root} (s : Spend t root) (f : CoreFragment) (mods : CorrectnessModifiers) (framed : Bool := false) : Prop :=
+  ∀ sat : Bool, ∀ w, RowSelection framed w (generatedRow s.env f sat = some w) →
     ∃ top value extra, BooleanResultFacts top value sat mods s.flags.script ∧
       dynamicChargeBound (projectedDynamicOps f sat) extra ∧
       let ops := staticOpCount f + extra
       w.length ≤ ops ∧ ∀ saved : ByteArray, ∃ order : WStackOrder,
         BaseFrame s (compileConcrete f) (saved :: w.reverse) (order.outputs saved top) ops (3 * ops + 2)
 
-theorem NumericWRows.unit {t root f mods} {s : Spend t root} (row : NumericWRows s f mods)
-    (unit : mods.u = true) : DynamicWRows s f := by
+theorem NumericWRows.unit {framed : Bool} {t root f mods} {s : Spend t root} (row : NumericWRows s f mods framed)
+    (unit : mods.u = true) : DynamicWRows s f framed := by
   intro sat w gen
   obtain ⟨top, _, _, facts, charge, len, frame⟩ := row sat w gen
   rw [facts.eq_boolToElement_of_unit unit] at frame
   exact ⟨_, charge, len, frame⟩
 
-theorem NumericWRows.alt {t root f mods} {s : Spend t root} (child : NumericRows s f mods) :
-    NumericWRows s (.a f) mods := by
+theorem NumericWRows.alt {framed : Bool} {t root f mods} {s : Spend t root} (child : NumericRows s f mods framed) :
+    NumericWRows s (.a f) mods framed := by
   intro sat w gen
   obtain ⟨top, value, d, facts, bound, len, run⟩ := child sat w gen
   refine ⟨top, value, d, facts, bound, ?_⟩
@@ -35,9 +35,9 @@ theorem NumericWRows.alt {t root f mods} {s : Spend t root} (child : NumericRows
   rw [cost]
   exact ⟨by omega, fun saved => ⟨.savedFirst, (run.alt saved).weakenPeak (by simp; omega)⟩⟩
 
-theorem NumericWRows.swap {t root f mods} {s : Spend t root} (child : NumericRows s f mods)
+theorem NumericWRows.swap {framed : Bool} {t root f mods} {s : Spend t root} (child : NumericRows s f mods framed)
     (one : ∀ sat : Bool, ∀ w, generatedRow s.env f sat = some w → w.length = 1) :
-    NumericWRows s (.s f) mods := by
+    NumericWRows s (.s f) mods framed := by
   intro sat w gen
   obtain ⟨top, value, d, facts, bound, len, run⟩ := child sat w gen
   refine ⟨top, value, d, facts, bound, ?_⟩
@@ -46,7 +46,7 @@ theorem NumericWRows.swap {t root f mods} {s : Spend t root} (child : NumericRow
     rw [show staticOpCount (.s f) = 1 + staticOpCount f from nonPushOpCount_append [.op .OP_SWAP] _]
     omega
   rw [cost]
-  obtain ⟨arg, rfl⟩ := List.length_eq_one_iff.mp (one sat w gen)
+  obtain ⟨arg, rfl⟩ := List.length_eq_one_iff.mp (one sat w gen.generated)
   refine ⟨by simp, fun saved => ?_⟩
   change BaseFrame _ _ [arg] [top] _ _ at run
   exact ⟨.resultFirst, ((BaseFrame.swap s saved arg).append (run.suffix [saved])).weakenPeak (by simp)⟩
@@ -68,13 +68,13 @@ private theorem numericBooleanOp {t root} (s : Spend t root) (order : WStackOrde
       show ¬1000 < st.stack.length + 1 + st.altStack.length by omega,
       fx.nonzero, fy.nonzero, bind, Except.bind, Except.map, pure, Except.pure]
 
-theorem NumericRows.boolean {t root x y mx my} {s : Spend t root} (either : Bool)
-    (left : NumericRows s x mx) (right : NumericWRows s y my) :
-    DynamicRows s (if either then .or_b x y else .and_b x y) true := by
+theorem NumericRows.boolean {framed : Bool} {t root x y mx my} {s : Spend t root} (either : Bool)
+    (left : NumericRows s x mx framed) (right : NumericWRows s y my framed) :
+    DynamicRows s (if either then .or_b x y else .and_b x y) true framed := by
   intro sat w gen
-  obtain ⟨a, b, u, v, hu, hv, bits, rfl⟩ := booleanRows either sat gen
-  obtain ⟨topX, vx, dx, fx, bx, lu, hx⟩ := left a u hu
-  obtain ⟨topY, vy, dy, fy, by', lv, child⟩ := right b v hv
+  obtain ⟨a, b, u, v, hu, hv, bits, rfl⟩ := booleanRows either sat gen.generated
+  obtain ⟨topX, vx, dx, fx, bx, lu, hx⟩ := left a u (gen.first hu)
+  obtain ⟨topY, vy, dy, fy, by', lv, child⟩ := right b v (gen.second hv)
   obtain ⟨order, hy⟩ := child topX
   have op := numericBooleanOp s order either sat fx fy bits
   have finish := ((hx.suffix v.reverse).append hy).append op

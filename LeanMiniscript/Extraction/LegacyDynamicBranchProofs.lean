@@ -62,12 +62,12 @@ theorem DynamicRows.pk {t root} (s : Spend t root) (run : Run s) (k : PubKey)
   · cases verify <;> cases sat <;> first | rfl | contradiction
   · cases verify <;> exact ⟨Nat.le_refl 1, exec.weakenPeak (by decide : 2 ≤ 4)⟩
 
-theorem DynamicRows.andV {t root x y r} {s : Spend t root} (left : DynamicRows s x false)
-    (right : DynamicRows s y r) : DynamicRows s (.and_v x y) r := by
+theorem DynamicRows.andV {framed : Bool} {t root x y r} {s : Spend t root} (left : DynamicRows s x false framed)
+    (right : DynamicRows s y r framed) : DynamicRows s (.and_v x y) r framed := by
   intro sat w gen
-  obtain ⟨u, v, hu, hv, rfl⟩ := andVRows sat gen
-  obtain ⟨dx, bx, lu, hx⟩ := left true u hu
-  obtain ⟨dy, by', lv, hy⟩ := right sat v hv
+  obtain ⟨u, v, hu, hv, rfl⟩ := andVRows sat gen.generated
+  obtain ⟨dx, bx, lu, hx⟩ := left true u (gen.first hu)
+  obtain ⟨dy, by', lv, hy⟩ := right sat v (gen.second hv)
   refine ⟨dx + dy, ?_, ?_⟩
   · cases sat <;> exact dynamicChargeBound_sequential bx by'
   · dsimp only
@@ -77,12 +77,12 @@ theorem DynamicRows.andV {t root x y r} {s : Spend t root} (left : DynamicRows s
     simp only [Witness.combine, List.length_append, List.reverse_append]
     exact ⟨by omega, (hx.andV hy).weakenPeak (by simp; omega)⟩
 
-theorem DynamicRows.shortCircuit {t root x y} {s : Spend t root} (keep : Bool)
+theorem DynamicRows.shortCircuit {framed : Bool} {t root x y} {s : Spend t root} (keep : Bool)
     (members : ∀ e ∈ compileConcrete y, e ∈ compileConcrete root)
-    (left : DynamicRows s x true) (right : DynamicRows s y keep) : DynamicRows s (shortCircuitFragment keep x y) keep := by
+    (left : DynamicRows s x true framed) (right : DynamicRows s y keep framed) : DynamicRows s (shortCircuitFragment keep x y) keep framed := by
   intro sat w gen
-  rcases shortCircuitRows keep sat gen with ⟨rfl, h⟩ | ⟨u, v, hu, hv, rfl⟩
-  · obtain ⟨d, bound, len, exec⟩ := left true w h
+  rcases shortCircuitRows keep sat gen.generated with ⟨rfl, h⟩ | ⟨u, v, hu, hv, rfl⟩
+  · obtain ⟨d, bound, len, exec⟩ := left true w (gen.reuse h)
     refine ⟨d, ?_, ?_⟩
     · cases keep <;> exact dynamicChargeBound_choiceLeft bound
     · dsimp only
@@ -93,10 +93,11 @@ theorem DynamicRows.shortCircuit {t root x y} {s : Spend t root} (keep : Bool)
       rw [cost] at step
       refine ⟨by omega, step.weakenPeak ?_⟩
       cases keep <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> omega
-  · obtain ⟨dx, bx, lu, hx⟩ := left false u hu
-    obtain ⟨dy, by', lv, hy⟩ := right sat v hv
+  · obtain ⟨dx, bx, lu, hx⟩ := left false u (gen.first hu)
+    obtain ⟨dy, by', lv, hy⟩ := right sat v (gen.second hv)
     refine ⟨dx + dy, ?_, ?_⟩
-    · cases keep <;> cases sat
+    · have raw := gen.generated
+      cases keep <;> cases sat
       · contradiction
       · exact dynamicChargeBound_choiceRight (dynamicChargeBound_sequential bx by')
       · exact dynamicChargeBound_sequential bx by'
@@ -112,15 +113,15 @@ theorem DynamicRows.shortCircuit {t root x y} {s : Spend t root} (keep : Bool)
       refine ⟨by omega, h.weakenPeak ?_⟩
       cases keep <;> simp only [Bool.false_eq_true, ↓reduceIte] at * <;> omega
 
-theorem DynamicRows.andor {t root x y z r} {s : Spend t root}
+theorem DynamicRows.andor {framed : Bool} {t root x y z r} {s : Spend t root}
     (members : ∀ e ∈ compileConcrete (.andor x y z), e ∈ compileConcrete root)
-    (guard : DynamicRows s x true) (left : DynamicRows s y r) (right : DynamicRows s z r) :
-    DynamicRows s (.andor x y z) r := by
+    (guard : DynamicRows s x true framed) (left : DynamicRows s y r framed) (right : DynamicRows s z r framed) :
+    DynamicRows s (.andor x y z) r framed := by
   intro sat w gen
-  obtain ⟨bit, u, v, hu, hv, rfl⟩ := andorRows sat gen
-  have child : DynamicRows s (if bit then y else z) r := by cases bit <;> assumption
-  obtain ⟨dx, bx, lu, hx⟩ := guard bit u hu
-  obtain ⟨dy, by', lv, hy⟩ := child sat v hv
+  obtain ⟨bit, u, v, hu, hv, rfl⟩ := andorRows sat gen.generated
+  have child : DynamicRows s (if bit then y else z) r framed := by cases bit <;> assumption
+  obtain ⟨dx, bx, lu, hx⟩ := guard bit u (gen.first hu)
+  obtain ⟨dy, by', lv, hy⟩ := child sat v (gen.second hv)
   have truth : castToBool (boolToElement bit) = bit := by cases bit <;> rfl
   have step := BaseFrame.andor bit members truth hx hy
   refine ⟨dx + dy, ?_, ?_⟩
