@@ -149,6 +149,19 @@ private theorem shortKey (k : PubKey) (ok : KeyEncoding.validatePublicKey k.byte
   have h := compiled_push_bound (f := .c (.pk_k k)) ok (.pushData k.bytes) (by simp [compileConcrete, compileWithKeyHash])
   exact Nat.le_trans h (by decide : 65 ≤ 520)
 
+/-- Execute a generated PK child against its enclosing BASE scriptCode, with
+the remaining arguments below its signature and the parent's operation count. -/
+theorem generated_pk_segment {t root} (s : Spend t root) (run : Run s) (k : PubKey)
+    (member : k ∈ root.keys) (allowed : KeyEncoding.validatePublicKey k.bytes = true)
+    (value : Bool) (sig : ByteArray)
+    (selected : if value then s.env.signatureFor k = some sig else sig = falseElement)
+    (tail : Stack) (op : Nat) (room : tail.length + 2 ≤ 1000) (budget : op + 1 ≤ 201) :
+    runSegment ⟨s.oracles .base, s.compiled.bytes⟩ s.flags.script s.context
+      (compileConcrete (.c (.pk_k k)))
+      {stack := sig :: tail, altStack := [], weight := 0, operationCount := op} =
+      .ok {stack := boolToElement value :: tail, altStack := [], weight := 0, operationCount := op + 1} :=
+  keyStep_ok s run k member (shortKey k allowed) value false sig selected (by simp) tail op room budget
+
 private theorem keyConjunctionSegment {t root} (s : Spend t root) (run : Run s) (keys : List PubKey)
     (last : PubKey) (sat : Bool) {args : Witness}
     (gen : (if sat then satisfy (keyConjunction keys last) s.env else dissatisfy (keyConjunction keys last) s.env) = some args)
