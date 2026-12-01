@@ -1,4 +1,5 @@
 import LeanMiniscript.Extraction.BitcoinCoreScriptExecution
+import LeanMiniscript.Bitcoin.Sha1Proofs
 import LeanMiniscript.Script.Codec.ExecutionProofs
 import LeanMiniscript.Script.RuntimeErasure
 import LeanMiniscript.Miniscript.CompileConcrete
@@ -173,6 +174,14 @@ theorem instructionSignatures_coreTimelockFallback (opcode : Opcode) (state : Ru
         (opcode == .OP_CHECKSEQUENCEVERIFY && !flags.checkSequenceVerify) then .OP_NOP
       else opcode) state flags = instructionSignatures opcode state flags := by
   cases opcode <;> simp +decide <;> split <;> rfl
+
+/-- Executing OP_SHA1 puts the FIPS 180-4 digest of the top item on the stack. -/
+theorem evaluate_sha1_fips (oracle : CryptoOracle) (rest : Script) (top : StackElement)
+    (stack altStack : Stack) (flags : ScriptFlags) (ctx : TxContext) :
+    evaluate oracle (.op .OP_SHA1 :: rest) (top :: stack) altStack flags ctx =
+      evaluate oracle rest (Bitcoin.SHA1.Fips.digest top :: stack) altStack flags ctx := by
+  rw [← Bitcoin.SHA1.Fips.hash_eq]
+  simp only [evaluate]
 
 /-- The raw step of OP_SHA1 is the typed step. Core runs 0xa7 on a branch of
 its own: outside Tapscript it counts one operation, an executed step replaces
