@@ -166,7 +166,7 @@ private theorem elseStep (o : ScriptCodeOracles) (flags : ScriptFlags) (ctx : Tx
     base, Nat.not_lt.mpr budget, Nat.not_lt.mpr room, atBranch, bind, Except.bind, Except.map,
     pure, Except.pure]
 
-private theorem endStep (o : ScriptCodeOracles) (flags : ScriptFlags) (ctx : TxContext)
+theorem endStep (o : ScriptCodeOracles) (flags : ScriptFlags) (ctx : TxContext)
     (base : ctx.sigVersion = .base) (st : RuntimeState) (v : Bool)
     (room : st.stack.length + st.altStack.length ≤ 1000) (budget : st.operationCount + 1 ≤ 201) :
     runSegment o flags ctx [.op .OP_ENDIF] {st with conditions := v :: st.conditions} =

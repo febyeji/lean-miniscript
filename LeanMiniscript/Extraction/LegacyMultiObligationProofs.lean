@@ -96,6 +96,15 @@ private theorem chosen {k keys env args} (sat : satisfy (.multi k keys) env = so
   obtain ⟨rel, count⟩ := trace.toOrderedMultiSignatures
   exact ⟨inner, wire, count, rel⟩
 
+theorem multi_satisfaction_top {k keys env w} (positive : 0 < k) (gen : satisfy (.multi k keys) env = some w) :
+    ∃ top tail j, w.reverse = top :: tail ∧ j ∈ keys ∧ env.signatureFor j = some top := by
+  obtain ⟨sigs, rfl, count, rel⟩ := chosen gen
+  cases sigs with
+  | nil => simp at count; omega
+  | cons sig rest =>
+    obtain ⟨j, mem, selected⟩ := members rel sig (.head _)
+    exact ⟨sig, rest ++ [falseElement], j, by simp, List.mem_reverse.mp mem, selected⟩
+
 private theorem verdict {t k keys} (s : Spend t (.multi k keys)) (run : Run s)
     (key : CoreKeyPathChecker) (args : Witness) (fr : s.Framed args) :
     s.verdict key args = (executeCoreScript s.flags s.context s.oracles

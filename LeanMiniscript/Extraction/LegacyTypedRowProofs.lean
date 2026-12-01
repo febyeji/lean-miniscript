@@ -1,3 +1,4 @@
+import LeanMiniscript.Extraction.LegacySizeGuardProofs
 import LeanMiniscript.Extraction.LegacyKeyRowProofs
 import LeanMiniscript.Extraction.LegacyNumericBooleanProofs
 
@@ -87,10 +88,14 @@ private theorem NumericWRows.retype {t root f m n} {s : Spend t root} (h : Numer
   obtain ⟨top, value, d, facts, rest⟩ := h sat w gen
   exact ⟨top, value, d, facts.monoUnit unit, rest⟩
 
+/-- Every signature selected at a key in this fragment fits in a Script stack item. -/
+def SignatureItemsBounded {t f} (s : Spend t f) : Prop :=
+  ∀ k ∈ f.keys, ∀ sig, s.env.signatureFor k = some sig → sig.size ≤ 520
+
 private theorem typed_rows {t root f ty} (s : Spend t root) (run : Run s) (typed : HasType .p2wsh f ty)
     (allowed : fragmentAllowed f = true) (keys : ∀ k ∈ f.keys, k ∈ root.keys)
     (locks : ∀ l ∈ f.hashLocks, l ∈ root.hashLocks) (member : Within (compileConcrete root) (compileConcrete f))
-    (noIf : .op .OP_IF ∉ compileConcrete root) : TypedRows s f ty := by
+    (guarded : .op .OP_IF ∉ compileConcrete root ∨ SignatureItemsBounded s) : TypedRows s f ty := by
   cases typed with
   | zero => exact (DynamicRows.constant s false).numeric _
   | one => exact (DynamicRows.constant s true).numeric _
@@ -104,33 +109,42 @@ private theorem typed_rows {t root f ty} (s : Spend t root) (run : Run s) (typed
   | ripemd160 h => exact (DynamicRows.hashLock s run (.ripemd160 h) allowed (locks _ (.head _)) false).numeric _
   | multi k ks _ _ => exact (DynamicRows.multi s run allowed keys false).numeric _
   | or_i | d_wrap | multi_a => contradiction
-  | j_wrap => exact False.elim (noIf (member [.op .OP_SIZE, .op .OP_0NOTEQUAL] _ _ rfl (.inr rfl)))
+  | @j_wrap x m tx nonzero =>
+    have full := member.before [.op .OP_SIZE,.op .OP_0NOTEQUAL,.op .OP_IF] [.op .OP_ENDIF] rfl (by simp)
+    have child : NumericRows s x m := typed_rows s run tx allowed keys locks (withinFull full) guarded
+    apply child.sizeGuard (n := {o := m.o, n := true, d := true, u := m.u}) id full
+    intro w gen
+    rcases guarded with noIf | bounded
+    · exact False.elim (noIf (member [.op .OP_SIZE, .op .OP_0NOTEQUAL] _ _ rfl (.inr rfl)))
+    · obtain ⟨top, rest, eq, ne, small | ⟨k, mem, hit⟩⟩ := generated_nonempty_top s run tx allowed keys locks nonzero gen
+      · exact ⟨top, rest, eq, ne, by omega⟩
+      · exact ⟨top, rest, eq, ne, bounded k mem top hit⟩
   | @c_wrap x m typed =>
     have scope := member.child [] [.op .OP_CHECKSIG] rfl
-    have child : KeyRows s x := typed_rows s run typed allowed keys locks scope noIf
+    have child : KeyRows s x := typed_rows s run typed allowed keys locks scope guarded
     exact (child.check run).numeric _
   | @n_wrap x m typed =>
     have scope := member.child [] [.op .OP_0NOTEQUAL] rfl
-    have child : NumericRows s x m := typed_rows s run typed allowed keys locks scope noIf
+    have child : NumericRows s x m := typed_rows s run typed allowed keys locks scope guarded
     exact child.normalize.numeric _
   | @v_wrap x m typed =>
-    have child : NumericRows s x m := typed_rows s run typed allowed keys locks member.unverify noIf
+    have child : NumericRows s x m := typed_rows s run typed allowed keys locks member.unverify guarded
     exact child.verify
   | @a_wrap x m typed =>
     have scope := member.child [.op .OP_TOALTSTACK] [.op .OP_FROMALTSTACK] rfl
-    have child : NumericRows s x m := typed_rows s run typed allowed keys locks scope noIf
+    have child : NumericRows s x m := typed_rows s run typed allowed keys locks scope guarded
     exact (NumericWRows.alt child).retype id
   | @s_wrap x m typed one =>
     have scope := member.child (child := compileConcrete x) [.op .OP_SWAP] [] (by simp [compileConcrete, compileWithKeyHash])
-    have child : NumericRows s x m := typed_rows s run typed allowed keys locks scope noIf
+    have child : NumericRows s x m := typed_rows s run typed allowed keys locks scope guarded
     exact (NumericWRows.swap child (fun sat _ gen => (generated_arity typed allowed s.env sat gen).2 one)).retype id
   | @and_v x y mx ty tx tt branch =>
     obtain ⟨ax, ay⟩ := Bool.and_eq_true_iff.mp allowed
     have hx : DynamicRows s x false := typed_rows s run tx ax (fun k h => keys _ (List.mem_append_left _ h))
-      (fun l h => locks _ (List.mem_append_left _ h)) (member.child [] (compileConcrete y) rfl) noIf
+      (fun l h => locks _ (List.mem_append_left _ h)) (member.child [] (compileConcrete y) rfl) guarded
     have hy := typed_rows s run tt ay (fun k h => keys _ (List.mem_append_right _ h))
       (fun l h => locks _ (List.mem_append_right _ h))
-      (member.child (compileConcrete x) [] (by simp [compileConcrete, compileWithKeyHash])) noIf
+      (member.child (compileConcrete x) [] (by simp [compileConcrete, compileWithKeyHash])) guarded
     obtain ⟨b,my⟩ := ty
     cases b with
     | B => exact NumericRows.andV hx hy id
@@ -141,9 +155,9 @@ private theorem typed_rows {t root f ty} (s : Spend t root) (run : Run s) (typed
     obtain ⟨ax, ay⟩ := Bool.and_eq_true_iff.mp allowed
     have hx : NumericRows s x mx := typed_rows s run tx ax (fun k h => keys _ (List.mem_append_left _ h))
       (fun l h => locks _ (List.mem_append_left _ h)) (member.child [] (compileConcrete y ++ [_]) (by
-        simp [compileConcrete, compileWithKeyHash, List.append_assoc]; rfl)) noIf
+        simp [compileConcrete, compileWithKeyHash, List.append_assoc]; rfl)) guarded
     have hy : NumericWRows s y my := typed_rows s run ty ay (fun k h => keys _ (List.mem_append_right _ h))
-      (fun l h => locks _ (List.mem_append_right _ h)) (member.child (compileConcrete x) [_] rfl) noIf
+      (fun l h => locks _ (List.mem_append_right _ h)) (member.child (compileConcrete x) [_] rfl) guarded
     first | exact (NumericRows.boolean false hx hy).numeric _ | exact (NumericRows.boolean true hx hy).numeric _
   | @or_c x y mx my tx _ ux ty | @or_d x y mx my tx _ ux ty =>
     obtain ⟨ax, ay⟩ := Bool.and_eq_true_iff.mp allowed
@@ -151,9 +165,9 @@ private theorem typed_rows {t root f ty} (s : Spend t root) (run : Run s) (typed
       apply member.before (compileConcrete x ++ _) [.op .OP_ENDIF] rfl (by simp)
     have hx : NumericRows s x mx := typed_rows s run tx ax (fun k h => keys _ (List.mem_append_left _ h))
       (fun l h => locks _ (List.mem_append_left _ h)) (member.child [] _ (by
-        simp [compileConcrete, compileWithKeyHash, List.append_assoc]; rfl)) noIf
+        simp [compileConcrete, compileWithKeyHash, List.append_assoc]; rfl)) guarded
     have hy := typed_rows s run ty ay (fun k h => keys _ (List.mem_append_right _ h))
-      (fun l h => locks _ (List.mem_append_right _ h)) (withinFull full) noIf
+      (fun l h => locks _ (List.mem_append_right _ h)) (withinFull full) guarded
     first | exact DynamicRows.shortCircuit false full (hx.unit ux) hy | exact NumericRows.orD full (hx.unit ux) hy id
   | @andor x y z mx ty tz tx _ ux tty ttz branch same =>
     obtain ⟨axy, az⟩ := Bool.and_eq_true_iff.mp allowed
@@ -161,13 +175,13 @@ private theorem typed_rows {t root f ty} (s : Spend t root) (run : Run s) (typed
     have full := member.ending (pre := _) (e := .op .OP_ENDIF) rfl rfl
     have hx : NumericRows s x mx := typed_rows s run tx ax (fun k h => keys k (by simp [CoreFragment.keys,h]))
       (fun l h => locks l (by simp [CoreFragment.hashLocks,h])) (withinFull (fun e h => full e (by
-        simp only [compileConcrete] at h; simp [compileConcrete, compileWithKeyHash, h]))) noIf
+        simp only [compileConcrete] at h; simp [compileConcrete, compileWithKeyHash, h]))) guarded
     have hy := typed_rows s run tty ay (fun k h => keys k (by simp [CoreFragment.keys,h]))
       (fun l h => locks l (by simp [CoreFragment.hashLocks,h])) (withinFull (fun e h => full e (by
-        simp only [compileConcrete] at h; simp [compileConcrete, compileWithKeyHash, h]))) noIf
+        simp only [compileConcrete] at h; simp [compileConcrete, compileWithKeyHash, h]))) guarded
     have hz := typed_rows s run ttz az (fun k h => keys k (by simp [CoreFragment.keys,h]))
       (fun l h => locks l (by simp [CoreFragment.hashLocks,h])) (withinFull (fun e h => full e (by
-        simp only [compileConcrete] at h; simp [compileConcrete, compileWithKeyHash, h]))) noIf
+        simp only [compileConcrete] at h; simp [compileConcrete, compileWithKeyHash, h]))) guarded
     obtain ⟨b,my⟩ := ty
     obtain ⟨c,mz⟩ := tz
     change b = c at same
@@ -188,14 +202,14 @@ private theorem typed_rows {t root f ty} (s : Spend t root) (run : Run s) (typed
       apply full
       exact thresholdChildPrefix m e h
     have head : NumericRows s x mx := typed_rows s run tx ax (fun k h => keys _ (List.mem_append_left _ h))
-      (fun l h => locks _ (List.mem_append_left _ h)) (withinFull (children x (.head _))) noIf
+      (fun l h => locks _ (List.mem_append_left _ h)) (withinFull (children x (.head _))) guarded
     apply DynamicRows.numeric (DynamicRows.threshold allowed (head.unit ux) ?_)
     intro y mem
     obtain ⟨m, child, unit⟩ := thresholdType typedTail shape mem
     have row : NumericWRows s y m := typed_rows s run child (permittedMember axs y mem)
       (fun k h => keys _ (TapscriptWitness.threshold_keys_member (List.mem_cons_of_mem x mem) k h))
       (fun l h => locks _ (TapscriptWitness.threshold_locks_member (List.mem_cons_of_mem x mem) l h))
-      (withinFull (children y (.tail _ mem))) noIf
+      (withinFull (children y (.tail _ mem))) guarded
     exact row.unit unit
 termination_by sizeOf f
 decreasing_by
@@ -204,14 +218,11 @@ decreasing_by
   all_goals simp_wf
   all_goals omega
 
-/-- Both legacy targets have generated verdicts and resource limits for
-every checked script without OP_IF. This still admits andor, or_c and
-or_d, which compile to NOTIF. In the legacy profile j: emits OP_IF. -/
-theorem typed_claims_without_if {t f} (s : Spend t f) (run : Run s) (key : CoreKeyPathChecker)
-    (noIf : .op .OP_IF ∉ compileConcrete f) :
+private theorem typed_claims_of_guard {t f} (s : Spend t f) (run : Run s) (key : CoreKeyPathChecker)
+    (guarded : .op .OP_IF ∉ compileConcrete f ∨ SignatureItemsBounded s) :
     Claim s key .satisfaction ∧ Claim s key .dissatisfaction ∧ Claim s key .resourceLimits := by
   have rows := typed_rows s run s.compiled.typed s.compiled.allowed (fun _ h => h) (fun _ h => h)
-    (withinFull (fun _ h => h)) noIf
+    (withinFull (fun _ h => h)) guarded
   unfold TypedRows at rows
   rw [s.compiled.topLevel] at rows
   have verdict := NumericRows.verdict s run key rows
@@ -223,5 +234,31 @@ theorem typed_claims_without_if {t f} (s : Spend t f) (run : Run s) (key : CoreK
   · rw [verdict false fr dsat] at failed
     cases failed
     rfl
+
+/-- Both legacy targets have generated verdicts and resource limits for
+every checked script without OP_IF. This still admits andor, or_c and
+or_d, which compile to NOTIF. In the legacy profile j: emits OP_IF. -/
+theorem typed_claims_without_if {t f} (s : Spend t f) (run : Run s) (key : CoreKeyPathChecker)
+    (noIf : .op .OP_IF ∉ compileConcrete f) :
+    Claim s key .satisfaction ∧ Claim s key .dissatisfaction ∧ Claim s key .resourceLimits :=
+  typed_claims_of_guard s run key (.inl noIf)
+
+/-- All typed constructors, including nested j:, execute both generated
+rows when the environment's selected signatures fit in stack elements. -/
+theorem typed_claims_of_bounded_signatures {t f} (s : Spend t f) (run : Run s) (key : CoreKeyPathChecker)
+    (bounded : SignatureItemsBounded s) :
+    Claim s key .satisfaction ∧ Claim s key .dissatisfaction ∧ Claim s key .resourceLimits :=
+  typed_claims_of_guard s run key (.inr bounded)
+
+/-- DERSIG, LOW_S or STRICTENC bounds every provided BASE signature. -/
+theorem signatureItemsBounded_of_der {t f} {s : Spend t f} (run : Run s)
+    (der : (s.flags.script.derSig || s.flags.script.lowS || s.flags.script.strictEncoding) = true) :
+    SignatureItemsBounded s := by
+  intro k mem sig hit
+  obtain ⟨valid, enc⟩ := run.signature k mem sig hit
+  by_contra tooLarge
+  have bad : ¬ DerPolicy.Strict sig := fun h => tooLarge (Nat.le_trans h.2.1 (by decide))
+  have ne := valid.1
+  simp [checkSigEncodingFor, checkECDSAEncoding, DerPolicy.check_eq, der, bad, ne, bind, Except.bind] at enc
 
 end LeanMiniscript.Miniscript.Legacy
