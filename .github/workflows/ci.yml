@@ -53,6 +53,22 @@ jobs:
         run: lake env lean --run scripts/legacy_miniscript_obligations.lean --list
       - name: Check PSBT CLI against pinned BIP vectors
         run: python3 scripts/test_psbt_cli.py
+      - name: Restore pinned Core differential oracle
+        id: core-oracle
+        uses: actions/cache@v5
+        with:
+          path: .lake/core-differential
+          key: core-oracle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/core_differential/build_reference.py', 'scripts/core_differential/reference.cpp') }}
+      - name: Build pinned Core interpreter
+        if: steps.core-oracle.outputs.cache-hit != 'true'
+        run: |
+          if ! test -f /usr/include/boost/version.hpp; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends libboost-dev
+          fi
+          python3 scripts/core_differential/build_reference.py
+      - name: Compare generated spends against Core VerifyScript
+        run: python3 scripts/core_differential/compare.py --seed 341 --seed 379 --count 256
       - name: Download pinned Bitcoin Core fixtures
         env:
           CORE_REVISION: f13ae519de94394314cd63a27924b0998ac65d45

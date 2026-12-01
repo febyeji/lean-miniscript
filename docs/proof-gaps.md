@@ -5,6 +5,17 @@ the Lean executor and the Lean translation of Core's VerifyScript for every
 input, followed by guarantees for compiled Miniscript. The pinned C++
 interpreter supplies the reference when reviewing that translation.
 
+## Comparison with the pinned C++ interpreter
+
+CI builds Bitcoin Core f13ae519's consensus library and compares exact
+`VerifyScript` error tags with `verifyTransactionInput` on the same
+one-input fixture transactions. Two fixed seeds and structured cases cover
+BASE, P2SH, native and wrapped v0 programs, and both Taproot paths.
+The manual run also checks each of the 1,048,576 Core-admissible flag
+masks on a fixed input for each of the eight spend paths. These tests sample the translation
+boundary. The universal equality theorem below relates the two Lean
+implementations. [Build, generation and replay](../scripts/core_differential/README.md).
+
 ## What the current theorems quantify over
 
 | Axis | Checked statement at the baseline |
