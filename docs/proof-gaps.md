@@ -462,6 +462,18 @@ reuse all k published signatures in the same slots. Its canonical scriptSig
 therefore has the same bytes. The bare standard template excludes thresholds.
 [Key threshold proofs](../LeanMiniscript/Extraction/LegacyThresholdProofs.lean).
 
+For `andor`, `or_c` and `or_d`, the BASE segment proofs route a guard
+result through the actual NOTIF, IFDUP, ELSE and ENDIF instructions. Both
+arms of `andor` have exact operation counts. A skipped compiled child
+preserves both stacks and its enclosing conditions and incurs one charge
+per opcode, including each skipped CHECKMULTISIG. The selected child runs
+with its parent's scriptCode and a true condition. `orD_pk_left_verdict`
+uses this routing to prove a concrete framed spend with one signature for
+`or_d(pk(K),Y)` for any admitted Y. The general routing rules take
+execution evidence for the selected children. The legacy profile rejects
+`or_i` at every position.
+[BASE branch execution](../LeanMiniscript/Extraction/LegacyBranchExecutionProofs.lean).
+
 ## Native generator model assumptions
 
 For a fixed native input, run `GeneratorEnvironment.materialOK` with the
