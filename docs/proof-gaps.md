@@ -457,6 +457,29 @@ framings use the compiled-spend theorem. `keyThreshold_claims` proves the
 three generated-witness claims for this family on each target.
 [Key threshold proofs](../LeanMiniscript/Extraction/LegacyThresholdProofs.lean).
 
+## Native generator model assumptions
+
+For a fixed native input, run `GeneratorEnvironment.materialOK` with the
+transaction oracle, amount, signature version and scriptCode used by the
+spend. It checks signature validity and encoding at the provider's selected
+keys, plus 32-byte openings and negative examples at the fragment's hash
+locks. `scoped_sound` supplies both `NativeSpend.sound` and
+`NativeSpend.encoding` for `restrictEnv`. `scoped_candidates` preserves the
+original generator's complete candidate pair and `scoped_disclosure` preserves
+the slot and role checks used by `transaction_unique`.
+[Environment construction](../LeanMiniscript/Extraction/GeneratorEnvironmentProofs.lean).
+
+| Premise | Where an interpretation of the opaque symbols is used |
+| --- | --- |
+| `MaterialAgreement` | Signature validity on each selected key/signature pair and opening tests on each supplied or negative lock value. `of_agreesOn` accepts the existing finite material relation on `generatorItems`. |
+| `EmptySignatures` | The abstract witness-v0 ECDSA checker rejects the empty signature for **every** key at the environment digest. The current `SatEnv.Sound` quantifies over all keys. Tapscript discharges this premise by its empty-signature rule. |
+| `HashDefaults` | To extend negative examples outside the fragment, two 32-byte samples must give distinct model outputs for each of the four hashes. `of_samples` uses `defaultsOK` on the concrete oracle and agreement on the eight listed `defaultCalls`. |
+| `CompiledScriptBytes`, `NativeSpend.OnPath` | Concrete and abstract PKH hashes must agree on the compiled key inputs to transport concrete bytes. Signature and hash responses must agree on the reached calls of the witness whose verdict is transported. |
+| `WitnessMaterial.AgreesOn` | Recovery uses signature, lock and key-hash comparisons on published and competing bytes. The signature-origin, unique-key, opening and role checks still concern this particular competitor. |
+
+[Compiled transaction obligations](../LeanMiniscript/Extraction/CompiledOracleTraceProofs.lean),
+[material checks](../LeanMiniscript/Extraction/WitnessMaterialProofs.lean).
+
 ## Next proof steps
 
 1. **Reached transaction primitives (rank 8).** Each ECDSA, Schnorr and
@@ -467,11 +490,11 @@ three generated-witness claims for this family on each target.
    the opaque symbols on that witness's trace. Compilation needs the
    HASH160 width at the fragment's PKH leaves. Concrete serialization gives
    the same bytes when those specific key hashes agree. With no PKH leaf
-   the compilation check is unconditional. The soundness and encoding of
-   the native generator's environment and the material inspected by
-   disclosure checks still need their model interpretations. Transporting
-   the generator proofs to the transaction primitives would discharge the
-   remaining interpretation. Signature reuse, key binding, preimage secrecy
+   the compilation check is unconditional. The scoped generator construction
+   above reduces the environment premises to a transaction check and named
+   model assumptions. Parameterizing the existing native execution and
+   recovery proofs over the concrete primitives would remove the transport
+   through opaque symbols. Signature reuse, key binding, preimage secrecy
    and second-preimage resistance concern third-party knowledge.
    [Compiler input proofs](../LeanMiniscript/Extraction/CompilerKeyHashProofs.lean),
    [Runtime trace](../LeanMiniscript/Script/ReachedOracleProofs.lean),
