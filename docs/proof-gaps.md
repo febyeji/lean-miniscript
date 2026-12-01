@@ -446,6 +446,17 @@ negative hash rows. This supplies the legacy run's cryptographic premises
 and preserves both candidate rows of an already valid run.
 [Checked material and availability](../LeanMiniscript/Extraction/LegacyCandidateMaterialProofs.lean).
 
+For `thresh(k,pk(K₁),s:pk(K₂),…)`, each selected child contributes a
+transaction-valid signature or the empty vector. BASE consumes the signatures
+in key order and accumulates their Boolean results with `OP_ADD`. The count
+is exactly k on a usable satisfaction and zero on a usable dissatisfaction.
+With n keys the redeem program charges 3(n−1)+2 operations. The compiler's
+201-op limit therefore also bounds the intermediate stack and keeps every
+intermediate sum within the four-byte Script-number domain. Both scriptSig
+framings use the compiled-spend theorem. `keyThreshold_claims` proves the
+three generated-witness claims for this family on each target.
+[Key threshold proofs](../LeanMiniscript/Extraction/LegacyThresholdProofs.lean).
+
 ## Next proof steps
 
 1. **Reached transaction primitives (rank 8).** Each ECDSA, Schnorr and
