@@ -77,7 +77,7 @@ import LeanMiniscript.Extraction.LegacyBareProfileProofs
 import LeanMiniscript.Extraction.LegacyThresholdProofs
 import LeanMiniscript.Extraction.LegacyBranchExecutionProofs
 import LeanMiniscript.Extraction.LegacyKeyChoiceProofs
-import LeanMiniscript.Extraction.LegacyVerifyFrameProofs
+import LeanMiniscript.Extraction.LegacyTypedRowProofs
 import LeanMiniscript.Extraction.LegacyCandidateMaterialProofs
 import LeanMiniscript.Extraction.ConcreteGeneratorEnvironmentProofs
 import LeanMiniscript.Extraction.CompiledOracleTraceProofs

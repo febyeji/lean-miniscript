@@ -80,6 +80,16 @@ theorem DynamicRows.hashLock (run : Run s) (l : HashLock) (allowed : fragmentAll
       rw [cost]
       cases verify <;> exact ⟨by change 1 ≤ 4; decide, frame.weakenPeak (by decide)⟩
 
+theorem BaseFrame.keyHash (k : PubKey) :
+    BaseFrame s (compileConcrete (.pk_h k)) [k.bytes] [k.bytes] 3 3 := by
+  have dup : BaseFrame s [.op .OP_DUP] [k.bytes] [k.bytes, k.bytes] 1 2 := by
+    intro st active room fits
+    base_atom s st
+  let h := concreteKeyHash k
+  have hashed : BaseFrame s [.op .OP_HASH160] [k.bytes] [h.bytes] 1 1 := digestFrame s (.hash160 h) _
+  have width : h.bytes.size ≤ 520 := Nat.le_trans (Nat.le_of_eq (concreteKeyHash_size k)) (by decide)
+  exact (dup.append (hashed.suffix [k.bytes])).append ((compareDigest s h.bytes width true).suffix [k.bytes])
+
 /-- PKH reveals the selected key above the signature. Its HASH160 comparison
 preserves that key for the parent's CHECKSIG or CHECKSIGVERIFY. -/
 theorem DynamicRows.pkh (run : Run s) (k : PubKey) (mem : k ∈ root.keys) (verify : Bool) :
@@ -90,13 +100,7 @@ theorem DynamicRows.pkh (run : Run s) (k : PubKey) (mem : k ∈ root.keys) (veri
   obtain ⟨sig, rfl, sel⟩ : ∃ sig, w = [sig, k.bytes] ∧
       (if sat then s.env.signatureFor k = some sig else sig = falseElement) := by
     cases verify <;> cases sat <;> cases h : s.env.signatureFor k <;> simp_all [generatedRow]
-  have dup : BaseFrame s [.op .OP_DUP] [k.bytes] [k.bytes, k.bytes] 1 2 := by
-    intro st active room fits
-    base_atom s st
-  let h := concreteKeyHash k
-  have hashed : BaseFrame s [.op .OP_HASH160] [k.bytes] [h.bytes] 1 1 := digestFrame s (.hash160 h) _
-  have width : h.bytes.size ≤ 520 := Nat.le_trans (Nat.le_of_eq (concreteKeyHash_size k)) (by decide)
-  have checkKey := ((dup.append (hashed.suffix [k.bytes])).append ((compareDigest s h.bytes width true).suffix [k.bytes])).suffix [sig]
+  have checkKey := (BaseFrame.keyHash s k).suffix [sig]
   have result := checkKey.append (BaseFrame.checkSig s run k mem sig sat sel verify verified)
   refine ⟨0, ⟨0, ?_, Nat.le_refl _⟩, ?_⟩
   · cases verify <;> cases sat <;> first | rfl | contradiction

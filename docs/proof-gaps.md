@@ -561,6 +561,18 @@ keys, and the BASE signature-deletion input.
 [Numeric B results](../LeanMiniscript/Extraction/LegacyNumericRowProofs.lean),
 [VERIFY frame](../LeanMiniscript/Extraction/LegacyVerifyFrameProofs.lean).
 
+The size-decreasing induction in `typed_claims_without_if` proves generated
+satisfaction, dissatisfaction and resource bounds for either target when
+the compiled program contains no OP_IF. It handles B, V, K and W children
+at their inferred types. A compound K leaves its selected public key above
+the signature consumed by `c:`. A W can return a non-unit number in
+either stack order to BOOLAND or BOOLOR. The threshold typing rule supplies
+unit numbers for OP_ADD. The legacy profile already excludes `d:` and
+`or_i`, so the OP_IF condition leaves `j:` as the remaining constructor.
+[Typed BASE induction](../LeanMiniscript/Extraction/LegacyTypedRowProofs.lean),
+[compound key frames](../LeanMiniscript/Extraction/LegacyKeyRowProofs.lean),
+[numeric W frames](../LeanMiniscript/Extraction/LegacyNumericBooleanProofs.lean).
+
 Across the checked legacy profile, every usable generated row consumes
 zero arguments when its type has the `z` modifier and exactly one when
 it has `o`. The result holds for both projections and every environment.
@@ -620,19 +632,12 @@ the slot and role checks used by `transaction_unique`.
    [Compiler input proofs](../LeanMiniscript/Extraction/CompilerKeyHashProofs.lean),
    [Runtime trace](../LeanMiniscript/Script/ReachedOracleProofs.lean),
    [transaction obligations](../LeanMiniscript/Extraction/CompiledOracleTraceProofs.lean).
-2. **Generated BASE execution (rank 9, large).** Establish the relation
-   between each typed child’s generated arguments and its execution frame
-   for both BASE satisfaction and dissatisfaction. Thread the complete
-   redeem script through nested CHECKSIG and CHECKMULTISIG, including
-   optimized VERIFY opcodes. PK, PKH, multisig, verified-key conjunctions
-   and key thresholds have all four proofs for both targets. Mixed key
-   branch programs have generated execution on both targets. Generalizing
-   to arbitrary children requires frames for all leaves and wrappers,
-   including non-unit B results. The dynamic branch proof covers multisig
-   costs through the B/V branches, Boolean operators and thresholds.
-   Type-directed execution still needs compound K children, the nonempty
-   guard of `j:`, and composition of numeric B and W results.
-   Swap children can now derive their argument count directly from typing.
+2. **Generated BASE execution (rank 9).** Extend the typed induction to
+   `j:X`. Its size guard needs the nonempty runtime top on generated
+   satisfactions of a child with the `n` modifier, and the size operand
+   must decode under the selected flags. The scriptSig framing premise
+   bounds elements of the selected row. The empty dissatisfaction must
+   skip the balanced child and charge its static opcodes.
 3. **Whole legacy profiles (rank 9, large).** Extend the BASE execution
    proof through P2SH combinators and consensus-valid bare compositions.
    Check both dynamic opcode paths and derive the missing three bare and
