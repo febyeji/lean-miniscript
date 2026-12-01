@@ -49,6 +49,8 @@ jobs:
             printf '%s: %s\n' "$audit" "$count"
             test "$count" = 0
           done
+      - name: Check legacy Miniscript extension obligations
+        run: lake env lean --run scripts/legacy_miniscript_obligations.lean --list
       - name: Check PSBT CLI against pinned BIP vectors
         run: python3 scripts/test_psbt_cli.py
       - name: Download pinned Bitcoin Core fixtures

@@ -342,6 +342,38 @@ The existing descriptor compiler retains its own validation and the
 finalizer's single-byte vector pushes retain their MINIMALDATA behavior.
 These differences matter when comparing accepted inputs with Rust.
 
+| Outside BIP379, rust-miniscript adf262b | Bare | P2SH |
+| --- | ---: | ---: |
+| All checked fragment families | 0/4 | 0/4 |
+| Pay-to-public-key, `c:pk_k`, compressed and uncompressed SEC | 4/4 | 4/4 |
+
+Each row counts satisfaction, dissatisfaction, standard canonical scriptSig
+uniqueness and resource limits. The existing P2WSH and Tapscript suite
+remains 8/8. CI checks the target, fragment domain, property and axioms of
+every registered legacy proof. [Legacy obligation counter](../scripts/legacy_miniscript_obligations.lean).
+
+`canonical_base_verdict` reduces a framed spend of an ordinary BASE script
+to the actual fragment execution, its truth value and CLEANSTACK. P2SH
+restores the argument stack after comparing the concrete HASH160 of the
+redeem script. The comparison temporarily needs two stack slots above the
+arguments. The transaction PK proof covers FindAndDelete, CONST_SCRIPTCODE,
+the BASE signing fields and the ECDSA checker under the spend's DER flags.
+For an empty signature or a BIP66-sized signature the PK scriptSig is at
+most 142 bytes, including the redeem push when present.
+[Spend boundary](../LeanMiniscript/Extraction/LegacySpendProofs.lean),
+[PK execution](../LeanMiniscript/Extraction/LegacyKeySpendProofs.lean).
+
+The four PK proofs use the same transaction and input for generation and
+verification. The run contract requires supplied signatures to validate,
+the selected encodings to pass and deletion of a supplied or empty
+signature to preserve the signer's scriptCode. The resource claim concerns
+generated, framed arguments. Uniqueness fixes the redeem script and the
+PSBT push serializer for both candidates. It requires standardness,
+including CLEANSTACK, and disclosure of any valid signature the competitor
+can reuse. CLEANSTACK rules out extra unused arguments. These are explicit
+premises of the theorem. [Spend contracts](../LeanMiniscript/Extraction/LegacySpendObligations.lean),
+[PK obligations](../LeanMiniscript/Extraction/LegacySpendObligationProofs.lean).
+
 ## Next proof steps
 
 1. **Compiled execution with concrete cryptography (rank 8, large).**
@@ -353,12 +385,18 @@ These differences matter when comparing accepted inputs with Rust.
    global hypothesis.
    [Compiled-spend premises](../LeanMiniscript/Extraction/MiniscriptCompilation.lean),
    [oracle refinement](../LeanMiniscript/Script/CryptoOracle.lean).
-2. **Legacy/bare and P2SH Miniscript (rank 9, large).** The extension
-   above covers typing, compilation and legacy scriptSig execution.
-   Prove the four spend obligations per target for the checked fragments,
-   with explicit BASE signature, standardness and scriptSig canonicality
-   premises where needed.
-   [BIP379 scope](https://bips.dev/379/#specification).
+2. **Legacy PKH and multisig (rank 9, medium to large).** Prove all four
+   spend properties for PKH and CHECKMULTISIG, including key-hash recovery,
+   ordered signature matching and NULLDUMMY. These complete the represented
+   standard bare templates. Extend resource reasoning to the actual generated
+   scriptSig length for each family. [BIP379 scope](https://bips.dev/379/#specification).
+3. **Whole legacy profiles (rank 9, large).** Extend the BASE execution
+   proof through P2SH combinators and consensus-valid bare compositions.
+   Resolve ordinary script classification, check both dynamic opcode paths,
+   and account for multisig scriptCode deletion and minimal push encodings
+   in the generator. Prove the eight whole-profile obligations above.
+   Upstream maximum satisfaction-size and sanity acceptance remain separate
+   comparisons.
 
 **Outside per-input VerifyScript (rank 10).** Transaction and block sigop
 cost aggregates scriptPubKey, redeem-script and witness-program counts
