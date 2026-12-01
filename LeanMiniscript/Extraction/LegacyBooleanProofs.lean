@@ -69,12 +69,12 @@ private abbrev frame (st : RuntimeState) (stack alt : Stack) (op : Nat) : Runtim
 private abbrev segment {t f} (s : Spend t f) :=
   runSegment ⟨s.oracles .base, s.compiled.bytes⟩ s.flags.script s.context
 
-theorem BaseFrame.pk {t root} (s : Spend t root) (run : Run s) (k : PubKey)
-    (km : k ∈ root.keys) (valid : KeyEncoding.validatePublicKey k.bytes = true)
+theorem BaseFrame.checkSig {t root} (s : Spend t root) (run : Run s) (k : PubKey)
+    (km : k ∈ root.keys)
     (sig : ByteArray) (v : Bool) (sel : if v then s.env.signatureFor k = some sig else sig = falseElement)
     (verify : Bool) (verified : verify = true → v = true) :
-    BaseFrame s (compileConcrete (if verify then .v (.c (.pk_k k)) else .c (.pk_k k)))
-      [sig] (if verify then [] else [boolToElement v]) 1 2 := by
+    BaseFrame s [.op (if verify then .OP_CHECKSIGVERIFY else .OP_CHECKSIG)]
+      [k.bytes, sig] (if verify then [] else [boolToElement v]) 1 2 := by
   intro st active room fits
   have ck := generated_pk_check s run k km v sig sel
   obtain ⟨code, count, deleted⟩ : ∃ code count,
@@ -84,26 +84,42 @@ theorem BaseFrame.pk {t root} (s : Spend t root) (run : Run s) (k : PubKey)
   split at ck
   · contradiction
   rename_i guard
-  have small := compiled_push_bound (f := .c (.pk_k k)) valid (.pushData k.bytes) (by
-    simp [compileConcrete, compileWithKeyHash])
-  change k.bytes.size ≤ 65 at small
   have ctx : {s.context with sigVersion := .base, taproot := none} = s.context := rfl
   rw [ctx] at ck
   simp only [Bool.and_eq_true, decide_eq_true_eq] at guard
   cases verify
-  all_goals first | change runSegment _ _ _ [.pushData k.bytes, .op .OP_CHECKSIG] _ = _
-                  | change runSegment _ _ _ [.pushData k.bytes, .op .OP_CHECKSIGVERIFY] _ = _
   all_goals try have value := verified rfl
   all_goals simp_all +decide only [↓reduceIte, List.nil_append, List.cons_append]
   all_goals simp +decide [runSegment, runtimeStep, chargeOperations, chargedOperationCount, opcodeKeyCount,
     ScriptCodeOracles.forStep, instructionSignatures, removeSignatures, deleted, runtimeInstruction,
-    executeRuntimeElement, ScriptElement.pushSize, ScriptElement.underTimelockFlags, prepareValidationWeight,
+    executeRuntimeElement, ScriptElement.underTimelockFlags, prepareValidationWeight,
     evaluate, checkRuntimeStack, show s.context.sigVersion = .base from rfl,
-    maxOpsPerScript, maxStackSize, maxScriptElementSize, active, Nat.not_lt.mpr fits,
-    show ¬520 < k.bytes.size by omega, show ¬1000 < st.stack.length + 1 + 1 + st.altStack.length by omega,
+    maxOpsPerScript, maxStackSize, active, Nat.not_lt.mpr fits,
     show ¬1000 < st.stack.length + 1 + st.altStack.length by omega, guard, ck,
     show ¬1000 < st.stack.length + st.altStack.length by omega,
     bind, Except.bind, Except.map, pure, Except.pure]
+
+theorem BaseFrame.push {t root} (s : Spend t root) (b : ByteArray) (small : b.size ≤ 520) :
+    BaseFrame s [.pushData b] [] [b] 0 1 := by
+  intro st active room fits
+  simp [runSegment, runtimeStep, chargeOperations, ScriptCodeOracles.forStep,
+    removeSignatures, runtimeInstruction, executeRuntimeElement, ScriptElement.pushSize,
+    prepareValidationWeight, evaluate, checkRuntimeStack, show s.context.sigVersion = .base from rfl,
+    active, maxStackSize, maxScriptElementSize, Nat.not_lt.mpr small,
+    show ¬1000 < st.stack.length + 1 + st.altStack.length by omega, bind, Except.bind, pure, Except.pure]
+
+theorem BaseFrame.pk {t root} (s : Spend t root) (run : Run s) (k : PubKey)
+    (km : k ∈ root.keys) (valid : KeyEncoding.validatePublicKey k.bytes = true)
+    (sig : ByteArray) (v : Bool) (sel : if v then s.env.signatureFor k = some sig else sig = falseElement)
+    (verify : Bool) (verified : verify = true → v = true) :
+    BaseFrame s (compileConcrete (if verify then .v (.c (.pk_k k)) else .c (.pk_k k)))
+      [sig] (if verify then [] else [boolToElement v]) 1 2 := by
+  have small := compiled_push_bound (f := .c (.pk_k k)) valid (.pushData k.bytes) (by
+    simp [compileConcrete, compileWithKeyHash])
+  change k.bytes.size ≤ 65 at small
+  have pushed := (BaseFrame.push s k.bytes (by omega)).suffix [sig]
+  have frame := pushed.append (BaseFrame.checkSig s run k km sig v sel verify verified)
+  cases verify <;> exact frame
 
 private theorem toAlt {t f} (s : Spend t f) (st : RuntimeState) (b : ByteArray)
     (active : st.conditions.all id = true) (room : st.stack.length + (st.altStack.length + 1) ≤ 1000)
