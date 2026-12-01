@@ -54,6 +54,12 @@ private theorem FusedPair.evaluates {a b} (pair : FusedPair a b) (o : CryptoOrac
       rw [← ok.1.1, show (i == j) = false from beq_eq_false_iff_ne.mpr eq] at truth
       contradiction
 
+theorem evaluate_verify_replacement {a b : ScriptElement} (replacement : verifyReplacement? a = some b)
+    {o : CryptoOracle} {xs alt flags ctx top rest bs}
+    (ok : evaluate o [a] xs alt flags ctx = .success (top :: rest) bs) (truth : castToBool top = true) :
+    evaluate o [b] xs alt flags ctx = .success rest bs :=
+  (fusedPair replacement).evaluates _ _ _ _ _ ok truth
+
 private theorem checkedStack {st out} (ok : checkRuntimeStack st = .ok out) :
     out = st ∧ st.stack.length + st.altStack.length ≤ maxStackSize := by
   unfold checkRuntimeStack at ok

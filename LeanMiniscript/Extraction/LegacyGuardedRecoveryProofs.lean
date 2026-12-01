@@ -1,4 +1,5 @@
 import LeanMiniscript.Extraction.LegacyCompetingExecutionProofs
+import LeanMiniscript.Extraction.LegacyVerifyFrameProofs
 import LeanMiniscript.Extraction.TapscriptRecovery.KeyExecution
 import LeanMiniscript.Extraction.LegacySignatureRecoveryProofs
 
@@ -217,6 +218,41 @@ theorem evaluate_verify_input {o : CryptoOracle} {flags ctx} {code : Script}
             verifyReplacement?, evaluate] at ok ⊢
           repeat' split at ok <;> try contradiction
           all_goals simp_all
+
+/-- A truthy concrete run also succeeds after the compiler fuses terminal VERIFY. -/
+theorem evaluate_verify_of_truth {o : CryptoOracle} {flags ctx} {code : Script}
+    (bal : BalancedControlFlow code) {xs alt top rest bs}
+    (ok : evaluate o code xs alt flags ctx = .success (top :: rest) bs)
+    (truth : castToBool top = true) :
+    evaluate o (compileVerify code) xs alt flags ctx = .success rest bs := by
+  have plain {body : Script} (balanced : BalancedControlFlow body)
+      (layout : compileVerify body = body ++ [.op .OP_VERIFY]) {input aux}
+      (run : evaluate o body input aux flags ctx = .success (top :: rest) bs) :
+      evaluate o (compileVerify body) input aux flags ctx = .success rest bs := by
+    rw [layout, evaluate_balanced_append _ _ _ balanced, run]
+    simp [evaluate, truth]
+  have endIf (pre : Script) : compileVerify (pre ++ [.op .OP_ENDIF]) = (pre ++ [.op .OP_ENDIF]) ++ [.op .OP_VERIFY] := by
+    rw [compileVerify_append_singleton]
+    simp [verifyReplacement?, List.append_assoc]
+  induction bal generalizing xs alt
+  case nil => exact plain .nil rfl ok
+  case atom e normal =>
+    cases h : verifyReplacement? e with
+    | some b =>
+      simpa [compileVerify, h] using evaluate_verify_replacement h ok truth
+    | none => exact plain (.atom normal) (by simp [compileVerify, h]) ok
+  case append left right hl hr ihl ihr =>
+    by_cases empty : right = []
+    · subst right
+      simp only [List.append_nil] at ok ⊢
+      exact ihl ok
+    · obtain ⟨mid, aux, first, second⟩ := evaluate_append_success hl ok
+      rw [verifyAppend left right empty, evaluate_balanced_append _ _ _ hl, first]
+      exact ihr second
+  case ifThen h _ => exact plain (.ifThen h) (endIf _) ok
+  case notifThen h _ => exact plain (.notifThen h) (endIf _) ok
+  case ifElse h j _ _ => exact plain (.ifElse h j) (endIf _) ok
+  case notifElse h j _ _ => exact plain (.notifElse h j) (endIf _) ok
 
 theorem Recovers.verify {t root other f} {s : Spend t root} (child : Recovers s other f false) :
     Recovers s other (.v f) true := by
