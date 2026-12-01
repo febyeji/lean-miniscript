@@ -18,7 +18,7 @@ private def multiATailTrace : List PubKey → StackTraceBound
   | [] => StackTraceBound.empty
   | _ :: keys => multiATailStepTrace.sequential (multiATailTrace keys)
 
-private theorem checkSigFrame
+private theorem checkSigFrame [PrimitiveModel]
     {key signature : StackElement} {truth : Bool}
     {flags : ScriptFlags} {ctx : TxContext}
     (checked : checkSigWithEncoding checkSig checkSchnorrSig flags ctx
@@ -41,7 +41,7 @@ private theorem checkSigFrame
   · simp [checkSigTrace]
   · simp [executedMultiSigKeyCharge]
 
-private theorem checkSigAddFrame
+private theorem checkSigAddFrame [PrimitiveModel]
     {key signature : StackElement} {count : Int} {truth : Bool}
     {flags : ScriptFlags} {ctx : TxContext}
     (decoded : decodeCheckSigAddCount flags ctx (scriptNum count) = .ok count)
@@ -67,7 +67,7 @@ private theorem checkSigAddFrame
   · simp [checkSigAddTrace]
   · simp [executedMultiSigKeyCharge]
 
-theorem CheckSigAddTailExecution.resourceFrame
+theorem CheckSigAddTailExecution.resourceFrame [PrimitiveModel]
     {flags : ScriptFlags} {ctx : TxContext} {count total : Int}
     {keys : List PubKey} {signatures : Stack}
     (executed : CheckSigAddTailExecution flags ctx count keys signatures total) :
@@ -104,7 +104,7 @@ private theorem multiATailTrace_shape (keys : List PubKey) :
             StackTraceBound.sequential]
           omega
 
-private theorem multiAChildrenFrame
+private theorem multiAChildrenFrame [PrimitiveModel]
     {firstKey : PubKey} {keys : List PubKey}
     {firstSignature : StackElement} {signatures : Stack}
     {firstTruth : Bool} {total : Int}
@@ -129,7 +129,7 @@ private theorem multiAChildrenFrame
       scriptNum_zero, scriptNum_one, List.append_assoc] using
       firstFrame.append tailFrame
 
-private theorem numEqualFrame
+private theorem numEqualFrame [PrimitiveModel]
     {first second : StackElement} {a b : Int}
     {flags : ScriptFlags} {ctx : TxContext}
     (decoded : decodeBinaryScriptNums flags first second = .ok (a, b)) :
@@ -139,7 +139,7 @@ private theorem numEqualFrame
     Eval.numequal first second a b rest [] altStack flags ctx _ decoded
       Eval.done
 
-private theorem multiAResourceFrame
+private theorem multiAResourceFrame [PrimitiveModel]
     {threshold : Nat} {firstKey : PubKey} {keys : List PubKey}
     {firstSignature : StackElement} {signatures : Stack}
     {firstTruth : Bool} {total : Int}
@@ -179,7 +179,7 @@ namespace MultiASlots
 
 /-- Checked source-order slots produce the advertised `multi_a` resource
     trace and no legacy multisignature charge. -/
-theorem resourceFrame
+theorem resourceFrame [PrimitiveModel]
     {flags : ScriptFlags} {txCtx : TxContext} {threshold : Nat}
     {firstKey : PubKey} {keys : List PubKey} {truths : List Bool}
     {frames : List Witness} {signatures : Stack}
@@ -222,7 +222,7 @@ private theorem allKeysValid_of_mem
       · exact ih valid.2 member
 
 /-- Resource-aware support for a valid nonempty Tapscript `multi_a`. -/
-theorem generatedResources_multiA_valid
+theorem generatedResources_multiA_valid [PrimitiveModel]
     {threshold : Nat} {firstKey : PubKey} {keys : List PubKey}
     {env : SatEnv} {flags : ScriptFlags}
     (valid : candidateThresholdValid threshold (firstKey :: keys).length)
@@ -313,7 +313,7 @@ theorem generatedResources_multiA_valid
     · rfl
 
 /-- Every well-formed `multi_a` exposes resource-aware generated support. -/
-theorem generatedResources_multiA
+theorem generatedResources_multiA [PrimitiveModel]
     {scriptCtx : ScriptContext} {threshold : Nat} {keys : List PubKey}
     {env : SatEnv} {flags : ScriptFlags}
     (wellFormed : CoreFragment.WellFormed scriptCtx (.multi_a threshold keys))
@@ -364,7 +364,7 @@ private theorem keyPushTrace_shape (keys : List PubKey) :
         StackTraceBound.sequential]
       omega
 
-private theorem compileKeyPushesFrame (keys : List PubKey)
+private theorem compileKeyPushesFrame [PrimitiveModel] (keys : List PubKey)
     (flags : ScriptFlags) (ctx : TxContext) :
     ExecutesResourceFrame (compileKeyPushes keys) []
       ((keys.map (fun key => key.bytes)).reverse) flags ctx
@@ -381,6 +381,8 @@ private theorem compileKeyPushesFrame (keys : List PubKey)
 private def multiCheckTrace (threshold keyCount : Nat) : StackTraceBound :=
   { netDiff := Int.ofNat (threshold + keyCount + 2)
     exec := Int.ofNat (threshold + keyCount + 2) }
+
+variable [PrimitiveModel]
 
 private theorem checkMultiSigFrame
     {threshold : Nat} {keys : List PubKey} {signatures : Stack}

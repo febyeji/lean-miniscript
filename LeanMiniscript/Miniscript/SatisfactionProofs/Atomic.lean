@@ -6,6 +6,10 @@ open LeanMiniscript.Script
 
 /-! ## Primitive execution contracts -/
 
+section
+
+variable [PrimitiveModel]
+
 /-- `1` needs no arguments and leaves the canonical true element. -/
 theorem one_execution (flags : ScriptFlags) (ctx : TxContext) :
     BExecution .one [] trueElement flags ctx := by
@@ -194,6 +198,8 @@ theorem after_execution
       (Eval.checklocktimeverify_success (scriptNum n) n rest [] altStack flags ctx
         (.success (scriptNum n :: rest) altStack) decoded (by omega) satisfied
         (Eval.done (stack := scriptNum n :: rest) (altStack := altStack))))
+
+end
 
 /-- The basic fragment cases whose witness algorithms need no numeric
     well-formedness premise. Timelocks have separate theorems below because

@@ -21,6 +21,10 @@ theorem decode_pair_parts {flags : ScriptFlags} {aBytes bBytes : StackElement} {
   rcases decoded with ⟨rfl, rfl⟩
   exact ⟨rfl, rfl⟩
 
+section
+
+variable [PrimitiveModel]
+
 theorem add_single_inv {input alt output outAlt : Stack} {flags : ScriptFlags} {ctx : TxContext}
     (run : Eval [.op .OP_ADD] input alt flags ctx (.success output outAlt)) :
     outAlt = alt ∧ ∃ first second rest a b,
@@ -197,6 +201,8 @@ theorem threshold_witness_frame {k : Nat} {children : List CoreFragment} {mods :
     simpa [Witness.toInitialStack] using congrArg List.reverse runtimeEq
   exact ⟨first, remaining, firstMods, types, firstArgs, tailArgs, value,
     eq, ft, fd, fu, tt, ts, witnessEq, firstRun, trace⟩
+
+end
 
 theorem threshold_candidate_guard {k : Nat} {children : List CoreFragment}
     (wf : (CoreFragment.thresh k children).WellFormed sc) :

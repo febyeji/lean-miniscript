@@ -1,5 +1,7 @@
 import LeanMiniscript.Extraction.WitnessFrameAgreement
 
+variable [LeanMiniscript.Script.PrimitiveModel]
+
 namespace LeanMiniscript.Extraction
 
 /-- Every eligible, Core-accepted P2WSH witness for a sane fragment equals the

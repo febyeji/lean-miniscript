@@ -225,7 +225,7 @@ theorem selectedSignature_size_le
       change signature.size ≤ 520
       omega
 
-theorem selectedPreimage_size_le
+theorem selectedPreimage_size_le [PrimitiveModel]
     {env : SatEnv} (sound : env.Sound) {lock : HashLock}
     {preimage : StackElement}
     (selected : env.preimageFor lock = some preimage) :
@@ -247,7 +247,7 @@ theorem falseElement_size_le :
 theorem trueElement_size_le :
     trueElement.size ≤ maxScriptElementSize := by decide
 
-theorem selectedSignature_size_ne_zero
+theorem selectedSignature_size_ne_zero [PrimitiveModel]
     {key : PubKey} {env : SatEnv} {signature : StackElement}
     (sound : env.Sound) (selected : env.signatureFor key = some signature) :
     signature.size ≠ 0 := by

@@ -88,7 +88,7 @@ theorem Witness.signatureWeight_le_initialValidationWeight
 /-- A successful observation whose debit fits the argument payload completes
 with the serialized full-witness budget. The payload bound must account for
 how often each signature is used; encoding validity alone does not supply it. -/
-theorem runtime_complete_of_witness_funding
+theorem runtime_complete_of_witness_funding [PrimitiveModel]
     {script : Script} {arguments fullWitness : Witness} {finalStack finalAlt : Stack}
     {flags : ScriptFlags} {ctx : TxContext} {resources : ExecutionResources}
     {oracle : CryptoOracle}

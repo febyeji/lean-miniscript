@@ -33,7 +33,7 @@ theorem witness_eq_pair_of_toInitialStack {other : Witness} {x y : StackElement}
   exact back
 
 /-- A successful checked signature is a valid model signature. -/
-theorem verifySigFor_of_checkSigWithEncoding {flags : ScriptFlags} {txCtx : TxContext}
+theorem verifySigFor_of_checkSigWithEncoding [PrimitiveModel] {flags : ScriptFlags} {txCtx : TxContext}
     {sig pubkey : StackElement}
     (sigOK : checkSigWithEncoding checkSig checkSchnorrSig flags txCtx sig pubkey =
       .ok true) :
@@ -83,7 +83,7 @@ theorem tapscript_sig_size {flags : ScriptFlags} {sig pubkey : StackElement}
     exact schnorr_size_of_encoding encoded
 
 /-- A valid signature is nonempty, so its size is 64 or 65. -/
-theorem valid_sig_size {flags : ScriptFlags} {txCtx : TxContext}
+theorem valid_sig_size [PrimitiveModel] {flags : ScriptFlags} {txCtx : TxContext}
     {sig pubkey : StackElement} (keySize : pubkey.size = 32)
     (version : txCtx.sigVersion = .tapscript)
     (encoded : checkSigEncodingFor flags txCtx.sigVersion sig pubkey = .ok ())
@@ -102,7 +102,7 @@ theorem valid_sig_size {flags : ScriptFlags} {txCtx : TxContext}
   · exact Or.inr size
 
 /-- Invert a successful key check above an arbitrary stack suffix. -/
-theorem c_pk_k_frame {flags : ScriptFlags} {txCtx : TxContext} {key : PubKey}
+theorem c_pk_k_frame [PrimitiveModel] {flags : ScriptFlags} {txCtx : TxContext} {key : PubKey}
     {input rest alt finalAlt : Stack} {top : StackElement}
     (executed : Eval (compile (.c (.pk_k key))) input alt flags txCtx
       (.success (top :: rest) finalAlt)) (truth : castToBool top = true) :
@@ -175,7 +175,7 @@ theorem unique_c_pk_k {env : SatEnv} {flags : ScriptFlags} {key : PubKey}
   rw [otherEq, argumentsEq, sigEq]
 
 /-- Invert a successful key check above an arbitrary stack suffix. -/
-theorem c_pk_h_frame {flags : ScriptFlags} {txCtx : TxContext} {key : PubKey}
+theorem c_pk_h_frame [PrimitiveModel] {flags : ScriptFlags} {txCtx : TxContext} {key : PubKey}
     {input rest alt finalAlt : Stack} {top : StackElement}
     (executed : Eval (compile (.c (.pk_h key))) input alt flags txCtx
       (.success (top :: rest) finalAlt)) (truth : castToBool top = true) :

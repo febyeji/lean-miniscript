@@ -2,6 +2,8 @@ import LeanMiniscript.Properties.ResourceBounds
 import LeanMiniscript.Miniscript.CompileVerifyResourceProofs
 import LeanMiniscript.Miniscript.ExecutionFrameProofs
 
+variable [LeanMiniscript.Script.PrimitiveModel]
+
 namespace LeanMiniscript.Properties
 
 open LeanMiniscript.Miniscript LeanMiniscript.Script

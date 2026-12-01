@@ -60,7 +60,7 @@ export _root_.LeanMiniscript.Extraction.TapscriptWitness (witness_eq_singleton_o
 
 export _root_.LeanMiniscript.Extraction.TapscriptWitness (witness_eq_pair_of_toInitialStack)
 
-theorem accepts_c_pk_k_inversion {flags : ScriptFlags} {txCtx : TxContext}
+theorem accepts_c_pk_k_inversion [PrimitiveModel] {flags : ScriptFlags} {txCtx : TxContext}
     {key : PubKey} {input rest : Stack} {top : StackElement}
     (run : Eval [.pushData key.bytes, .op .OP_CHECKSIG] input []
       flags txCtx (.success (top :: rest) []))
@@ -83,7 +83,7 @@ theorem satisfy_c_pk_k {env : SatEnv} {key : PubKey} {arguments : Witness}
         injection canonical with witnessEq
         exact witnessEq.symm⟩
 
-theorem accepts_c_pk_h_inversion {flags : ScriptFlags} {txCtx : TxContext}
+theorem accepts_c_pk_h_inversion [PrimitiveModel] {flags : ScriptFlags} {txCtx : TxContext}
     {key : PubKey} {input rest : Stack} {top : StackElement}
     (run : Eval [.op .OP_DUP, .op .OP_HASH160,
       .pushData (LeanMiniscript.Script.hash160 key.bytes), .op .OP_EQUALVERIFY,
@@ -110,7 +110,7 @@ theorem satisfy_c_pk_h {env : SatEnv} {key : PubKey} {arguments : Witness}
         injection canonical with witnessEq
         exact witnessEq.symm⟩
 
-theorem accepts_sha256_inversion {flags : ScriptFlags} {txCtx : TxContext}
+theorem accepts_sha256_inversion [PrimitiveModel] {flags : ScriptFlags} {txCtx : TxContext}
     {h : Hash256} {input rest : Stack} {top : StackElement}
     (bounded : ∀ item ∈ input, item.size ≤ maxScriptElementSize)
     (run : Eval [.op .OP_SIZE, .pushNum 32, .op .OP_EQUALVERIFY, .op .OP_SHA256,
@@ -121,7 +121,7 @@ theorem accepts_sha256_inversion {flags : ScriptFlags} {txCtx : TxContext}
       (HashLock.sha256 h).Matches preimage := by
   exact _root_.LeanMiniscript.Extraction.TapscriptWitness.hashLock_frame (lock := .sha256 h) bounded run truth
 
-theorem accepts_hash160_inversion {flags : ScriptFlags} {txCtx : TxContext}
+theorem accepts_hash160_inversion [PrimitiveModel] {flags : ScriptFlags} {txCtx : TxContext}
     {h : Hash160} {input rest : Stack} {top : StackElement}
     (bounded : ∀ item ∈ input, item.size ≤ maxScriptElementSize)
     (run : Eval [.op .OP_SIZE, .pushNum 32, .op .OP_EQUALVERIFY, .op .OP_HASH160,
@@ -132,7 +132,7 @@ theorem accepts_hash160_inversion {flags : ScriptFlags} {txCtx : TxContext}
       (HashLock.hash160 h).Matches preimage := by
   exact _root_.LeanMiniscript.Extraction.TapscriptWitness.hashLock_frame (lock := .hash160 h) bounded run truth
 
-theorem satisfy_multiA {env : SatEnv} (sound : env.Sound)
+theorem satisfy_multiA [PrimitiveModel] {env : SatEnv} (sound : env.Sound)
     {k : Nat} {keys : List PubKey} {arguments : Witness}
     (canonical : satisfy (.multi_a k keys) env = some arguments) :
     ∃ slots, arguments.reverse = slots ∧ slots.length = keys.length ∧
@@ -155,7 +155,7 @@ namespace LeanMiniscript.Extraction.TapscriptRecovery.MultiA
 open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   LeanMiniscript.Extraction
 
-private theorem multiA_finish_frame
+private theorem multiA_finish_frame [PrimitiveModel]
     {k : Nat} {firstKey : PubKey} {keys : List PubKey}
     {flags : ScriptFlags} {txCtx : TxContext} {input rest altStack : Stack}
     {sig top : StackElement} {finalAlt : Stack}
@@ -243,7 +243,7 @@ private theorem multiA_finish_frame
       | upgradeableNop _ _ _ _ _ _ _ upgradable _ _ =>
           simp [Opcode.isUpgradeableNop] at upgradable
 
-theorem acceptsMultiAFrameInversion
+theorem acceptsMultiAFrameInversion [PrimitiveModel]
     (k : Nat) (keys : List PubKey)
     (threshold : validThreshold k keys.length)
     (keyCount : keys.length ≤ MAX_PUBKEYS_PER_MULTI_A)
@@ -302,7 +302,7 @@ namespace LeanMiniscript.Extraction.TapscriptRecovery.Frames
 open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   LeanMiniscript.Extraction MultiA
 
-theorem unique_multi_a_frame {env : SatEnv} {flags : ScriptFlags}
+theorem unique_multi_a_frame [PrimitiveModel] {env : SatEnv} {flags : ScriptFlags}
     {k : Nat} {keys : List PubKey} {arguments other : Witness}
     {top : StackElement} {rest : Stack}
     (sound : env.Sound)
@@ -413,7 +413,7 @@ export _root_.LeanMiniscript.Extraction.TapscriptWitness (and_v_decompose)
 def SignatureItems (witness : Witness) : Prop :=
   Items (fun item => item = falseElement ∨ item.size = 64 ∨ item.size = 65) witness
 
-def SignatureFrameB (fragment : CoreFragment) : Prop :=
+def SignatureFrameB [PrimitiveModel] (fragment : CoreFragment) : Prop :=
   ∀ (env : SatEnv) (flags : ScriptFlags) (other : Witness)
     (top : StackElement) (rest : Stack),
     env.txCtx.sigVersion = .tapscript →
@@ -422,7 +422,7 @@ def SignatureFrameB (fragment : CoreFragment) : Prop :=
       (.success (top :: rest) []) →
     castToBool top = true → SignatureItems other
 
-theorem signatureFrameB_multi_a (k : Nat) (keys : List PubKey)
+theorem signatureFrameB_multi_a [PrimitiveModel] (k : Nat) (keys : List PubKey)
     (threshold : validThreshold k keys.length)
     (keyCount : keys.length ≤ MAX_PUBKEYS_PER_MULTI_A) : SignatureFrameB (.multi_a k keys) := by
   intro env flags other top rest version keySizes run truth
@@ -453,7 +453,7 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
 
 export _root_.LeanMiniscript.Extraction.TapscriptWitness (disclosed_signature_selected)
 
-theorem disclosed_preimage_selected {parent : CoreFragment} {env : SatEnv}
+theorem disclosed_preimage_selected [PrimitiveModel] {parent : CoreFragment} {env : SatEnv}
     {arguments other : Witness} {item : StackElement} {lock : HashLock}
     (recover : LocalHashSlotRecovery parent env arguments)
     (thirdParty : ThirdPartyWitness parent env.txCtx arguments other)
@@ -474,7 +474,7 @@ theorem witnessRules_of_modeled {sc : ScriptContext} {flags : ScriptFlags} {ctx 
   | tapscript => exact Or.inl version
   | p2wsh => exact Or.inr ⟨version, modeled.1, modeled.2.2.2.1⟩
 
-theorem false_signature_empty {flags : ScriptFlags} {ctx : TxContext} {sig key : StackElement}
+theorem false_signature_empty [PrimitiveModel] {flags : ScriptFlags} {ctx : TxContext} {sig key : StackElement}
     (rules : WitnessRules flags ctx)
     (checked : checkSigWithEncoding checkSig checkSchnorrSig flags ctx sig key = .ok false) :
     sig = falseElement := by
@@ -504,7 +504,7 @@ theorem minimal_selector {flags : ScriptFlags} {ctx : TxContext} {selector : Sta
     selector = falseElement ∨ selector = trueElement :=
   minimal_selector_of_rules (.inl version) minimal
 
-theorem ifElse_active_cases {thenBranch elseBranch : Script} {selector : StackElement}
+theorem ifElse_active_cases [PrimitiveModel] {thenBranch elseBranch : Script} {selector : StackElement}
     {rest altStack out outAlt : Stack} {flags : ScriptFlags} {ctx : TxContext}
     (rules : WitnessRules flags ctx)
     (thenBalanced : BalancedControlFlow thenBranch)

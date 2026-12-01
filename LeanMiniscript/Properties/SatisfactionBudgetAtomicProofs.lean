@@ -1,5 +1,7 @@
 import LeanMiniscript.Properties.SatisfactionBudgetBasicProofs
 
+variable [LeanMiniscript.Script.PrimitiveModel]
+
 namespace LeanMiniscript.Properties
 
 open LeanMiniscript.Miniscript LeanMiniscript.Script

@@ -56,7 +56,7 @@ theorem validMiniscript {ctx : ScriptContext} (sane : SaneFragment ctx) :
       simpa [typeEq] using sane.checked.hasType
 
 /-- Compile a fragment only after the integrated static sanity check. -/
-def compile {ctx : ScriptContext} (sane : SaneFragment ctx) : Script :=
+def compile [PrimitiveModel] {ctx : ScriptContext} (sane : SaneFragment ctx) : Script :=
   compileChecked sane.checked
 
 end SaneFragment

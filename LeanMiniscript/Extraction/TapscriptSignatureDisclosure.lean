@@ -86,6 +86,10 @@ theorem FragmentPath.of_threshold_member {target child : CoreFragment} {children
   rw [eq]
   exact .threshold k before after path
 
+section
+
+variable [PrimitiveModel]
+
 /-- The predicate records actual material membership independently of its
 candidate origin. Encoding size is supplied by the actual successful slot. -/
 def LocalSlot (target : CoreFragment) (env : SatEnv) (own expected : Witness)
@@ -123,6 +127,8 @@ private theorem foreign_pair {root : CoreFragment} {target other : CoreFragment}
       (distinct key keyMem otherKey otherMem) valid (context.sound.signatureValid selected)).elim
   · intro lock _member preimage selected
     exact localSlot_short (by rw [(context.sound.preimageMatches selected).1]; decide)
+
+end
 
 /-- Keep origin and usability as separate, checked guards. -/
 def CanonicalItems (P : StackElement → Prop) (result : CandidateResult) : Prop :=
@@ -379,7 +385,7 @@ private theorem c_pair_thresh {P : StackElement → Prop} {env : SatEnv} {k : Na
   · exact ⟨canonical_threshold_sat rows k, c_threshold_dsat k (c_zero (fun row h => (rows row h).2))⟩
   · exact ⟨c_impossible P, c_impossible P⟩
 
-private theorem c_foreign_pair {root : CoreFragment} {target other : CoreFragment} {env : SatEnv}
+private theorem c_foreign_pair [PrimitiveModel] {root : CoreFragment} {target other : CoreFragment} {env : SatEnv}
     {pa po expected : Witness} (context : SignatureScope root target env pa po)
     (keysIn : ∀ key ∈ other.keys, key ∈ root.keys)
     (distinct : ∀ key ∈ target.keys, ∀ otherKey ∈ other.keys, key ≠ otherKey) :
@@ -495,7 +501,7 @@ theorem canonical_path_items {root target parent : CoreFragment} {env : SatEnv}
         intro key hk other ho
         exact separateAfter key (path.keys key hk) other (threshold_keys_member afterMem other ho)
 
-private theorem c_hole {child : CoreFragment} {env : SatEnv} {own expected : Witness}
+private theorem c_hole [PrimitiveModel] {child : CoreFragment} {env : SatEnv} {own expected : Witness}
     (sizes : ∀ key ∈ child.keys, key.bytes.size = 32)
     (projection : satisfy child env = some expected) :
     CanonicalPairItems (LocalSlot child env own expected) (satisfactionCandidates child env) := by
@@ -507,7 +513,7 @@ private theorem c_hole {child : CoreFragment} {env : SatEnv} {own expected : Wit
   · exact canonical_dsat_items child env (localSlot_short (by decide))
       (localSlot_short (by decide)) (fun key member => localSlot_short (by rw [sizes key member]; decide))
 
-theorem SignatureScope.signature_in_satisfaction {root child env arguments other expected flags}
+theorem SignatureScope.signature_in_satisfaction [PrimitiveModel] {root child env arguments other expected flags}
     (scope : SignatureScope root child env arguments other) (version : env.txCtx.sigVersion = .tapscript)
     (path : FragmentPath child root) (nodup : root.keys.Nodup)
     (origin : (satisfactionCandidates root env).sat.CanonicalWhenUsable)
@@ -534,7 +540,7 @@ theorem SignatureScope.signature_in_satisfaction {root child env arguments other
 
 /-- A signature checked for a key of this subfragment and available to the
     third party occurs in the subfragment's own usable satisfaction. -/
-theorem ExecutionContext.signature_in_satisfaction {root child env flags arguments other consumed expected}
+theorem ExecutionContext.signature_in_satisfaction [PrimitiveModel] {root child env flags arguments other consumed expected}
     (ctx : ExecutionContext root child env flags arguments other consumed)
     (path : FragmentPath child root.checked.fragment) (canonical : satisfy child env = some expected)
     {sig : StackElement} {key : PubKey} (eligible : sig ∈ other) (keyMem : key ∈ child.keys)

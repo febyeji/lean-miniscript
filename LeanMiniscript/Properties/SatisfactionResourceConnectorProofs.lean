@@ -33,6 +33,8 @@ private theorem supports_combine_of
     (leftSupported.combine rightSupported) witness selected
   exact implication leftWitness rightWitness leftHolds rightHolds
 
+variable [PrimitiveModel]
+
 private theorem orILeftSupport
     {result : CandidateResult}
     {first second : CoreFragment} {base : BaseType}

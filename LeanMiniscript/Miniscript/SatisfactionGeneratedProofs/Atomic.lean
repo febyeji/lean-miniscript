@@ -37,7 +37,7 @@ theorem generated_one (scriptCtx : ScriptContext) (env : SatEnv)
     by decide⟩
 
 /-- Strong generated contract for `0`. -/
-theorem generatedContract_zero (scriptCtx : ScriptContext) (env : SatEnv)
+theorem generatedContract_zero [PrimitiveModel] (scriptCtx : ScriptContext) (env : SatEnv)
     (flags : ScriptFlags) :
     (satisfactionCandidates .zero env).SupportsGeneratedContract scriptCtx .zero
       ⟨.B, { z := true, d := true, u := true }⟩ flags env.txCtx := by
@@ -49,7 +49,7 @@ theorem generatedContract_zero (scriptCtx : ScriptContext) (env : SatEnv)
   · simpa [boolToElement] using zero_execution flags env.txCtx
 
 /-- Strong generated contract for `1`. -/
-theorem generatedContract_one (scriptCtx : ScriptContext) (env : SatEnv)
+theorem generatedContract_one [PrimitiveModel] (scriptCtx : ScriptContext) (env : SatEnv)
     (flags : ScriptFlags) :
     (satisfactionCandidates .one env).SupportsGeneratedContract scriptCtx .one
       ⟨.B, { z := true, u := true }⟩ flags env.txCtx := by
@@ -114,7 +114,7 @@ private theorem timelockBooleanResultFacts
 
 /-- Strong relative-timelock contract, including the empty-input and exact
     arithmetic result facts needed by later wrappers. -/
-theorem generatedContract_older
+theorem generatedContract_older [PrimitiveModel]
     {scriptCtx : ScriptContext} {n : Nat} {env : SatEnv}
     {flags : ScriptFlags} (valid : validTimelockArg n) :
     (satisfactionCandidates (.older n) env).SupportsGeneratedContract scriptCtx
@@ -133,7 +133,7 @@ theorem generatedContract_older
   · simp [satisfactionCandidates, satisfied, CandidateResult.Supports]
 
 /-- Strong absolute-timelock contract. -/
-theorem generatedContract_after
+theorem generatedContract_after [PrimitiveModel]
     {scriptCtx : ScriptContext} {n : Nat} {env : SatEnv}
     {flags : ScriptFlags} (valid : validTimelockArg n) :
     (satisfactionCandidates (.after n) env).SupportsGeneratedContract scriptCtx
@@ -250,7 +250,7 @@ theorem generated_pk_h_of_modeled
 /-- Strong `pk_k` contract at the modeled, context-valid boundary. The added
     assumptions are exactly what supplies witness item bounds; the older weak
     theorem remains available when only execution is needed. -/
-theorem generatedContract_pk_k_of_modeled
+theorem generatedContract_pk_k_of_modeled [PrimitiveModel]
     {scriptCtx : ScriptContext} {key : PubKey} {env : SatEnv}
     {flags : ScriptFlags} (valid : validResolvedPubKey scriptCtx key)
     (version : ModeledContextVersion scriptCtx env.txCtx)
@@ -304,7 +304,7 @@ theorem generatedContract_pk_k_of_modeled
 /-- Strong modeled `pk_h` contract. The public witness remains wire ordered as
     `[signature, key]`, while the K execution receives `[key]` above the pending
     signature at runtime. -/
-theorem generatedContract_pk_h_of_modeled
+theorem generatedContract_pk_h_of_modeled [PrimitiveModel]
     {scriptCtx : ScriptContext} {key : PubKey} {env : SatEnv}
     {flags : ScriptFlags} (valid : validResolvedPubKey scriptCtx key)
     (version : ModeledContextVersion scriptCtx env.txCtx)
@@ -393,7 +393,7 @@ theorem generated_hash
     exact ⟨by constructor, generated_hash_sat sound,
       generated_hash_dsat _ env flags⟩
 
-private theorem generatedContract_hash_sat
+private theorem generatedContract_hash_sat [PrimitiveModel]
     {lock : HashLock} {env : SatEnv} {flags : ScriptFlags}
     (sound : env.Sound) :
     (hashCandidates lock env).sat.Supports fun witness =>
@@ -423,7 +423,7 @@ private theorem generatedContract_hash_sat
       · simpa [boolToElement, Witness.toInitialStack] using
           hash_satisfaction_execution (sound.preimageMatches selected)
 
-private theorem generatedContract_hash_dsat
+private theorem generatedContract_hash_dsat [PrimitiveModel]
     (lock : HashLock) (env : SatEnv) (flags : ScriptFlags) :
     (hashCandidates lock env).dsat.Supports fun witness =>
       GeneratedContract lock.fragment witness false flags env.txCtx
@@ -435,7 +435,7 @@ private theorem generatedContract_hash_dsat
 /-- Strong generated contract shared by all four hashlock rows. The raw
     canonical dissatisfaction remains DONTUSE and hence has no public usable
     projection. -/
-theorem generatedContract_hash
+theorem generatedContract_hash [PrimitiveModel]
     {scriptCtx : ScriptContext} {lock : HashLock} {env : SatEnv}
     {flags : ScriptFlags} (sound : env.Sound) :
     (satisfactionCandidates lock.fragment env).SupportsGeneratedContract

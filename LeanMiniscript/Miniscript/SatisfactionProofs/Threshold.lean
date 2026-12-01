@@ -11,7 +11,7 @@ open LeanMiniscript.Script
     exact Boolean element, while `BinaryDecoded` keeps the four-byte numeric
     premise for its following `OP_ADD` explicit. Argument frames are listed in
     source execution order. -/
-inductive ThresholdTailExecution (flags : ScriptFlags) (ctx : TxContext) :
+inductive ThresholdTailExecution [PrimitiveModel] (flags : ScriptFlags) (ctx : TxContext) :
     Nat → List CoreFragment → List Stack → Nat → Prop where
   | nil (count : Nat) : ThresholdTailExecution flags ctx count [] [] count
   | cons {count total : Nat} {fragment : CoreFragment}
@@ -27,7 +27,7 @@ inductive ThresholdTailExecution (flags : ScriptFlags) (ctx : TxContext) :
 
 /-- The threshold tail executes every W child followed by `OP_ADD`, preserving
     arbitrary stack suffixes and the alternate stack. -/
-theorem ThresholdTailExecution.executes
+theorem ThresholdTailExecution.executes [PrimitiveModel]
     {flags : ScriptFlags} {ctx : TxContext} {count total : Nat}
     {fragments : List CoreFragment} {argumentFrames : List Stack}
     (executed : ThresholdTailExecution flags ctx count fragments
@@ -56,7 +56,7 @@ theorem ThresholdTailExecution.executes
     then compares the final canonical accumulator bytes with the literal
     threshold bytes using `OP_EQUAL`. No numeric injectivity assumption is
     needed for the final comparison. -/
-theorem BExecution.thresh
+theorem BExecution.thresh [PrimitiveModel]
     {threshold : Nat} {first : CoreFragment} {fragments : List CoreFragment}
     {firstArgs : Stack} {argumentFrames : List Stack} {firstTruth : Bool}
     {total : Nat} {flags : ScriptFlags} {ctx : TxContext}

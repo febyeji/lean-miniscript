@@ -21,7 +21,7 @@ submodules can use them; treat them as internal proof helpers, not stable API.
 /-- Successful execution of a threshold tail consumes an arbitrary prefix
     below its incoming accumulator, leaves one accumulator, and restores the
     alternate stack. -/
-def ThresholdTailBaseGuarantee (fragments : List CoreFragment) : Prop :=
+def ThresholdTailBaseGuarantee [PrimitiveModel] (fragments : List CoreFragment) : Prop :=
   ∀ (accumulator : StackElement) (stack altStack : Stack)
       (flags : ScriptFlags) (ctx : TxContext) (outcome : ExecResult),
     Eval (compileThreshTail fragments) (accumulator :: stack) altStack
@@ -123,7 +123,7 @@ theorem toBase {ty : MiniType} {input output : Stack}
 end RefinedBaseStackEffect
 
 /-- Strengthened arbitrary-input guarantee used by the structural induction. -/
-def RefinedBaseTypeGuarantee (fragment : CoreFragment) (ty : MiniType) : Prop :=
+def RefinedBaseTypeGuarantee [PrimitiveModel] (fragment : CoreFragment) (ty : MiniType) : Prop :=
   ∀ (stack altStack : Stack) (flags : ScriptFlags) (ctx : TxContext)
       (outcome : ExecResult),
     Eval (compile fragment) stack altStack flags ctx outcome →
@@ -187,7 +187,7 @@ theorem thresholdRestModifiers_noCount
         CorrectnessModifiers.oneOWithRestZ, noCount.1, noCount.2]
 
 /-- Threshold-tail compilation is balanced. -/
-theorem compileThreshTail_balancedControlFlow
+theorem compileThreshTail_balancedControlFlow [PrimitiveModel]
     (fragments : List CoreFragment) :
     BalancedControlFlow (compileThreshTail fragments) := by
   exact (compileThreshTailWithKeyHash_conforms modelKeyHash fragments).balancedControlFlow

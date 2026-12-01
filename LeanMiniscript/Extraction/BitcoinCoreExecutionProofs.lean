@@ -791,7 +791,7 @@ theorem executeCoreScript_eq_runtime (flags : CoreVerificationFlags) (ctx : TxCo
 
 /-- Under the existing cryptographic refinement assumption, every successful
 raw execution has the same main stack in the relational Script semantics. -/
-theorem executeCoreScript_eval_success (flags : CoreVerificationFlags) (ctx : TxContext)
+theorem executeCoreScript_eval_success [PrimitiveModel] (flags : CoreVerificationFlags) (ctx : TxContext)
     (oracles : SignatureVersion → ByteArray → CryptoOracle)
     (request : CoreScriptExecutionRequest) (script : Script)
     (version : request.sigVersion = .tapscript)

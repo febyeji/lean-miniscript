@@ -265,7 +265,7 @@ theorem coreRuntimeResult_eq_ok {result : WeightedResult} {stack : Stack}
 /-- Acceptance of any sane compiled P2WSH fragment supplies a successful
     runtime on the reversed witness, with a single truthy final item.
     Serialization and sanity supply the byte encoding and script-size bound. -/
-theorem p2wshAccepted_runtime
+theorem p2wshAccepted_runtime [PrimitiveModel]
     (sane : SaneFragment .p2wsh)
     (bytes scriptPubKey : ByteArray) (suffix : List ByteArray)
     (flags : CoreVerificationFlags) (ctx : TxContext)
@@ -309,7 +309,7 @@ theorem p2wshAccepted_runtime
 
 /-- The existing run contract transfers an accepted P2WSH runtime to the
     model's evaluation relation under the environment's transaction context. -/
-theorem p2wshAccepted_eval
+theorem p2wshAccepted_eval [PrimitiveModel]
     (sane : SaneFragment .p2wsh)
     (bytes scriptPubKey : ByteArray) (suffix : List ByteArray) (env : SatEnv)
     (flags : CoreVerificationFlags) (ctx : TxContext)

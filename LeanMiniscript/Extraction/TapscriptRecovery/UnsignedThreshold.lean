@@ -37,7 +37,7 @@ theorem typed_W_du_children {fragment : CoreFragment} {cm : CorrectnessModifiers
     have bad : branchBase .W := by rw [baseEq]; exact branch
     exact bad.elim
 
-theorem conditionDsatW_from_smaller_B {fragment : CoreFragment} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
+theorem conditionDsatW_from_smaller_B [PrimitiveModel] {fragment : CoreFragment} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.W, cm⟩) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment mm) (nm : mm.nonMalleable = true)
     (d : cm.d = true) (u : cm.u = true) (e : mm.e = true)
@@ -67,7 +67,7 @@ theorem conditionDsatW_from_smaller_B {fragment : CoreFragment} {cm : Correctnes
       · exact Or.inl rfl
       · exact Or.inr (Or.inr member)
 
-def RowCompleteBIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def RowCompleteBIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ (parent : CoreFragment) (env : SatEnv) (flags : ScriptFlags)
     (pa po own : Witness) (top : StackElement) (rest : Stack),
     ExecutionContextIn sc parent fragment env flags pa po own → fragment.keys.Nodup →
@@ -79,7 +79,7 @@ def RowCompleteBIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
 
 abbrev RowCompleteB := RowCompleteBIn .tapscript
 
-def RowCompleteWIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def RowCompleteWIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ (parent : CoreFragment) (env : SatEnv) (flags : ScriptFlags)
     (pa po own : Witness) (saved top : StackElement) (rest : Stack) (order : BaseWOutputOrder),
     ExecutionContextIn sc parent fragment env flags pa po own → fragment.keys.Nodup →
@@ -91,6 +91,10 @@ def RowCompleteWIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
     (rowResult (satisfactionCandidates fragment env) (castToBool top)).usableWitness? = some own
 
 abbrev RowCompleteW := RowCompleteWIn .tapscript
+
+section
+
+variable [PrimitiveModel]
 
 theorem rowCompleteB {fragment : CoreFragment} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.B, cm⟩) (wf : fragment.WellFormed sc)
@@ -244,6 +248,8 @@ theorem threshold_actual_layout {k : Nat} {children : List CoreFragment}
   · exact threshold_trace_truth_count ft fu fw tt ts wf.2.1.2 context.version wf.2.2.2 firstBound firstRun observed
   · simp [assemble_cons, tailEq]
 
+end
+
 private theorem layout_choices {pairs bits frames} (rows : RowLayout pairs bits frames) :
     CandidatePair.ChoiceFrames pairs bits frames := by
   have go {pairs bits frames} (later : RowLayout pairs bits frames) :
@@ -339,7 +345,7 @@ private theorem bits_of_static_unsigned {pairs flags frames} (security : Candida
         | impossible => simp [CandidatePair.unsignedSat, h]
         | candidate c => simp [CandidatePair.unsignedSat, h, head.satSigned rfl c h]
 
-theorem completeB_thresh_parent {k : Nat} {children : List CoreFragment}
+theorem completeB_thresh_parent [PrimitiveModel] {k : Nat} {children : List CoreFragment}
     {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc (.thresh k children) ⟨.B, cm⟩)
     (wf : (CoreFragment.thresh k children).WellFormed sc)
@@ -364,7 +370,7 @@ theorem completeB_thresh_parent {k : Nat} {children : List CoreFragment}
   rw [quota, ← ownEq] at kept
   simpa only [satisfy, satisfactionCandidates, threshold_candidate_guard wf, if_true] using kept
 
-theorem completeB_from_false_families (fragment : CoreFragment)
+theorem completeB_from_false_families [PrimitiveModel] (fragment : CoreFragment)
     (df : ∀ sub, sizeOf sub < sizeOf fragment → BConditionFalseCompleteIn sc sub)
     (ds : ∀ sub, sizeOf sub < sizeOf fragment → SignedDsatCompleteBIn sc sub) : BSuccessCompleteIn sc fragment := by
   have ih : ∀ sub, sizeOf sub < sizeOf fragment → BSuccessCompleteIn sc sub := by
@@ -381,7 +387,7 @@ theorem completeB_from_false_families (fragment : CoreFragment)
       (fun child smaller => df child (Nat.lt_of_lt_of_le smaller bound))
 termination_by sizeOf fragment
 
-theorem completeV_from_false_families {fragment : CoreFragment} {cm : CorrectnessModifiers}
+theorem completeV_from_false_families [PrimitiveModel] {fragment : CoreFragment} {cm : CorrectnessModifiers}
     {mm : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.V, cm⟩) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment mm) (nm : mm.nonMalleable = true)
@@ -402,7 +408,7 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   LeanMiniscript.Extraction Active OrI OrDC Dsat ThresholdUnit
   DsatMaterial UnsignedComplete VRestComplete OrBComplete
 
-def UnsignedFalseIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def UnsignedFalseIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ cm mm, HasType sc fragment ⟨.B, cm⟩ → fragment.WellFormed sc →
     HasMalleability sc fragment mm → mm.nonMalleable = true →
     cm.d = true → cm.u = true → mm.e = true → mm.s = false → AmbientDsatCompleteIn sc fragment
@@ -456,6 +462,10 @@ theorem unsigned_false_shape {fragment : CoreFragment} {cm : CorrectnessModifier
       omega
   case multi => cases mal; cases s
   case multi_a => cases mal; cases s
+
+section
+
+variable [PrimitiveModel]
 
 theorem d_run_input {X : CoreFragment} {cm : CorrectnessModifiers}
     {input rest : Stack} {top : StackElement} {flags : ScriptFlags} {ctx : TxContext}
@@ -563,14 +573,16 @@ def UnsignedForcedNuIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
     HasMalleability sc fragment mm → mm.nonMalleable = true →
     cm.n = true → cm.u = true → mm.f = true → mm.s = false → AmbientForcedFalseIn sc fragment
 
+end
+
 abbrev UnsignedForcedNu := UnsignedForcedNuIn .tapscript
 
-theorem unsignedFalse_d (child : CoreFragment) : UnsignedFalseIn sc (.d child) := by
+theorem unsignedFalse_d [PrimitiveModel] (child : CoreFragment) : UnsignedFalseIn sc (.d child) := by
   intro cm mm typed wf _mal _nm _d _u _e _s
   cases typed with
   | d_wrap tx zero => exact ambientDsatComplete_d tx wf zero
 
-theorem unsignedFalse_j (child : CoreFragment) (forced : UnsignedForcedNuIn sc child) :
+theorem unsignedFalse_j [PrimitiveModel] (child : CoreFragment) (forced : UnsignedForcedNuIn sc child) :
     UnsignedFalseIn sc (.j child) := by
   intro cm mm typed wf mal nm _d u e s
   cases typed with
@@ -602,7 +614,7 @@ theorem or_d_unsigned_guards {X Y : CoreFragment} {cm : CorrectnessModifiers} {m
         cases a <;> cases b <;> simp
       exact split _ _ signed s
 
-theorem unsignedFalse_or_d (X Y : CoreFragment)
+theorem unsignedFalse_or_d [PrimitiveModel] (X Y : CoreFragment)
     (ih : ∀ sub, sizeOf sub < sizeOf (CoreFragment.or_d X Y) → UnsignedFalseIn sc sub)
     (signed : ∀ sub, sizeOf sub < sizeOf (CoreFragment.or_d X Y) → SignedDsatCompleteBIn sc sub) :
     UnsignedFalseIn sc (.or_d X Y) := by
@@ -617,7 +629,7 @@ theorem unsignedFalse_or_d (X Y : CoreFragment)
     · exact ih Y (by simp; omega) cy my ty wf.2 hy ny dy uy ey sy
     · exact signed Y (by simp; omega) cy my ty wf.2 hy ny dy ey sy
 
-theorem n_false_decoded {X : CoreFragment} {input rest : Stack} {top : StackElement}
+theorem n_false_decoded [PrimitiveModel] {X : CoreFragment} {input rest : Stack} {top : StackElement}
     {flags : ScriptFlags} {ctx : TxContext}
     (run : Eval (compile (.n X)) input [] flags ctx (.success (top :: rest) []))
     (falsehood : castToBool top = false) :
@@ -634,7 +646,7 @@ theorem n_false_decoded {X : CoreFragment} {input rest : Stack} {top : StackElem
       exact ⟨operand, childRun, by simpa [zero] using decoded⟩
   | upgradeableNop _ _ _ _ _ _ _ upgradable _ _ => simp [Opcode.isUpgradeableNop] at upgradable
 
-def DecodedZeroDsatCompleteIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def DecodedZeroDsatCompleteIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ (parent : CoreFragment) (env : SatEnv) (flags : ScriptFlags)
     (pa po own : Witness) (value : StackElement) (rest : Stack),
     ExecutionContextIn sc parent fragment env flags pa po own → fragment.keys.Nodup →
@@ -645,7 +657,7 @@ def DecodedZeroDsatCompleteIn (sc : ScriptContext) (fragment : CoreFragment) : P
 
 abbrev DecodedZeroDsatComplete := DecodedZeroDsatCompleteIn .tapscript
 
-theorem ambientDsatComplete_n_of_decodedZero {X : CoreFragment} (complete : DecodedZeroDsatCompleteIn sc X) :
+theorem ambientDsatComplete_n_of_decodedZero [PrimitiveModel] {X : CoreFragment} (complete : DecodedZeroDsatCompleteIn sc X) :
     AmbientDsatCompleteIn sc (.n X) := by
   intro parent env flags pa po own top rest context nodup bounded run falsehood free
   obtain ⟨value, childRun, zero⟩ := n_false_decoded run falsehood
@@ -653,7 +665,7 @@ theorem ambientDsatComplete_n_of_decodedZero {X : CoreFragment} (complete : Deco
     (executionContext_restrict context (active := X) (fun _ h => h) (fun _ h => h) (fun _ h => h))
     nodup bounded childRun zero free
 
-theorem conditionFalse_of_unsigned_signed {fragment : CoreFragment}
+theorem conditionFalse_of_unsigned_signed [PrimitiveModel] {fragment : CoreFragment}
     (unsigned : UnsignedFalseIn sc fragment) (signed : SignedDsatCompleteBIn sc fragment) :
     BConditionFalseCompleteIn sc fragment := by
   intro cm mm typed wf mal nm d u e

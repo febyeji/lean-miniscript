@@ -12,6 +12,10 @@ namespace LeanMiniscript.Extraction.TapscriptRecovery.BExecution
 open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   LeanMiniscript.Extraction Active OrI OrDC Dsat SignedV
 
+section
+
+variable [PrimitiveModel]
+
 theorem branch_B_frame {X Y : CoreFragment} {modsY : CorrectnessModifiers}
     {env : SatEnv} {flags : ScriptFlags} {other : Witness} {rest args tail : Stack} {top resultTop : StackElement}
     (typedY : HasType sc Y ⟨.B, modsY⟩) (wfY : Y.WellFormed sc)
@@ -118,6 +122,8 @@ theorem ambientExecutionB_andor_from_children {X Y Z : CoreFragment}
   obtain ⟨mx, _my, _mz, hx, _hy, _hz, nx, _ny, _nz, ex⟩ := andor_malleability_children mal nm
   exact ambientExecutionB_andor typedX typedY typedZ wfX wfY wfZ executeX executeY executeZ
     (expressive_rawUnsigned wfX typedX hx nx ex)
+
+end
 
 inductive KShapeIn (sc : ScriptContext) : CoreFragment → Prop where
   | pk_k (key : PubKey) : KShapeIn sc (.pk_k key)
@@ -264,7 +270,7 @@ theorem typed_B_shape {fragment : CoreFragment} {mods : CorrectnessModifiers}
   case multi => exact .multi _ _
   case multi_a => exact .multi_a _ _
 
-theorem ambientExecutionB_zero : AmbientExecutionBIn sc .zero := by
+theorem ambientExecutionB_zero [PrimitiveModel] : AmbientExecutionBIn sc .zero := by
   intro parent env flags pa po consumed top rest _context _bounded run truth
   have canonical : Eval (compile .zero) (consumed.toInitialStack ++ rest) [] flags env.txCtx
       (.success (scriptNum 0 :: (consumed.toInitialStack ++ rest)) []) := by
@@ -276,7 +282,7 @@ theorem ambientExecutionB_zero : AmbientExecutionBIn sc .zero := by
   change false = true at truth
   cases truth
 
-theorem ambientExecutionB_one : AmbientExecutionBIn sc .one := by
+theorem ambientExecutionB_one [PrimitiveModel] : AmbientExecutionBIn sc .one := by
   intro parent env flags pa po consumed top rest _context _bounded _run _truth
   exact Or.inl ⟨{ witness := [], hasSig := false }, rfl, rfl⟩
 
@@ -293,7 +299,7 @@ theorem andor_B_typed_children {X Y Z : CoreFragment} {mods : CorrectnessModifie
   | andor tx d u ty tz => exact ⟨_, _, _, tx, d, u, ty, tz⟩
   | remaining impossible => cases impossible
 
-theorem andor_B_parent_step {X Y Z : CoreFragment} {mods : CorrectnessModifiers}
+theorem andor_B_parent_step [PrimitiveModel] {X Y Z : CoreFragment} {mods : CorrectnessModifiers}
     {malMods : MalleabilityModifiers}
     (typed : HasType sc (.andor X Y Z) ⟨.B, mods⟩)
     (wf : (CoreFragment.andor X Y Z).WellFormed sc)
@@ -307,7 +313,7 @@ theorem andor_B_parent_step {X Y Z : CoreFragment} {mods : CorrectnessModifiers}
     (ihB Y (by simp; omega) _ _ typedY wf.2.1 hy ny)
     (ihB Z (by simp; omega) _ _ typedZ wf.2.2.1 hz nz)
 
-theorem ambientExecutionB_from_remaining {fragment : CoreFragment} {mods : CorrectnessModifiers}
+theorem ambientExecutionB_from_remaining [PrimitiveModel] {fragment : CoreFragment} {mods : CorrectnessModifiers}
     {malMods : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.B, mods⟩) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment malMods) (nm : malMods.nonMalleable = true)
@@ -359,6 +365,10 @@ namespace LeanMiniscript.Extraction.TapscriptRecovery.BLeaves
 
 open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   LeanMiniscript.Extraction Frames Active OrI SignedV BExecution
+
+section
+
+variable [PrimitiveModel]
 
 theorem accepts_hash256_inversion {flags : ScriptFlags} {txCtx : TxContext}
     {h : Hash256} {input rest : Stack} {top : StackElement}
@@ -466,13 +476,15 @@ theorem ripemd160_BExecutionPremise (hash : Hash160) : BExecutionPremiseIn sc (.
   intro mods malMods _typed _wf _mal _nm
   exact ambientExecution_ripemd160 hash
 
+end
+
 def RemainingBComposite : CoreFragment → Prop
   | .and_b _ _ | .or_b _ _ | .thresh _ _ => True
   | .d _ | .j _ | .n _ => True
   | .c (.and_v _ _) | .c (.or_i _ _) | .c (.andor _ _ _) => True
   | _ => False
 
-theorem discharge_remaining_leaves {fragment : CoreFragment} (old : RemainingB fragment)
+theorem discharge_remaining_leaves [PrimitiveModel] {fragment : CoreFragment} (old : RemainingB fragment)
     (composite : RemainingBComposite fragment → BExecutionPremiseIn sc fragment) : BExecutionPremiseIn sc fragment := by
   cases fragment <;> simp only [RemainingB] at old
   all_goals try contradiction
@@ -486,7 +498,7 @@ theorem discharge_remaining_leaves {fragment : CoreFragment} (old : RemainingB f
     exact composite reduced
   all_goals exact composite old
 
-theorem ambientExecutionB_from_composite {fragment : CoreFragment} {mods : CorrectnessModifiers}
+theorem ambientExecutionB_from_composite [PrimitiveModel] {fragment : CoreFragment} {mods : CorrectnessModifiers}
     {malMods : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.B, mods⟩) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment malMods) (nm : malMods.nonMalleable = true)
@@ -556,6 +568,10 @@ theorem decode_false_zero4 {operand : StackElement} {minimal : Bool} {value : In
       subst d
       cases minimal <;> simpa [decodeScriptNum, ByteArray.size, scriptNumIsMinimal, scriptNumIsNegative, clearScriptNumSignBit, decodeUnsignedLEAux] using decoded.symm
   simp at bound
+
+section
+
+variable [PrimitiveModel]
 
 theorem d_success_child {X : CoreFragment} {input rest : Stack} {top : StackElement}
     {flags : ScriptFlags} {ctx : TxContext}
@@ -677,6 +693,8 @@ theorem ambientExecution_n {X : CoreFragment} (execute : AmbientExecutionBIn sc 
   have childContext := executionContext_restrict context (active := X) (fun _ h => h) (fun _ h => h) (fun _ h => h)
   exact execute parent env flags pa po consumed value rest childContext bounded childRun childTruth
 
+end
+
 theorem d_static {X : CoreFragment} {mods : CorrectnessModifiers} {malMods : MalleabilityModifiers}
     (typed : HasType sc (.d X) ⟨.B, mods⟩) (wf : (CoreFragment.d X).WellFormed sc)
     (mal : HasMalleability sc (.d X) malMods) (nm : malMods.nonMalleable = true) :
@@ -707,7 +725,7 @@ theorem n_static {X : CoreFragment} {mods : CorrectnessModifiers} {malMods : Mal
     cases mal with
     | n childMal => exact ⟨_, _, typedX, wf, childMal, nm⟩
 
-theorem d_parent_step {X : CoreFragment} {mods : CorrectnessModifiers} {malMods : MalleabilityModifiers}
+theorem d_parent_step [PrimitiveModel] {X : CoreFragment} {mods : CorrectnessModifiers} {malMods : MalleabilityModifiers}
     (typed : HasType sc (.d X) ⟨.B, mods⟩) (wf : (CoreFragment.d X).WellFormed sc)
     (mal : HasMalleability sc (.d X) malMods) (nm : malMods.nonMalleable = true)
     (ihB : ∀ child, sizeOf child < sizeOf (CoreFragment.d X) → BExecutionPremiseIn sc child) :
@@ -716,7 +734,7 @@ theorem d_parent_step {X : CoreFragment} {mods : CorrectnessModifiers} {malMods 
   exact ambientExecution_d typedX wfX (ambientExecutionV_from_smaller_B typedX wfX malX nmX
     (fun child smaller => ihB child (Nat.lt_trans smaller (by simp))))
 
-theorem j_parent_step {X : CoreFragment} {mods : CorrectnessModifiers} {malMods : MalleabilityModifiers}
+theorem j_parent_step [PrimitiveModel] {X : CoreFragment} {mods : CorrectnessModifiers} {malMods : MalleabilityModifiers}
     (typed : HasType sc (.j X) ⟨.B, mods⟩) (wf : (CoreFragment.j X).WellFormed sc)
     (mal : HasMalleability sc (.j X) malMods) (nm : malMods.nonMalleable = true)
     (ihB : ∀ child, sizeOf child < sizeOf (CoreFragment.j X) → BExecutionPremiseIn sc child) :
@@ -724,7 +742,7 @@ theorem j_parent_step {X : CoreFragment} {mods : CorrectnessModifiers} {malMods 
   obtain ⟨cm, mm, typedX, _nonzero, wfX, malX, nmX⟩ := j_static typed wf mal nm
   exact ambientExecution_j (ihB X (by simp) cm mm typedX wfX malX nmX)
 
-theorem n_parent_step {X : CoreFragment} {mods : CorrectnessModifiers} {malMods : MalleabilityModifiers}
+theorem n_parent_step [PrimitiveModel] {X : CoreFragment} {mods : CorrectnessModifiers} {malMods : MalleabilityModifiers}
     (typed : HasType sc (.n X) ⟨.B, mods⟩) (wf : (CoreFragment.n X).WellFormed sc)
     (mal : HasMalleability sc (.n X) malMods) (nm : malMods.nonMalleable = true)
     (ihB : ∀ child, sizeOf child < sizeOf (CoreFragment.n X) → BExecutionPremiseIn sc child) :
@@ -737,7 +755,7 @@ def RemainingBKW : CoreFragment → Prop
   | .c (.and_v _ _) | .c (.or_i _ _) | .c (.andor _ _ _) => True
   | _ => False
 
-theorem ambientExecutionB_from_KW {fragment : CoreFragment} {mods : CorrectnessModifiers}
+theorem ambientExecutionB_from_KW [PrimitiveModel] {fragment : CoreFragment} {mods : CorrectnessModifiers}
     {malMods : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.B, mods⟩) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment malMods) (nm : malMods.nonMalleable = true)

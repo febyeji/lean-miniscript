@@ -17,6 +17,10 @@ sibling submodules can use them; treat them as internal proof helpers, not
 stable API.
 -/
 
+section
+
+variable [PrimitiveModel]
+
 theorem boolAndFrame
     {saved result : StackElement} {savedValue resultValue : Int}
     {order : WStackOrder} {flags : ScriptFlags} {ctx : TxContext}
@@ -50,6 +54,8 @@ theorem ifdupFalseFrame
       flags ctx StackTraceBound.ifdupFalse 0 :=
   .of_eval fun rest altStack =>
     Eval.ifdup_false value rest altStack [] flags ctx _ falsy Eval.done
+
+end
 
 theorem stackChoiceLeft
     {left right : StackTraceSet} {trace : StackTraceBound}
@@ -105,6 +111,10 @@ theorem StackTraceBound.branch_sequential_empty :
     StackTraceBound.branch.sequential StackTraceBound.empty =
       StackTraceBound.branch := by
   decide
+
+section
+
+variable [PrimitiveModel]
 
 /-- Raise the trace of the second component of a sequential frame bound. -/
 theorem ExecutesResourceFrame.monoSequentialRight
@@ -334,6 +344,8 @@ private theorem andorFrame
   simpa [compile, compileWithKeyHash, frame, List.append_assoc,
     StackTraceBound.sequential_assoc] using concrete
 
+end
+
 private theorem stackChoice_comm (left right : StackTraceSet) :
     StackTraceSet.choice left right = StackTraceSet.choice right left := by
   cases left <;> cases right <;> simp [StackTraceSet.choice, Int.max_comm]
@@ -344,7 +356,7 @@ private theorem opChoice_comm (left right : PathMaximum) :
 
 /-- Bound an `andor` frame by the public path choice between the false
     (`third`) and true (`second`) continuations of the condition. -/
-private theorem andorResources_of_choice
+private theorem andorResources_of_choice [PrimitiveModel]
     {first second third : CoreFragment} {inputs outputs : Stack}
     {expected : Bool} {flags : ScriptFlags} {ctx : TxContext}
     {trace : StackTraceBound} {dynamic : Nat}
@@ -383,7 +395,7 @@ private theorem andorResources_of_choice
     · rw [opChoice_comm] at choiceOps
       simpa [selectedOpSummary, opPathBounds] using choiceOps
 
-theorem andorTrueResources
+theorem andorTrueResources [PrimitiveModel]
     {first second third : CoreFragment}
     {firstInputs branchInputs outputs : Stack} {selector : StackElement}
     {expected : Bool} {flags : ScriptFlags} {ctx : TxContext}
@@ -423,7 +435,7 @@ theorem andorTrueResources
     (andorFrame firstResources (by simpa [truth] using branchResources) minimal)
     (stackChoiceRight currentStack) (opChoiceRight currentOps)
 
-theorem andorFalseResources
+theorem andorFalseResources [PrimitiveModel]
     {first second third : CoreFragment}
     {firstInputs branchInputs outputs : Stack} {selector : StackElement}
     {expected : Bool} {flags : ScriptFlags} {ctx : TxContext}

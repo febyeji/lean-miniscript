@@ -5,6 +5,8 @@ import LeanMiniscript.Properties.ResourceBoundsProofs
 
 /-! Proofs of the Miniscript compilation obligations in `MiniscriptCompilation`. -/
 
+variable [LeanMiniscript.Script.PrimitiveModel]
+
 namespace LeanMiniscript.Extraction
 
 open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript

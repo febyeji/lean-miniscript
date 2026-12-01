@@ -16,7 +16,7 @@ open LeanMiniscript.Script LeanMiniscript.Miniscript
 
 /-- Candidate spend-local premise for the preimage-to-signature lookup.
     The same item may fill both slots when the lookups agree. -/
-def PublishedPreimageSignatureAgreement (root : CoreFragment) (env : SatEnv)
+def PublishedPreimageSignatureAgreement [PrimitiveModel] (root : CoreFragment) (env : SatEnv)
     (flags : ScriptFlags) (arguments : Witness) : Prop :=
   ∀ item ∈ arguments, ThirdPartyWitness root env.txCtx arguments [item] →
     (∃ lock ∈ root.hashLocks, env.preimageFor lock = some item) →
@@ -24,7 +24,7 @@ def PublishedPreimageSignatureAgreement (root : CoreFragment) (env : SatEnv)
       checkSigWithEncoding checkSig checkSchnorrSig flags env.txCtx item key.bytes = .ok true →
       env.signatureFor key = some item
 
-theorem agreement_of_disjoint {root env flags arguments}
+theorem agreement_of_disjoint [PrimitiveModel] {root env flags arguments}
     (disjoint : LocalPreimageSignatureDisjoint root env flags arguments) :
     PublishedPreimageSignatureAgreement root env flags arguments :=
   fun item mem eligible opened key hk checked =>
@@ -46,6 +46,10 @@ private theorem wellFormed_keys {ctx : ScriptContext} (root : CoreFragment) :
   | _ =>
     simp_all [CoreFragment.keys, CoreFragment.keysList, CoreFragment.WellFormed,
       CoreFragment.allWellFormed] <;> grind
+
+section
+
+variable [PrimitiveModel]
 
 /-- STRICTENC separates a checked signature from every compressed key of the
     enclosing script, including a key other than the one being checked. -/
@@ -133,6 +137,8 @@ theorem signatureAgreement_iff_of_satisfy (sane : SaneFragment .p2wsh)
   · intro recover item _ eligible _ key keyMem checked
     exact recover [item] eligible item (.head _) key keyMem checked
 
+end
+
 theorem publishedPreimageSignatureAgreement_iff (sane : SaneFragment .p2wsh)
     {env : SatEnv} {flags : ScriptFlags} {arguments : Witness}
     (sound : env.Sound) (version : env.txCtx.sigVersion = .witnessV0)
@@ -147,7 +153,7 @@ theorem publishedPreimageSignatureAgreement_iff (sane : SaneFragment .p2wsh)
 
 /-- A matching legacy CHECKMULTISIG pair passes the same checked-signature boundary
     as CHECKSIG for a compressed key of the sane fragment. -/
-theorem checked_of_multisig_match (sane : SaneFragment .p2wsh)
+theorem checked_of_multisig_match [PrimitiveModel] (sane : SaneFragment .p2wsh)
     {env : SatEnv} {flags : ScriptFlags} {key : PubKey} {sig : StackElement}
     (version : env.txCtx.sigVersion = .witnessV0) (modeled : ModeledContextFlags .p2wsh flags)
     (member : key ∈ sane.checked.fragment.keys) (encoded : checkECDSAEncoding flags sig key.bytes = .ok ())

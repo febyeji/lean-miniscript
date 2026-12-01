@@ -16,7 +16,7 @@ choice row.
 -/
 
 /-- Resource contracts selected by one source-order threshold choice row. -/
-inductive GeneratedResourceChoiceFrames (flags : ScriptFlags)
+inductive GeneratedResourceChoiceFrames [PrimitiveModel] (flags : ScriptFlags)
     (txCtx : TxContext) : List CoreFragment → List MiniType → List Bool →
     List Witness → Prop where
   | nil : GeneratedResourceChoiceFrames flags txCtx [] [] [] []
@@ -32,7 +32,7 @@ inductive GeneratedResourceChoiceFrames (flags : ScriptFlags)
 namespace GeneratedResourceChoiceFrames
 
 /-- Append one selected resource contract while retaining source order. -/
-theorem snoc
+theorem snoc [PrimitiveModel]
     {flags : ScriptFlags} {txCtx : TxContext}
     {fragments : List CoreFragment} {types : List MiniType}
     {truths : List Bool} {frames : List Witness}
@@ -47,7 +47,7 @@ theorem snoc
   | cons head tail ih => exact .cons head ih
 
 /-- Erasing resource evidence recovers the established threshold child row. -/
-theorem toGeneratedChoiceFrames
+theorem toGeneratedChoiceFrames [PrimitiveModel]
     {flags : ScriptFlags} {txCtx : TxContext}
     {fragments : List CoreFragment} {types : List MiniType}
     {truths : List Bool} {frames : List Witness}
@@ -59,6 +59,10 @@ theorem toGeneratedChoiceFrames
   | cons head tail ih => exact .cons head.toGeneratedContract ih
 
 end GeneratedResourceChoiceFrames
+
+section
+
+variable [PrimitiveModel]
 
 /-- Source choice provenance selects resource contracts for every child. -/
 theorem CandidatePair.ChoiceFrames.generatedResources
@@ -151,6 +155,8 @@ private theorem compileThresh_append_child
         List.append_assoc] using congrArg
           (fun script => compile head ++ script) tailAppend
 
+end
+
 private theorem stackPathBoundsList_append
     (left right : List CoreFragment) :
     stackPathBoundsList (left ++ right) =
@@ -171,7 +177,7 @@ private theorem opPathBoundsList_append
 
 /-- Extend a nonempty threshold prefix by a generated Wdu tail while advancing
     the concrete frame and the jointly selected public-resource path together. -/
-private theorem GeneratedResourceChoiceFrames.extendThresholdResources
+private theorem GeneratedResourceChoiceFrames.extendThresholdResources [PrimitiveModel]
     {flags : ScriptFlags} {txCtx : TxContext}
     {priorFragments fragments : List CoreFragment}
     {priorFrames frames : List Witness} {types : List MiniType}
@@ -299,7 +305,7 @@ private theorem GeneratedResourceChoiceFrames.extendThresholdResources
 
 /-- A nonempty generated threshold row has one concrete joint resource path and
     one exact frame ending in its canonical accumulated count. -/
-private theorem GeneratedResourceChoiceFrames.thresholdChildrenResources
+private theorem GeneratedResourceChoiceFrames.thresholdChildrenResources [PrimitiveModel]
     {flags : ScriptFlags} {txCtx : TxContext} {total : Nat}
     {first : CoreFragment} {fragments : List CoreFragment}
     {firstMods : CorrectnessModifiers} {restTypes : List MiniType}
@@ -387,7 +393,7 @@ private theorem GeneratedResourceChoiceFrames.thresholdChildrenResources
 namespace CandidatePair.SupportsGeneratedResources
 
 /-- Resource-aware generated support for one valid exact-count threshold row. -/
-theorem thresh
+theorem thresh [PrimitiveModel]
     {firstPair : CandidatePair} {restPairs : List CandidatePair}
     {scriptCtx : ScriptContext} {first : CoreFragment}
     {fragments : List CoreFragment} {threshold : Nat}
@@ -506,7 +512,7 @@ end CandidatePair.SupportsGeneratedResources
 
 
 /-- Recursive-facing resource theorem for a valid executable threshold row. -/
-theorem generatedResources_thresh
+theorem generatedResources_thresh [PrimitiveModel]
     {scriptCtx : ScriptContext} {env : SatEnv} {first : CoreFragment}
     {fragments : List CoreFragment} {threshold : Nat}
     {firstMods : CorrectnessModifiers} {restTypes : List MiniType}

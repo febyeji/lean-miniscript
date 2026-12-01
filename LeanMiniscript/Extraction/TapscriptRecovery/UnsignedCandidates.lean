@@ -36,7 +36,7 @@ theorem unsigned_candidates_material (fragment : CoreFragment) (env : SatEnv) :
   · intro lock member
     exact Or.inr (Or.inr (Or.inr (Or.inr ⟨lock, member, rfl⟩)))
 
-theorem unsigned_material_small {fragment : CoreFragment} {env : SatEnv} {item : StackElement}
+theorem unsigned_material_small [PrimitiveModel] {fragment : CoreFragment} {env : SatEnv} {item : StackElement}
     (sound : env.Sound) (keySizes : ∀ key ∈ fragment.keys, key.bytes.size = 32)
     (material : UnsignedMaterial fragment env item) : item.size ≤ 32 := by
   rcases material with rfl | rfl | ⟨key, hk, rfl⟩ | ⟨lock, _, selected⟩ | ⟨lock, _, rfl⟩
@@ -64,7 +64,7 @@ theorem expressive_dsat_material {fragment : CoreFragment} {ty : MiniType}
     (canonical : dissatisfy fragment env = some arguments) : Items (UnsignedMaterial fragment env) arguments :=
   UnsignedItems.usable (unsigned_candidates_material fragment env).2 (expressive_rawUnsigned wf typed mal nm expressive env) canonical
 
-theorem expressive_dsat_items_small {fragment : CoreFragment} {ty : MiniType}
+theorem expressive_dsat_items_small [PrimitiveModel] {fragment : CoreFragment} {ty : MiniType}
     {mm : MalleabilityModifiers} {env : SatEnv} {arguments : Witness}
     (typed : HasType sc fragment ty) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment mm) (nm : mm.nonMalleable = true) (expressive : mm.e = true)
@@ -150,7 +150,7 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   LeanMiniscript.Extraction OrI BWrappers WBoolean ThresholdAlt
   DsatMaterial
 
-def AmbientUnsignedSatCompleteBIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def AmbientUnsignedSatCompleteBIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ (parent : CoreFragment) (env : SatEnv) (flags : ScriptFlags)
     (pa po own : Witness) (top : StackElement) (rest : Stack),
     ExecutionContextIn sc parent fragment env flags pa po own → fragment.keys.Nodup →
@@ -160,7 +160,7 @@ def AmbientUnsignedSatCompleteBIn (sc : ScriptContext) (fragment : CoreFragment)
 
 abbrev AmbientUnsignedSatCompleteB := AmbientUnsignedSatCompleteBIn .tapscript
 
-def AmbientUnsignedSatCompleteWIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def AmbientUnsignedSatCompleteWIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ (parent : CoreFragment) (env : SatEnv) (flags : ScriptFlags)
     (pa po own : Witness) (saved top : StackElement) (rest : Stack) (order : BaseWOutputOrder),
     ExecutionContextIn sc parent fragment env flags pa po own → fragment.keys.Nodup →
@@ -171,7 +171,7 @@ def AmbientUnsignedSatCompleteWIn (sc : ScriptContext) (fragment : CoreFragment)
 
 abbrev AmbientUnsignedSatCompleteW := AmbientUnsignedSatCompleteWIn .tapscript
 
-theorem unsignedSatComplete_n {child : CoreFragment} (complete : AmbientUnsignedSatCompleteBIn sc child) :
+theorem unsignedSatComplete_n [PrimitiveModel] {child : CoreFragment} (complete : AmbientUnsignedSatCompleteBIn sc child) :
     AmbientUnsignedSatCompleteBIn sc (.n child) := by
   intro parent env flags pa po own top rest context nodup bounded run truth noChecked
   obtain ⟨inner, childRun, childTruth⟩ := n_success_child run truth
@@ -179,14 +179,14 @@ theorem unsignedSatComplete_n {child : CoreFragment} (complete : AmbientUnsigned
     (executionContext_restrict context (active := child) (fun _ h => h) (fun _ h => h) (fun _ h => h))
     nodup bounded childRun childTruth noChecked
 
-theorem unsignedSatComplete_j {child : CoreFragment} (complete : AmbientUnsignedSatCompleteBIn sc child) :
+theorem unsignedSatComplete_j [PrimitiveModel] {child : CoreFragment} (complete : AmbientUnsignedSatCompleteBIn sc child) :
     AmbientUnsignedSatCompleteBIn sc (.j child) := by
   intro parent env flags pa po own top rest context nodup bounded run truth noChecked
   exact complete parent env flags pa po own top rest
     (executionContext_restrict context (active := child) (fun _ h => h) (fun _ h => h) (fun _ h => h))
     nodup bounded (j_success_child bounded run truth) truth noChecked
 
-theorem unsignedSatCompleteW_from_smaller_B {fragment : CoreFragment} {mods : CorrectnessModifiers}
+theorem unsignedSatCompleteW_from_smaller_B [PrimitiveModel] {fragment : CoreFragment} {mods : CorrectnessModifiers}
     {mm : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.W, mods⟩) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment mm) (nm : mm.nonMalleable = true) (expressive : mm.e = true)
@@ -235,6 +235,10 @@ namespace LeanMiniscript.Extraction.TapscriptRecovery.UnsignedComplete
 open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   LeanMiniscript.Extraction Frames Active OrI Dsat BLeaves BWrappers
   ThresholdRun ThresholdUnit DsatMaterial SignedExchange
+
+section
+
+variable [PrimitiveModel]
 
 theorem complete_of_signed {fragment : CoreFragment} {cm : CorrectnessModifiers}
     {mm : MalleabilityModifiers} (typed : HasType sc fragment ⟨.B, cm⟩)
@@ -302,9 +306,11 @@ def AmbientUnsignedSatCompleteVIn (sc : ScriptContext) (fragment : CoreFragment)
     Eval (compile fragment) (own.toInitialStack ++ rest) [] flags env.txCtx (.success rest []) →
     ¬ CheckedSignature fragment env flags own → satisfy fragment env = some own
 
+end
+
 abbrev AmbientUnsignedSatCompleteV := AmbientUnsignedSatCompleteVIn .tapscript
 
-theorem zero_V_consumed {fragment : CoreFragment} {cm : CorrectnessModifiers}
+theorem zero_V_consumed [PrimitiveModel] {fragment : CoreFragment} {cm : CorrectnessModifiers}
     {env : SatEnv} {flags : ScriptFlags} {own : Witness} {rest : Stack}
     (typed : HasType sc fragment ⟨.V, cm⟩) (wf : fragment.WellFormed sc)
     (zero : cm.z = true)
@@ -316,7 +322,7 @@ theorem zero_V_consumed {fragment : CoreFragment} {cm : CorrectnessModifiers}
   have initial : own.toInitialStack = [] := by simpa [empty] using eq
   simpa [Witness.toInitialStack] using congrArg List.reverse initial
 
-theorem complete_v {child : CoreFragment} (complete : AmbientUnsignedSatCompleteBIn sc child) :
+theorem complete_v [PrimitiveModel] {child : CoreFragment} (complete : AmbientUnsignedSatCompleteBIn sc child) :
     AmbientUnsignedSatCompleteVIn sc (.v child) := by
   intro parent env flags pa po own rest context nodup bounded run free
   have unfused := LeanMiniscript.Miniscript.Eval.compileVerify_success_inverse
@@ -331,7 +337,7 @@ theorem complete_v {child : CoreFragment} (complete : AmbientUnsignedSatComplete
       nodup bounded childRun truth free
   | upgradeableNop _ _ _ _ _ _ _ upgradable _ _ => simp [Opcode.isUpgradeableNop] at upgradable
 
-theorem complete_d {child : CoreFragment} {cm : CorrectnessModifiers}
+theorem complete_d [PrimitiveModel] {child : CoreFragment} {cm : CorrectnessModifiers}
     (typed : HasType sc child ⟨.V, cm⟩) (wf : child.WellFormed sc)
     (zero : cm.z = true) (complete : AmbientUnsignedSatCompleteVIn sc child) :
     AmbientUnsignedSatCompleteBIn sc (.d child) := by
@@ -358,7 +364,7 @@ theorem allS_count_zero {mods : List MalleabilityModifiers} (all : MalleabilityM
     obtain ⟨hs, ht⟩ := Bool.and_eq_true_iff.mp all
     simp [MalleabilityModifiers.countNonS, hs, ih ht]
 
-theorem complete_or_i {X Y : CoreFragment} {cx cy : CorrectnessModifiers} {mm : MalleabilityModifiers}
+theorem complete_or_i [PrimitiveModel] {X Y : CoreFragment} {cx cy : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (tx : HasType sc X ⟨.B, cx⟩) (ty : HasType sc Y ⟨.B, cy⟩)
     (wx : X.WellFormed sc) (wy : Y.WellFormed sc)
     (mal : HasMalleability sc (.or_i X Y) mm) (nm : mm.nonMalleable = true)
@@ -404,7 +410,7 @@ theorem complete_or_i {X Y : CoreFragment} {cx cy : CorrectnessModifiers} {mm : 
     rw [signed_select_rawUnsigned_eq (otherSigned.withSelector _) (unsigned_withSelector raw)]
     exact CandidateResult.withSelector_usableWitness_iff.mpr ⟨active, selected, rfl⟩
 
-def CompleteVzIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def CompleteVzIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ cm mm, HasType sc fragment ⟨.V, cm⟩ → fragment.WellFormed sc →
     HasMalleability sc fragment mm → mm.nonMalleable = true → cm.z = true →
     AmbientUnsignedSatCompleteVIn sc fragment
@@ -442,7 +448,7 @@ theorem andor_dsat_projection {X Y Z : CoreFragment} {env : SatEnv} {x z : Witne
   rw [selector]
   exact CandidateResult.combine_usableWitness_iff.mpr ⟨x, z, dx, dz, rfl⟩
 
-theorem ambientDsatComplete_andor_signed {X Y Z : CoreFragment}
+theorem ambientDsatComplete_andor_signed [PrimitiveModel] {X Y Z : CoreFragment}
     {cx cy cz : CorrectnessModifiers} {mx mz : MalleabilityModifiers}
     (tx : HasType sc X ⟨.B, cx⟩) (ty : HasType sc Y ⟨.B, cy⟩)
     (tz : HasType sc Z ⟨.B, cz⟩)
@@ -488,7 +494,7 @@ theorem ambientDsatComplete_andor_signed {X Y Z : CoreFragment}
         (right.toInitialStack ++ rest) contextX bounds runX trueX)
     exact (free (checkedSignature_mono keysX inX checked)).elim
 
-theorem ambientDsatComplete_zero : AmbientDsatCompleteIn sc .zero := by
+theorem ambientDsatComplete_zero [PrimitiveModel] : AmbientDsatCompleteIn sc .zero := by
   intro parent env flags pa po own top rest _context _nodup _bounded run _falsehood _free
   rw [zero_B_consumed (sc := sc) .zero trivial rfl run]
   rfl
@@ -554,7 +560,7 @@ theorem andor_dsat_selector_expressive {X Y Z : CoreFragment}
     · exact andor_dsat_selector tx tz wf.1 wf.2.2.1 hx hz nx nz ex ez sx env
     · exact andor_dsat_selector_forced tx ty tz wf.1 wf.2.1 wf.2.2.1 hx hy hz nx nz ex ez fy env
 
-theorem ambientDsatComplete_andor_forced_middle {X Y Z : CoreFragment}
+theorem ambientDsatComplete_andor_forced_middle [PrimitiveModel] {X Y Z : CoreFragment}
     {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc (.andor X Y Z) ⟨.B, cm⟩)
     (wf : (CoreFragment.andor X Y Z).WellFormed sc)
@@ -601,7 +607,7 @@ theorem ambientDsatComplete_andor_forced_middle {X Y Z : CoreFragment}
       (fun item h => bounds item (List.mem_append_right _ h)) runY falsehood
     exact (free (checkedSignature_mono keysY inY checked)).elim
 
-def UnsignedFalseIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def UnsignedFalseIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ cm mm, HasType sc fragment ⟨.B, cm⟩ → fragment.WellFormed sc →
     HasMalleability sc fragment mm → mm.nonMalleable = true →
     cm.d = true → cm.u = true → mm.e = true → mm.s = false →
@@ -616,7 +622,7 @@ namespace LeanMiniscript.Extraction.TapscriptRecovery.ForcedMiddle
 open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   LeanMiniscript.Extraction OrI Dsat ForcedAndV SignedV ThresholdUnit
 
-theorem forced_and_v_signed_prefix {X Y : CoreFragment} {cx cy : CorrectnessModifiers}
+theorem forced_and_v_signed_prefix [PrimitiveModel] {X Y : CoreFragment} {cx cy : CorrectnessModifiers}
     {mx : MalleabilityModifiers} (tx : HasType sc X ⟨.V, cx⟩)
     (ty : HasType sc Y ⟨.B, cy⟩) (wx : X.WellFormed sc)
     (wy : Y.WellFormed sc) (hx : HasMalleability sc X mx)
@@ -624,7 +630,7 @@ theorem forced_and_v_signed_prefix {X Y : CoreFragment} {cx cy : CorrectnessModi
   forced_and_v_of_signed_prefix tx ty wx wy
     (uniform_signedV_of_uniform_B uniform_B_execution X cx mx tx wx hx nx sx)
 
-theorem forced_or_d {X Y : CoreFragment} {cx cy : CorrectnessModifiers}
+theorem forced_or_d [PrimitiveModel] {X Y : CoreFragment} {cx cy : CorrectnessModifiers}
     (tx : HasType sc X ⟨.B, cx⟩) (ty : HasType sc Y ⟨.B, cy⟩)
     (wx : X.WellFormed sc) (wy : Y.WellFormed sc)
     (forcedY : AmbientForcedFalseIn sc Y) : AmbientForcedFalseIn sc (.or_d X Y) := by
@@ -641,7 +647,7 @@ theorem forced_or_d {X Y : CoreFragment} {cx cy : CorrectnessModifiers}
     (forcedY parent env flags pa po right top rest contextY (List.pairwise_append.mp nodup).2.1
       (fun item h => bounds item (List.mem_append_right _ h)) runY falsehood)
 
-theorem forced_or_i {X Y : CoreFragment} {cx cy : CorrectnessModifiers}
+theorem forced_or_i [PrimitiveModel] {X Y : CoreFragment} {cx cy : CorrectnessModifiers}
     (tx : HasType sc X ⟨.B, cx⟩) (ty : HasType sc Y ⟨.B, cy⟩)
     (wx : X.WellFormed sc) (wy : Y.WellFormed sc)
     (forcedX : AmbientForcedFalseIn sc X) (forcedY : AmbientForcedFalseIn sc Y) :

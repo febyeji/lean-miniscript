@@ -134,7 +134,7 @@ theorem keyChoice_inversion {fragment : CoreFragment} (tree : KeyChoiceTree frag
         exact ⟨sig, key, selectors ++ [falseElement], by simp [witnessEq, restEq], checked, .right path⟩
 
 /-- The nonempty canonical selector cannot pass a STRICTENC signature check. -/
-theorem checked_signature_ne_true
+theorem checked_signature_ne_true [PrimitiveModel]
     {flags : ScriptFlags} {ctx : TxContext} {sig pubkey : StackElement}
     (strict : flags.strictEncoding = true) (version : ctx.sigVersion = .witnessV0)
     (checked : checkSigWithEncoding checkSig checkSchnorrSig flags ctx sig pubkey = .ok true) :

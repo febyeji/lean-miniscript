@@ -14,14 +14,14 @@ Inputs and outputs use top-first runtime order.
 /-- Executing `script` replaces an exact top-first input frame with an exact
     output frame while preserving every main-stack suffix and the complete
     alternate stack. -/
-def ExecutesStackFrame (script : Script) (inputs outputs : Stack)
+def ExecutesStackFrame [PrimitiveModel] (script : Script) (inputs outputs : Stack)
     (flags : ScriptFlags) (ctx : TxContext) : Prop :=
   ∀ (rest altStack : Stack),
     Eval script (inputs ++ rest) altStack flags ctx
       (.success (outputs ++ rest) altStack)
 
 /-- Stack-frame execution composes in Script source order. -/
-theorem ExecutesStackFrame.append
+theorem ExecutesStackFrame.append [PrimitiveModel]
     {left right : Script} {inputs middle outputs : Stack}
     {flags : ScriptFlags} {ctx : TxContext}
     (leftExec : ExecutesStackFrame left inputs middle flags ctx)
@@ -32,7 +32,7 @@ theorem ExecutesStackFrame.append
 
 /-- Extend both sides of an exact frame by the same protected main-stack
     suffix. This makes sequential child argument frames explicit. -/
-theorem ExecutesStackFrame.withSuffix
+theorem ExecutesStackFrame.withSuffix [PrimitiveModel]
     {script : Script} {inputs outputs suffix : Stack}
     {flags : ScriptFlags} {ctx : TxContext}
     (executed : ExecutesStackFrame script inputs outputs flags ctx) :
@@ -74,6 +74,8 @@ theorem ExecutesStackFrame.ifThen_skip
   · exact minimal
   · simpa [ConditionalFrame.select, selectConditionalBranches, falsy] using
       (Eval.done (stack := inputs ++ rest) (altStack := altStack))
+
+variable [PrimitiveModel]
 
 /-- A false selector executes the sole balanced `OP_NOTIF` branch. -/
 theorem ExecutesStackFrame.notifThen_execute

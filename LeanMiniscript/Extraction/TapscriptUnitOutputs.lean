@@ -9,14 +9,14 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
 
 variable {sc : ScriptContext}
 
-def UnitBIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def UnitBIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ (env : SatEnv) (flags : ScriptFlags) (input rest : Stack) (top : StackElement),
     ModeledContextVersion sc env.txCtx →
     (∀ item ∈ input, item.size ≤ maxScriptElementSize) →
     Eval (compile fragment) input [] flags env.txCtx (.success (top :: rest) []) →
     castToBool top = true → top = trueElement
 
-def UnitWIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def UnitWIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ (env : SatEnv) (flags : ScriptFlags) (own : Witness) (saved top : StackElement)
     (rest : Stack) (order : BaseWOutputOrder),
     ModeledContextVersion sc env.txCtx →
@@ -43,6 +43,10 @@ private def shortCircuit (keep : Bool) (X Y : CoreFragment) : CoreFragment :=
 
 private def shortCircuitTail (keep : Bool) (body : Script) : Script :=
   (if keep then [.op .OP_IFDUP] else []) ++ [.op .OP_NOTIF] ++ body ++ [.op .OP_ENDIF]
+
+section
+
+variable [PrimitiveModel]
 
 private theorem shortCircuit_tail_cases {keep : Bool} {body : Script} {selector : StackElement}
     {rest alt out outAlt : Stack} {flags : ScriptFlags} {ctx : TxContext}
@@ -164,6 +168,8 @@ private theorem j_success_child {X : CoreFragment} {input rest : Stack} {top : S
     | upgradeableNop _ _ _ _ _ _ _ upgradable _ _ => simp [Opcode.isUpgradeableNop] at upgradable
   | upgradeableNop _ _ _ _ _ _ _ upgradable _ _ => simp [Opcode.isUpgradeableNop] at upgradable
 
+end
+
 private inductive UnitOpcode : Opcode → Prop where
   | checksig : UnitOpcode .OP_CHECKSIG
   | equal : UnitOpcode .OP_EQUAL
@@ -171,6 +177,8 @@ private inductive UnitOpcode : Opcode → Prop where
   | booland : UnitOpcode .OP_BOOLAND
   | boolor : UnitOpcode .OP_BOOLOR
   | zeroNotEqual : UnitOpcode .OP_0NOTEQUAL
+
+variable [PrimitiveModel]
 
 private theorem unit_opcode {opcode : Opcode} (unit : UnitOpcode opcode)
     {input rest alt outAlt : Stack} {top : StackElement} {flags : ScriptFlags} {ctx : TxContext}

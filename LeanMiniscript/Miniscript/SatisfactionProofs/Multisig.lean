@@ -28,7 +28,7 @@ theorem decodeScriptNum_scriptNat_multi_count
 
 /-- Pushing the source-order key list leaves the decoder's top-first reversed
     public-key frame while preserving every surrounding stack suffix. -/
-theorem compileKeyPushes_execution (keys : List PubKey) (flags : ScriptFlags)
+theorem compileKeyPushes_execution [PrimitiveModel] (keys : List PubKey) (flags : ScriptFlags)
     (ctx : TxContext) :
     ExecutesStackFrame (compileKeyPushes keys) []
       ((keys.map (fun key => key.bytes)).reverse) flags ctx := by
@@ -86,6 +86,10 @@ theorem decodeCheckMultiSigOperandsFor_multi
   simp [decodeThreshold, exceptOkBind, maxPubKeysPerMultiSig, signatureCount,
     keyNonnegative, keyWithinLimit, thresholdNonnegative, thresholdWithinKeys,
     enoughSignatures]
+
+section
+
+variable [PrimitiveModel]
 
 /-- A legacy `multi` consumes the selected signatures followed by the
     canonical historical dummy. Signature and public-key lists are both in
@@ -319,6 +323,8 @@ theorem BExecution.multiA
   have complete := ExecutesStackFrame.append children comparison
   simpa [BExecution, compile, compileWithKeyHash] using complete
 
+end
+
 /-- Expose the requested Boolean result of the final NUMEQUAL comparison. -/
 theorem BExecution.multiAOutcome
     {threshold : Nat} {firstKey : PubKey} {keys : List PubKey}
@@ -340,7 +346,7 @@ theorem BExecution.multiAOutcome
   exact (castToBool_boolToElement _).trans comparison
 
 /-- A final equality result gives the exact canonical true B result. -/
-theorem BExecution.multiATrue
+theorem BExecution.multiATrue [PrimitiveModel]
     {threshold : Nat} {firstKey : PubKey} {keys : List PubKey}
     {firstSignature : StackElement} {signatures : Stack}
     {firstTruth : Bool} {total : Int}
@@ -381,7 +387,7 @@ theorem BExecution.multiAFalse
 
 /-- Empty signatures keep a CHECKSIGADD tail accumulator at zero. The exact
     empty-signature encoding result stays explicit for every key. -/
-theorem CheckSigAddTailExecution.allFalse
+theorem CheckSigAddTailExecution.allFalse [PrimitiveModel]
     {flags : ScriptFlags} {ctx : TxContext} (keys : List PubKey)
     (version : ctx.sigVersion = .tapscript)
     (checked : ∀ key ∈ keys,
@@ -402,7 +408,7 @@ theorem CheckSigAddTailExecution.allFalse
 
 /-- The canonical all-empty `multi_a` dissatisfaction stays at accumulator
     zero and returns false for every positive threshold. -/
-theorem multiA_dissatisfaction_execution
+theorem multiA_dissatisfaction_execution [PrimitiveModel]
     {threshold : Nat} {firstKey : PubKey} {keys : List PubKey}
     {flags : ScriptFlags} {ctx : TxContext}
     (version : ctx.sigVersion = .tapscript)

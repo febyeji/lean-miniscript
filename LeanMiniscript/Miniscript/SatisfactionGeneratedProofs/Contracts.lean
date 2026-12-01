@@ -234,7 +234,7 @@ end BooleanResultFacts
 /-- Compositional generated-witness contract. This strengthens the stable
     `GeneratedExecution` API with input-shape, element-size, and exact numeric
     result facts while indexing the contract by the complete Miniscript type. -/
-inductive GeneratedContract (fragment : CoreFragment) (witness : Witness)
+inductive GeneratedContract [PrimitiveModel] (fragment : CoreFragment) (witness : Witness)
     (expected : Bool) (flags : ScriptFlags) (txCtx : TxContext) :
     MiniType → Prop where
   | b {mods : CorrectnessModifiers} {result : StackElement} {value : Int}
@@ -277,7 +277,7 @@ theorem execution {fragment : CoreFragment} {witness : Witness}
       exact .w order ⟨_, executed, facts.truth⟩
 
 /-- Every strong contract exposes its witness input invariants. -/
-theorem input {fragment : CoreFragment} {witness : Witness}
+theorem input [PrimitiveModel] {fragment : CoreFragment} {witness : Witness}
     {expected : Bool} {flags : ScriptFlags} {txCtx : TxContext} {ty : MiniType}
     (contract : GeneratedContract fragment witness expected flags txCtx ty) :
     GeneratedInput witness expected ty.mods := by
@@ -298,7 +298,7 @@ structure CandidatePair.SupportsGenerated (pair : CandidatePair)
     GeneratedExecution fragment witness false flags txCtx ty.base
 
 /-- Candidate-wide support for the compositional generated contract. -/
-structure CandidatePair.SupportsGeneratedContract (pair : CandidatePair)
+structure CandidatePair.SupportsGeneratedContract [PrimitiveModel] (pair : CandidatePair)
     (scriptCtx : ScriptContext) (fragment : CoreFragment) (ty : MiniType)
     (flags : ScriptFlags) (txCtx : TxContext) : Prop where
   typed : HasType scriptCtx fragment ty
@@ -322,7 +322,7 @@ theorem toSupportsGenerated
     fun witness selected => (supported.dsat witness selected).execution⟩
 
 /-- Project a strong satisfaction contract through the public witness API. -/
-theorem satisfyContract
+theorem satisfyContract [PrimitiveModel]
     {scriptCtx : ScriptContext} {fragment : CoreFragment} {ty : MiniType}
     {env : SatEnv} {flags : ScriptFlags} {witness : Witness}
     (supported : CandidatePair.SupportsGeneratedContract
@@ -332,7 +332,7 @@ theorem satisfyContract
   supported.sat witness generated
 
 /-- Project a strong dissatisfaction contract through the public witness API. -/
-theorem dissatisfyContract
+theorem dissatisfyContract [PrimitiveModel]
     {scriptCtx : ScriptContext} {fragment : CoreFragment} {ty : MiniType}
     {env : SatEnv} {flags : ScriptFlags} {witness : Witness}
     (supported : CandidatePair.SupportsGeneratedContract
@@ -374,7 +374,7 @@ end CandidatePair.SupportsGenerated
 /-- Strong generated support aligned with a source-order fragment/type list.
     The snoc presentation matches the exact-count choice trace without changing
     the executable list representation. -/
-inductive SupportsGeneratedContractList (scriptCtx : ScriptContext)
+inductive SupportsGeneratedContractList [PrimitiveModel] (scriptCtx : ScriptContext)
     (flags : ScriptFlags) (txCtx : TxContext) :
     List CandidatePair → List CoreFragment → List MiniType → Prop where
   | nil : SupportsGeneratedContractList scriptCtx flags txCtx [] [] []
@@ -407,6 +407,8 @@ theorem snoc {scriptCtx : ScriptContext} {fragments : List CoreFragment}
 end HasTypeList
 
 namespace SupportsGeneratedContractList
+
+variable [PrimitiveModel]
 
 private theorem nil_inv {scriptCtx : ScriptContext} {flags : ScriptFlags}
     {txCtx : TxContext} {fragments : List CoreFragment} {types : List MiniType}
@@ -468,7 +470,7 @@ end SupportsGeneratedContractList
 /-- Executable contracts selected by a source-order Boolean choice row. This
     relation is head-recursive so threshold execution can consume the first B
     child followed by its W tail directly. -/
-inductive GeneratedChoiceFrames (flags : ScriptFlags) (txCtx : TxContext) :
+inductive GeneratedChoiceFrames [PrimitiveModel] (flags : ScriptFlags) (txCtx : TxContext) :
     List CoreFragment → List MiniType → List Bool → List Witness → Prop where
   | nil : GeneratedChoiceFrames flags txCtx [] [] [] []
   | cons {fragment : CoreFragment} {ty : MiniType} {truth : Bool}
@@ -480,6 +482,8 @@ inductive GeneratedChoiceFrames (flags : ScriptFlags) (txCtx : TxContext) :
         (truth :: truths) (frame :: frames)
 
 namespace GeneratedChoiceFrames
+
+variable [PrimitiveModel]
 
 /-- Append one selected child contract while preserving source order. -/
 theorem snoc {flags : ScriptFlags} {txCtx : TxContext}
@@ -559,7 +563,7 @@ end GeneratedChoiceFrames
 
 /-- Source-choice provenance and aligned strong child support recover the exact
     generated contract selected for every child frame. -/
-theorem CandidatePair.ChoiceFrames.generated
+theorem CandidatePair.ChoiceFrames.generated [PrimitiveModel]
     {scriptCtx : ScriptContext} {flags : ScriptFlags} {txCtx : TxContext}
     {pairs : List CandidatePair} {fragments : List CoreFragment}
     {types : List MiniType} {truths : List Bool} {frames : List Witness}
@@ -638,7 +642,7 @@ theorem threshold_accumulator_step
 
 /-- Execute source-order W child frames as a threshold tail. Final-count safety
     is enough because every intermediate accumulator is bounded by that total. -/
-theorem GeneratedChoiceFrames.thresholdTail
+theorem GeneratedChoiceFrames.thresholdTail [PrimitiveModel]
     {flags : ScriptFlags} {txCtx : TxContext} {count total : Nat}
     {fragments : List CoreFragment} {types : List MiniType}
     {truths : List Bool} {frames : List Witness}
@@ -672,7 +676,7 @@ theorem GeneratedChoiceFrames.thresholdTail
 /-- Execute a nonempty generated threshold frame list. The first child is Bdu,
     every remaining child is Wdu, and `total` is the exact number of satisfying
     source choices. -/
-theorem GeneratedChoiceFrames.thresholdExecution
+theorem GeneratedChoiceFrames.thresholdExecution [PrimitiveModel]
     {flags : ScriptFlags} {txCtx : TxContext} {threshold total : Nat}
     {first : CoreFragment} {fragments : List CoreFragment}
     {firstMods : CorrectnessModifiers} {restTypes : List MiniType}
@@ -704,7 +708,7 @@ theorem GeneratedChoiceFrames.thresholdExecution
 
 /-- Rebuild the threshold's aggregate input modifiers from the selected child
     frames and the exact combined witness trace. -/
-theorem GeneratedChoiceFrames.thresholdInput
+theorem GeneratedChoiceFrames.thresholdInput [PrimitiveModel]
     {flags : ScriptFlags} {txCtx : TxContext} {pairs : List CandidatePair}
     {fragments : List CoreFragment} {types : List MiniType}
     {count : Nat} {truths : List Bool} {frames : List Witness}

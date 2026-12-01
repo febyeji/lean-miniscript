@@ -66,7 +66,7 @@ open LeanMiniscript.Properties
 open LeanMiniscript.Script
 
 /-- A sane fragment compiles to no `illegalOpcode`. -/
-theorem legal {ctx : ScriptContext} (sane : SaneFragment ctx) :
+theorem legal [PrimitiveModel] {ctx : ScriptContext} (sane : SaneFragment ctx) :
     ∀ element ∈ sane.compile, element.isIllegalOpcode = false :=
   ScriptAllowed.legal (compileChecked_scriptAllowed sane.checked)
 
@@ -84,6 +84,10 @@ theorem p2wsh_satisfyFinal_witness_length_le
   have limitLe : limit ≤ Int.ofNat MAX_STANDARD_P2WSH_STACK_ITEMS :=
     of_decide_eq_true stackWithin
   exact Int.ofNat_le.mp (Int.le_trans witnessLe limitLe)
+
+section
+
+variable [PrimitiveModel]
 
 /-- A generated execution for a sane P2WSH fragment respects the standard
     witness-item limit and the consensus static-plus-multisig opcode limit. -/
@@ -336,6 +340,8 @@ theorem tapscript_satisfy_executionStack_le
   exact ⟨result, resources, evaluatedSane, truth,
     Int.ofNat_le.mp (Int.le_trans peakLe summaryPeak)⟩
 
+end
+
 /-- A generated execution for a sane Tapscript fragment never exceeds the
     consensus combined main/alternate-stack limit. -/
 theorem tapscript_satisfyFinal_executionStack_le
@@ -389,7 +395,7 @@ theorem tapscript_satisfyFinal_runtime_complete_exact
 /-- A sane generated Tapscript satisfaction completes with the budget computed
 from its full serialized witness. The generated contract supplies the active
 debit bound; serialization supplies enough budget for those argument bytes. -/
-theorem tapscript_satisfy_runtime_complete_witness
+theorem tapscript_satisfy_runtime_complete_witness [PrimitiveModel]
     (sane : SaneFragment .tapscript) {env : SatEnv} {witness fullWitness : Witness}
     {flags : ScriptFlags} {oracle : CryptoOracle}
     (sound : env.Sound) (encodings : env.EncodingSound flags)
@@ -415,7 +421,7 @@ theorem tapscript_satisfy_runtime_complete_witness
 /-- A sane generated Tapscript satisfaction completes with the budget computed
 from its full serialized witness. The generated contract supplies the active
 debit bound; serialization supplies enough budget for those argument bytes. -/
-theorem tapscript_satisfyFinal_runtime_complete_witness
+theorem tapscript_satisfyFinal_runtime_complete_witness [PrimitiveModel]
     (sane : SaneFragment .tapscript) {env : SatEnv} {witness fullWitness : Witness}
     {flags : ScriptFlags} {oracle : CryptoOracle}
     (sound : env.Sound) (encodings : env.EncodingSound flags)
@@ -460,7 +466,7 @@ theorem tapscript_satisfyFinal_runtime_complete
 
 /-- A generated execution for a sane Tapscript fragment never exceeds the
     consensus combined main/alternate-stack limit. -/
-theorem tapscript_dissatisfy_executionStack_le
+theorem tapscript_dissatisfy_executionStack_le [PrimitiveModel]
     (sane : SaneFragment .tapscript) {env : SatEnv} {witness : Witness}
     {flags : ScriptFlags}
     (sound : env.Sound)
@@ -495,7 +501,7 @@ theorem tapscript_dissatisfy_executionStack_le
 /-- A generated sane Tapscript dissatisfaction completes with a false singleton.
     The checked path bounds both stacks, and its witness payload funds every
     active signature debit, including satisfied children on this path. -/
-theorem tapscript_dissatisfy_runtime_complete_witness
+theorem tapscript_dissatisfy_runtime_complete_witness [PrimitiveModel]
     (sane : SaneFragment .tapscript) {env : SatEnv} {witness fullWitness : Witness}
     {flags : ScriptFlags} {oracle : CryptoOracle}
     (sound : env.Sound) (encodings : env.EncodingSound flags)

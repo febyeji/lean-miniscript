@@ -14,7 +14,7 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   ThresholdRun ThresholdRows ThresholdUnit ThresholdCanonical AndorForced
   SignedDsat MultiADsat
 
-theorem push_equal_comparison_inv {k : Nat} {acc top : StackElement}
+theorem push_equal_comparison_inv [PrimitiveModel] {k : Nat} {acc top : StackElement}
     {tail rest alt outAlt : Stack} {flags : ScriptFlags} {ctx : TxContext}
     (run : Eval [.pushNum k, .op .OP_EQUAL] (acc :: tail) alt flags ctx
       (.success (top :: rest) outAlt)) :
@@ -34,7 +34,7 @@ theorem push_equal_comparison_inv {k : Nat} {acc top : StackElement}
     obtain ⟨rfl, rfl⟩ := List.cons.inj stackEq
     exact ⟨altEq, rfl, by simp [show acc ≠ scriptNat k from Ne.symm eq]⟩
 
-theorem threshold_run_comparison {k : Nat} {children : List CoreFragment} {mods : CorrectnessModifiers}
+theorem threshold_run_comparison [PrimitiveModel] {k : Nat} {children : List CoreFragment} {mods : CorrectnessModifiers}
     (typed : HasType sc (.thresh k children) ⟨.B, mods⟩)
     (wf : (CoreFragment.thresh k children).WellFormed sc)
     {input rest alt outAlt : Stack} {top : StackElement} {flags : ScriptFlags} {ctx : TxContext}
@@ -70,7 +70,7 @@ theorem threshold_run_comparison {k : Nat} {children : List CoreFragment} {mods 
     rw [inputEq, outputEq] at firstRun
     exact firstRun
 
-theorem threshold_witness_comparison {k : Nat} {children : List CoreFragment} {mods : CorrectnessModifiers}
+theorem threshold_witness_comparison [PrimitiveModel] {k : Nat} {children : List CoreFragment} {mods : CorrectnessModifiers}
     (typed : HasType sc (.thresh k children) ⟨.B, mods⟩)
     (wf : (CoreFragment.thresh k children).WellFormed sc)
     {own : Witness} {rest alt : Stack} {top : StackElement} {flags : ScriptFlags} {ctx : TxContext}
@@ -217,6 +217,10 @@ theorem threshold_dsat_zero_selector {k : Nat} {children : List CoreFragment}
     exact (malleabilityCandidateSound env cw ct ch).signedSat cs
   simpa [satisfactionCandidates, threshold_candidate_guard wf] using
     threshold_zero_selector k (zero_row_rawUnsigned raw) (positive_rows_signed signed)
+
+section
+
+variable [PrimitiveModel]
 
 theorem signed_B_run_false {child parent : CoreFragment} {cm : CorrectnessModifiers}
     {mm : MalleabilityModifiers} {env : SatEnv} {flags : ScriptFlags}
@@ -450,11 +454,13 @@ theorem signedDsatB_thresh_step {k : Nat} {children : List CoreFragment}
     exact signedDsatW_step ct cw ch cn cd ce cs
       (fun sub smaller => ih sub (Nat.lt_trans smaller (threshold_child_smaller member)))
 
+end
+
 def RemainingSignedDsatAfterThreshold : CoreFragment → Prop
   | .or_i _ _ | .c (.or_i _ _) | .c (.andor _ _ _) => True
   | _ => False
 
-theorem signedDsatB_constructor_step_after_threshold (fragment : CoreFragment)
+theorem signedDsatB_constructor_step_after_threshold [PrimitiveModel] (fragment : CoreFragment)
     (ih : ∀ child, sizeOf child < sizeOf fragment → SignedDsatBIn sc child)
     (unsigned : ∀ child, sizeOf child < sizeOf fragment → UnsignedFalseIn sc child)
     (residual : RemainingSignedDsatAfterThreshold fragment → SignedDsatBIn sc fragment) :
@@ -541,7 +547,7 @@ theorem expressive_implies_d {ctx : ScriptContext} {fragment : CoreFragment}
   | multi_a => rfl
 termination_by sizeOf fragment
 
-theorem signedDsatB_apply_expressive {fragment : CoreFragment} {cm : CorrectnessModifiers}
+theorem signedDsatB_apply_expressive [PrimitiveModel] {fragment : CoreFragment} {cm : CorrectnessModifiers}
     {mm : MalleabilityModifiers} (complete : SignedDsatBIn sc fragment)
     (typed : HasType sc fragment ⟨.B, cm⟩) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment mm) (nm : mm.nonMalleable = true)
@@ -592,7 +598,7 @@ theorem or_i_right_usable_projection {X Y : CoreFragment} {env : SatEnv} {own : 
   rw [dsat_or_i_right_eq forced raw]
   exact selector_usable_eq_iff
 
-theorem signedDsatB_or_i_step {X Y : CoreFragment}
+theorem signedDsatB_or_i_step [PrimitiveModel] {X Y : CoreFragment}
     (ih : ∀ child, sizeOf child < sizeOf (CoreFragment.or_i X Y) → SignedDsatBIn sc child) :
     SignedDsatBIn sc (.or_i X Y) := by
   intro cm mm typed wf mal nm _d e s
@@ -606,7 +612,7 @@ def RemainingSignedDsatAfterOrI : CoreFragment → Prop
   | .c (.or_i _ _) | .c (.andor _ _ _) => True
   | _ => False
 
-theorem signedDsatB_constructor_step_after_or_i (fragment : CoreFragment)
+theorem signedDsatB_constructor_step_after_or_i [PrimitiveModel] (fragment : CoreFragment)
     (ih : ∀ child, sizeOf child < sizeOf fragment → SignedDsatBIn sc child)
     (unsigned : ∀ child, sizeOf child < sizeOf fragment → UnsignedFalseIn sc child)
     (residual : RemainingSignedDsatAfterOrI fragment → SignedDsatBIn sc fragment) : SignedDsatBIn sc fragment := by
@@ -624,7 +630,7 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   LeanMiniscript.Extraction OrI OrDC Dsat BExecution CompoundK
   ThresholdUnit AndorForced OrDFalseFamily ForcedK SignedDsat OrIDsat
 
-def PendingDsatKIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def PendingDsatKIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ (parent : CoreFragment) (env : SatEnv) (flags : ScriptFlags)
     (pa po own : Witness) (sig keyBytes : StackElement) (rest : Stack),
     ExecutionContextIn sc parent fragment env flags pa po ([sig] ++ own) →
@@ -637,6 +643,10 @@ def PendingDsatKIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
     dissatisfy fragment env = some ([sig] ++ own)
 
 abbrev PendingDsatK := PendingDsatKIn .tapscript
+
+section
+
+variable [PrimitiveModel]
 
 theorem pending_of_c_complete {X : CoreFragment}
     (complete : AmbientDsatCompleteIn sc (.c X)) : PendingDsatKIn sc X := by
@@ -787,6 +797,8 @@ theorem signedDsatB_c_or_i_step {X Y : CoreFragment}
             (pending_of_signedDsatB ty wf.2 hy ny ey (ih (.c Y) (by simp; omega)))
             (uniform_forcedK X _ _ tx wf.1 hx nx fx)
 
+end
+
 theorem andor_K_dsat_selector {X Y Z : CoreFragment} {cm : CorrectnessModifiers}
     {mm : MalleabilityModifiers}
     (typed : HasType sc (.andor X Y Z) ⟨.K, cm⟩)
@@ -808,7 +820,7 @@ theorem andor_K_dsat_selector {X Y Z : CoreFragment} {cm : CorrectnessModifiers}
       · exact ((malleabilityCandidateSound env wf.1 tx hx).signedSat sx).combine_left.markNonCanonical
       · exact ((malleabilityCandidateSound env wf.2.1 ty hy).forcedDsat fy).combine_right.markNonCanonical
 
-theorem pending_andor {X Y Z : CoreFragment} {cx cy cz : CorrectnessModifiers}
+theorem pending_andor [PrimitiveModel] {X Y Z : CoreFragment} {cx cy cz : CorrectnessModifiers}
     {mx : MalleabilityModifiers}
     (tx : HasType sc X ⟨.B, cx⟩) (ty : HasType sc Y ⟨.K, cy⟩)
     (tz : HasType sc Z ⟨.K, cz⟩)
@@ -872,7 +884,7 @@ theorem pending_andor {X Y Z : CoreFragment} {cx cy cz : CorrectnessModifiers}
         nodupY (fun item h => bounds item (List.mem_append_right _ h)) runY
       exact (free (checkedSignature_mono keysY inY evidence)).elim
 
-theorem signedDsatB_c_andor_step {X Y Z : CoreFragment}
+theorem signedDsatB_c_andor_step [PrimitiveModel] {X Y Z : CoreFragment}
     (ih : ∀ child, sizeOf child < sizeOf (CoreFragment.c (.andor X Y Z)) → SignedDsatBIn sc child)
     (unsigned : ∀ child, sizeOf child < sizeOf (CoreFragment.c (.andor X Y Z)) → UnsignedFalseIn sc child) :
     SignedDsatBIn sc (.c (.andor X Y Z)) := by
@@ -901,7 +913,7 @@ theorem signedDsatB_c_andor_step {X Y Z : CoreFragment}
               (Or.inr (uniform_forcedK Y _ _ ty wf.2.1 hy ny fy)) selector
               (unsigned X (by simp; omega) _ _ tx wf.1 hx nx dx ux ex sx) completeZ
 
-theorem signedDsatB_constructor_step_from_unsigned (fragment : CoreFragment)
+theorem signedDsatB_constructor_step_from_unsigned [PrimitiveModel] (fragment : CoreFragment)
     (ih : ∀ child, sizeOf child < sizeOf fragment → SignedDsatBIn sc child)
     (unsigned : ∀ child, sizeOf child < sizeOf fragment → UnsignedFalseIn sc child) : SignedDsatBIn sc fragment := by
   apply signedDsatB_constructor_step_after_or_i fragment ih unsigned

@@ -428,7 +428,7 @@ end
 
 /-- In a sound Tapscript environment the largest unsigned witness items are the
     32-byte public keys, preimages and nonpreimages. This also covers raw rows. -/
-theorem unsigned_candidate_items_small (fragment : CoreFragment) {env : SatEnv}
+theorem unsigned_candidate_items_small [PrimitiveModel] (fragment : CoreFragment) {env : SatEnv}
     (sound : env.Sound) (keySizes : ∀ key ∈ fragment.keys, key.bytes.size = 32) :
     UnsignedPairItems (fun item => item.size ≤ 32) (satisfactionCandidates fragment env) :=
   all_unsigned_items fragment (by decide) (by decide)
@@ -438,7 +438,7 @@ theorem unsigned_candidate_items_small (fragment : CoreFragment) {env : SatEnv}
 
 /-- A usable dissatisfaction of an expressive, non-malleable fragment cannot
     disclose bytes that satisfy a signature check for any 32-byte key. -/
-theorem expressive_dsat_excludes_signature {fragment : CoreFragment} {ty : MiniType}
+theorem expressive_dsat_excludes_signature [PrimitiveModel] {fragment : CoreFragment} {ty : MiniType}
     {mm : MalleabilityModifiers} {env : SatEnv} {flags : ScriptFlags} {frame : Witness}
     (typed : HasType .tapscript fragment ty) (wf : fragment.WellFormed .tapscript)
     (mal : HasMalleability .tapscript fragment mm) (nm : mm.nonMalleable = true) (e : mm.e = true)

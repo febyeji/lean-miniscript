@@ -177,12 +177,14 @@ theorem zero_usable_of_raw {fragment : CoreFragment} {ty : MiniType} {env : SatE
     cases eq
   · simp [satisfy, usable, CandidateResult.usable, CandidateResult.usableWitness?]
 
-def CompleteBzIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def CompleteBzIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ cm mm, HasType sc fragment ⟨.B, cm⟩ → fragment.WellFormed sc →
     HasMalleability sc fragment mm → mm.nonMalleable = true → cm.z = true →
     AmbientUnsignedSatCompleteBIn sc fragment
 
 abbrev CompleteBz := CompleteBzIn .tapscript
+
+variable [PrimitiveModel]
 
 theorem uniform_completeBz (fragment : CoreFragment) : CompleteBzIn sc fragment := by
   intro cm mm typed wf mal nm zero parent env flags pa po own top rest context _nodup bounded run truth free
@@ -261,7 +263,7 @@ theorem typed_W_n_false {fragment : CoreFragment} {ty : MiniType}
     (typed : HasType sc fragment ty) (base : ty.base = .W) : ty.mods.n = false := by
   cases typed <;> simp_all [branchBase]
 
-theorem completeB_and_v {X Y : CoreFragment} {cx cy : CorrectnessModifiers}
+theorem completeB_and_v [PrimitiveModel] {X Y : CoreFragment} {cx cy : CorrectnessModifiers}
     (tx : HasType sc X ⟨.V, cx⟩) (ty : HasType sc Y ⟨.B, cy⟩)
     (wx : X.WellFormed sc) (wy : Y.WellFormed sc)
     (ix : AmbientUnsignedSatCompleteVIn sc X) (iy : AmbientUnsignedSatCompleteBIn sc Y) :
@@ -284,7 +286,7 @@ theorem completeB_and_v {X Y : CoreFragment} {cx cy : CorrectnessModifiers}
     (fun checked => free (checkedSignature_mono keysY inY checked))
   exact CandidateResult.combine_usableWitness_iff.mpr ⟨left, right, sx, sy, rfl⟩
 
-theorem completeB_and_b {X Y : CoreFragment} {cx cy : CorrectnessModifiers}
+theorem completeB_and_b [PrimitiveModel] {X Y : CoreFragment} {cx cy : CorrectnessModifiers}
     (tx : HasType sc X ⟨.B, cx⟩) (ty : HasType sc Y ⟨.W, cy⟩)
     (wx : X.WellFormed sc) (wy : Y.WellFormed sc)
     (ix : AmbientUnsignedSatCompleteBIn sc X) (iy : AmbientUnsignedSatCompleteWIn sc Y) :
@@ -313,14 +315,14 @@ theorem completeB_and_b {X Y : CoreFragment} {cx cy : CorrectnessModifiers}
     boundY runY actual.2 (fun checked => free (checkedSignature_mono keysY inY checked))
   exact CandidateResult.combine_usableWitness_iff.mpr ⟨left, right, sx, sy, rfl⟩
 
-def CompleteVnIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def CompleteVnIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ cm mm, HasType sc fragment ⟨.V, cm⟩ → fragment.WellFormed sc →
     HasMalleability sc fragment mm → mm.nonMalleable = true → cm.n = true → mm.s = false →
     AmbientUnsignedSatCompleteVIn sc fragment
 
 abbrev CompleteVn := CompleteVnIn .tapscript
 
-theorem completeB_split {fragment : CoreFragment} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
+theorem completeB_split [PrimitiveModel] {fragment : CoreFragment} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.B, cm⟩) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment mm) (nm : mm.nonMalleable = true)
     (nf : cm.n = true → AmbientUnsignedSatCompleteBIn sc fragment)
@@ -344,14 +346,14 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   LeanMiniscript.Extraction OrI WBoolean ThresholdAlt SignedExchange
   UnsignedComplete ZeroComplete NFComplete
 
-def CompleteBnIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def CompleteBnIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ cm mm, HasType sc fragment ⟨.B, cm⟩ → fragment.WellFormed sc →
     HasMalleability sc fragment mm → mm.nonMalleable = true → cm.n = true → mm.s = false →
     AmbientUnsignedSatCompleteBIn sc fragment
 
 abbrev CompleteBn := CompleteBnIn .tapscript
 
-def CompleteBRestIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def CompleteBRestIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ cm mm, HasType sc fragment ⟨.B, cm⟩ → fragment.WellFormed sc →
     HasMalleability sc fragment mm → mm.nonMalleable = true →
     cm.n = false → cm.z = false → mm.s = false → AmbientUnsignedSatCompleteBIn sc fragment
@@ -449,7 +451,7 @@ theorem and_b_n_static {X Y : CoreFragment} {cm : CorrectnessModifiers} {mm : Ma
       obtain ⟨sx, sy⟩ := Bool.or_eq_false_iff.mp unsigned
       exact ⟨_, _, _, _, tx, ty, wf.1, wf.2.1, hx, hy, nx, ny, sx, sy, xn⟩
 
-theorem completeW_unsigned {fragment : CoreFragment} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
+theorem completeW_unsigned [PrimitiveModel] {fragment : CoreFragment} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.W, cm⟩) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment mm) (nm : mm.nonMalleable = true) (unsigned : mm.s = false)
     (ih : ∀ sub, sizeOf sub < sizeOf fragment → ∀ cx mx,
@@ -483,7 +485,7 @@ theorem completeW_unsigned {fragment : CoreFragment} {cm : CorrectnessModifiers}
       · exact Or.inl rfl
       · exact Or.inr (Or.inr member)
 
-theorem completeBn_step {fragment : CoreFragment} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
+theorem completeBn_step [PrimitiveModel] {fragment : CoreFragment} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.B, cm⟩) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment mm) (nm : mm.nonMalleable = true)
     (nonzero : cm.n = true) (unsigned : mm.s = false)

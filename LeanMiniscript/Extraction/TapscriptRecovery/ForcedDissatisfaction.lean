@@ -14,7 +14,7 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   ThresholdAlt ThresholdRows OrBComplete UnsignedFalse OrBFalse
   AndorUnsignedFalse
 
-def ForcedBIn (sc : ScriptContext) (signed : Bool) (fragment : CoreFragment) : Prop :=
+def ForcedBIn [PrimitiveModel] (sc : ScriptContext) (signed : Bool) (fragment : CoreFragment) : Prop :=
   ∀ cm mm, HasType sc fragment ⟨.B, cm⟩ → fragment.WellFormed sc →
     HasMalleability sc fragment mm → mm.nonMalleable = true →
     mm.f = true → mm.s = signed → AmbientForcedFalseIn sc fragment
@@ -64,6 +64,10 @@ theorem unsigned_forced_shape {fragment : CoreFragment} {cm : CorrectnessModifie
   | multi k keys => cases mal; cases f
   | multi_a k keys => cases mal; cases f
   | thresh k children => cases mal; cases f
+
+section
+
+variable [PrimitiveModel]
 
 theorem forcedB_of_polarities {fragment : CoreFragment} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.B, cm⟩) (wf : fragment.WellFormed sc)
@@ -229,7 +233,11 @@ def AmbientForcedWIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
       (.success (order.outputs saved top ++ rest) []) →
     castToBool top = false → CheckedSignature fragment env flags own
 
+end
+
 abbrev AmbientForcedW := AmbientForcedWIn .tapscript
+
+variable [PrimitiveModel]
 
 theorem unsignedForcedW_from_B {fragment : CoreFragment} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.W, cm⟩) (wf : fragment.WellFormed sc)
@@ -402,6 +410,10 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   CompoundK WBoolean ThresholdAlt ThresholdRows ThresholdUnit OrBFalse
   UnsignedForced
 
+section
+
+variable [PrimitiveModel]
+
 theorem forced_n_decoded {X : CoreFragment} (forced : AmbientForcedFalseIn sc X) :
     AmbientForcedFalseIn sc (.n X) := UnsignedForced.forced_n forced
 
@@ -507,13 +519,15 @@ theorem and_b_false_run_frame {X Y : CoreFragment} {cx cy : CorrectnessModifiers
     · exact WBoolean.decoded_size da
     · exact bounds item (List.mem_append_right _ h)
 
+end
+
 theorem and_b_signed_forced_choice (sx sy fx fy : Bool)
     (signed : (sx || sy) = true)
     (forced : ((fx && fy) || (sx && fx) || (sy && fy)) = true) :
     (sx = true ∧ fx = true) ∨ (sy = true ∧ fy = true) := by
   cases sx <;> cases sy <;> cases fx <;> cases fy <;> simp_all
 
-def AmbientForcedFalseWIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def AmbientForcedFalseWIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ (parent : CoreFragment) (env : SatEnv) (flags : ScriptFlags)
     (pa po own : Witness) (saved top : StackElement) (rest : Stack) (order : BaseWOutputOrder),
     ExecutionContextIn sc parent fragment env flags pa po own → fragment.keys.Nodup →
@@ -524,12 +538,16 @@ def AmbientForcedFalseWIn (sc : ScriptContext) (fragment : CoreFragment) : Prop 
 
 abbrev AmbientForcedFalseW := AmbientForcedFalseWIn .tapscript
 
-def SignedForcedBIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def SignedForcedBIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ cm mm, HasType sc fragment ⟨.B, cm⟩ → fragment.WellFormed sc →
     HasMalleability sc fragment mm → mm.nonMalleable = true →
     mm.s = true → mm.f = true → AmbientForcedFalseIn sc fragment
 
 abbrev SignedForcedB := SignedForcedBIn .tapscript
+
+section
+
+variable [PrimitiveModel]
 
 theorem forcedFalseW_a {X : CoreFragment} {cx : CorrectnessModifiers}
     (tx : HasType sc X ⟨.B, cx⟩) (wx : X.WellFormed sc)
@@ -640,14 +658,18 @@ def AmbientForcedKIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
     Eval (compile fragment) (own.toInitialStack ++ rest) [] flags env.txCtx
       (.success (keyBytes :: rest) []) → CheckedSignature fragment env flags own
 
+end
+
 abbrev AmbientForcedK := AmbientForcedKIn .tapscript
 
-def ForcedKIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def ForcedKIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ cm mm, HasType sc fragment ⟨.K, cm⟩ → fragment.WellFormed sc →
     HasMalleability sc fragment mm → mm.nonMalleable = true →
     mm.f = true → AmbientForcedKIn sc fragment
 
 abbrev ForcedK := ForcedKIn .tapscript
+
+variable [PrimitiveModel]
 
 theorem checksig_false_frame {input alt rest : Stack} {top : StackElement}
     {flags : ScriptFlags} {ctx : TxContext}
@@ -985,6 +1007,8 @@ namespace LeanMiniscript.Extraction.TapscriptRecovery.ForcedLinked
 open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   LeanMiniscript.Extraction Dsat AndorUnsignedFalse UnsignedForced
 
+variable [PrimitiveModel]
+
 theorem signed_contract_iff (fragment : CoreFragment) :
     SignedLink.SignedForcedBIn sc fragment ↔ ForcedBIn sc true fragment := by
   constructor
@@ -1017,19 +1041,20 @@ end LeanMiniscript.Extraction.TapscriptRecovery.ForcedLinked
 
 namespace LeanMiniscript.Extraction.TapscriptRecovery.ForcedAdapter
 
+open LeanMiniscript.Script (PrimitiveModel)
 open LeanMiniscript.Miniscript LeanMiniscript.Extraction SignedDsat UnsignedFalse
   AndorUnsignedFalse OrBFalse VRestComplete UnsignedOrI
 
-theorem smaller_forcedUnit_false (fragment : CoreFragment) :
+theorem smaller_forcedUnit_false [PrimitiveModel] (fragment : CoreFragment) :
     ∀ child, sizeOf child < sizeOf fragment → ForcedUnitBIn sc false child :=
   fun child _smaller => ForcedLinked.uniform_forcedUnitB false child
 
-theorem falseFamilies_from_nonunit (fragment : CoreFragment)
+theorem falseFamilies_from_nonunit [PrimitiveModel] (fragment : CoreFragment)
     (nonunit : ∀ child, sizeOf child < sizeOf fragment → UnsignedNonunitZeroIn sc child) :
     SignedDsatBIn sc fragment ∧ UnsignedFalseIn sc fragment :=
   falseFamilies_from_boundaries fragment (smaller_forcedUnit_false fragment) nonunit
 
-theorem conditionFalse_from_nonunit (fragment : CoreFragment)
+theorem conditionFalse_from_nonunit [PrimitiveModel] (fragment : CoreFragment)
     (nonunit : ∀ child, sizeOf child < sizeOf fragment → UnsignedNonunitZeroIn sc child) :
     BConditionFalseCompleteIn sc fragment :=
   conditionFalse_from_boundaries fragment (smaller_forcedUnit_false fragment) nonunit

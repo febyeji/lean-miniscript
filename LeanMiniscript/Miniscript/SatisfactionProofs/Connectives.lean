@@ -8,7 +8,7 @@ open LeanMiniscript.Script
 
 /-- `and_v` runs a V fragment before a B fragment, preserving the latter's
     exact result and every surrounding main/alternate-stack suffix. -/
-theorem VExecution.and_v_b
+theorem VExecution.and_v_b [PrimitiveModel]
     {first second : CoreFragment} {firstArgs secondArgs : Stack}
     {result : StackElement} {flags : ScriptFlags} {ctx : TxContext}
     (firstExec : VExecution first firstArgs flags ctx)
@@ -22,7 +22,7 @@ theorem VExecution.and_v_b
 
 /-- The K result of the second `and_v` child remains available to a following
     signature check. -/
-theorem VExecution.and_v_k
+theorem VExecution.and_v_k [PrimitiveModel]
     {first second : CoreFragment} {firstArgs secondArgs : Stack}
     {key : StackElement} {flags : ScriptFlags} {ctx : TxContext}
     (firstExec : VExecution first firstArgs flags ctx)
@@ -35,7 +35,7 @@ theorem VExecution.and_v_k
     compileWithKeyHash, List.append_assoc] using Eval.append firstRun secondRun
 
 /-- Two V fragments compose silently through `and_v`. -/
-theorem VExecution.and_v_v
+theorem VExecution.and_v_v [PrimitiveModel]
     {first second : CoreFragment} {firstArgs secondArgs : Stack}
     {flags : ScriptFlags} {ctx : TxContext}
     (firstExec : VExecution first firstArgs flags ctx)
@@ -61,7 +61,7 @@ theorem VExecution.and_v_bOutcome
 /-- `and_b` executes its B child, then its W child under that exact result, and
     finally decodes both operands for `OP_BOOLAND`. The returned boolean uses
     source-child order independently of the W wrapper's stack order. -/
-theorem BExecution.and_b
+theorem BExecution.and_b [PrimitiveModel]
     {first second : CoreFragment} {firstArgs secondArgs : Stack}
     {firstResult secondResult : StackElement} {firstValue secondValue : Int}
     {order : WStackOrder} {flags : ScriptFlags} {ctx : TxContext}
@@ -134,7 +134,7 @@ theorem BExecution.and_bOutcome
 
 /-- `or_b` has the same exact operand-order boundary as `and_b`, followed by
     `OP_BOOLOR`. -/
-theorem BExecution.or_b
+theorem BExecution.or_b [PrimitiveModel]
     {first second : CoreFragment} {firstArgs secondArgs : Stack}
     {firstResult secondResult : StackElement} {firstValue secondValue : Int}
     {order : WStackOrder} {flags : ScriptFlags} {ctx : TxContext}
@@ -205,6 +205,10 @@ theorem BExecution.or_bOutcome
   exact (castToBool_boolToElement _).trans truth
 
 /-! ## Conditional connective composition -/
+
+section
+
+variable [PrimitiveModel]
 
 /-- A satisfying first child makes `or_c` skip its V child. The child-produced
     selector keeps its explicit MINIMALIF and truthiness premises. -/
@@ -284,6 +288,8 @@ theorem BExecution.or_d_right
   simpa [BExecution, ExecutesStackFrame, compile, compileWithKeyHash,
     List.append_assoc] using Eval.append firstRun tailRun
 
+end
+
 theorem BExecutionOutcome.or_d_left
     {first second : CoreFragment} {firstArgs : Stack}
     {selector : StackElement} {flags : ScriptFlags} {ctx : TxContext}
@@ -305,6 +311,10 @@ theorem BExecutionOutcome.or_d_right
       expected flags ctx := by
   obtain ⟨result, frame, truth⟩ := secondExec
   exact ⟨result, firstExec.or_d_right minimal falsy frame, truth⟩
+
+section
+
+variable [PrimitiveModel]
 
 /-- A canonical boolean selector executes the matching `or_i` branch frame:
     `true` selects the first child, `false` the second. Shared by the B, K,
@@ -409,6 +419,8 @@ theorem VExecution.or_i_right
     VExecution (.or_i first second) (falseElement :: args) flags ctx :=
   VExecution.or_i false executed
 
+end
+
 /-- A canonical boolean selector chooses the matching `or_i` branch outcome:
     `true` selects the first child, `false` the second. -/
 theorem BExecutionOutcome.or_i (selector : Bool)
@@ -436,6 +448,10 @@ theorem BExecutionOutcome.or_i_right
     BExecutionOutcome (.or_i first second) (falseElement :: args)
       expected flags ctx :=
   BExecutionOutcome.or_i false executed
+
+section
+
+variable [PrimitiveModel]
 
 /-- A boolean first-child outcome executes the matching `andor` branch frame:
     `true` selects Y (the second child), `false` selects Z (the third).
@@ -506,6 +522,8 @@ theorem BExecution.andor_false
       result flags ctx :=
   BExecution.andor false firstExec minimal falsy thirdExec
 
+end
+
 /-- A boolean first-child outcome selects the matching `andor` K branch. -/
 theorem KExecution.andor (branch : Bool)
     {first second third : CoreFragment} {firstArgs branchArgs : Stack}
@@ -543,7 +561,7 @@ theorem KExecution.andor_false
   KExecution.andor false firstExec minimal falsy thirdExec
 
 /-- A boolean first-child outcome selects the matching `andor` V branch. -/
-theorem VExecution.andor (branch : Bool)
+theorem VExecution.andor [PrimitiveModel] (branch : Bool)
     {first second third : CoreFragment} {firstArgs branchArgs : Stack}
     {selector : StackElement} {flags : ScriptFlags} {ctx : TxContext}
     (firstExec : BExecution first firstArgs selector flags ctx)
@@ -556,7 +574,7 @@ theorem VExecution.andor (branch : Bool)
   andorFrame branch (firstExec.withSuffix (suffix := branchArgs)) minimal
     outcome branchExec
 
-theorem VExecution.andor_true
+theorem VExecution.andor_true [PrimitiveModel]
     {first second third : CoreFragment} {firstArgs secondArgs : Stack}
     {selector : StackElement} {flags : ScriptFlags} {ctx : TxContext}
     (firstExec : BExecution first firstArgs selector flags ctx)
@@ -567,7 +585,7 @@ theorem VExecution.andor_true
       flags ctx :=
   VExecution.andor true firstExec minimal truth secondExec
 
-theorem VExecution.andor_false
+theorem VExecution.andor_false [PrimitiveModel]
     {first second third : CoreFragment} {firstArgs thirdArgs : Stack}
     {selector : StackElement} {flags : ScriptFlags} {ctx : TxContext}
     (firstExec : BExecution first firstArgs selector flags ctx)

@@ -4,7 +4,7 @@ namespace LeanMiniscript.Properties
 
 open LeanMiniscript.Miniscript LeanMiniscript.Script
 
-inductive GeneratedBudgetChoiceFrames (flags : ScriptFlags)
+inductive GeneratedBudgetChoiceFrames [PrimitiveModel] (flags : ScriptFlags)
     (txCtx : TxContext) : List CoreFragment → List MiniType → List Bool →
     List Witness → Prop where
   | nil : GeneratedBudgetChoiceFrames flags txCtx [] [] [] []
@@ -20,7 +20,7 @@ inductive GeneratedBudgetChoiceFrames (flags : ScriptFlags)
 namespace GeneratedBudgetChoiceFrames
 
 /-- Append one selected budget contract while retaining source order. -/
-theorem snoc
+theorem snoc [PrimitiveModel]
     {flags : ScriptFlags} {txCtx : TxContext}
     {fragments : List CoreFragment} {types : List MiniType}
     {truths : List Bool} {frames : List Witness}
@@ -35,7 +35,7 @@ theorem snoc
   | cons head tail ih => exact .cons head ih
 
 /-- Erasing budget evidence recovers the established threshold child row. -/
-theorem toGeneratedChoiceFrames
+theorem toGeneratedChoiceFrames [PrimitiveModel]
     {flags : ScriptFlags} {txCtx : TxContext}
     {fragments : List CoreFragment} {types : List MiniType}
     {truths : List Bool} {frames : List Witness}
@@ -47,6 +47,10 @@ theorem toGeneratedChoiceFrames
   | cons head tail ih => exact .cons head.toGeneratedContract ih
 
 end GeneratedBudgetChoiceFrames
+
+section
+
+variable [PrimitiveModel]
 
 /-- Source choice provenance selects budget contracts for every child. -/
 theorem CandidatePair.ChoiceFrames.generatedBudgets
@@ -224,9 +228,11 @@ private theorem GeneratedBudgetChoiceFrames.thresholdChildrenBudget
             (priorFrames := [firstFrame]) (count := firstTruth.toNat) (total := total)
             (by simp) firstBounded restTyped safe totalEq
 
+end
+
 namespace CandidatePair.SupportsGeneratedBudgets
 
-theorem thresh
+theorem thresh [PrimitiveModel]
     {firstPair : CandidatePair} {restPairs : List CandidatePair}
     {scriptCtx : ScriptContext} {first : CoreFragment}
     {fragments : List CoreFragment} {threshold : Nat}
@@ -334,7 +340,7 @@ theorem thresh
 
 end CandidatePair.SupportsGeneratedBudgets
 
-theorem generatedBudgets_thresh
+theorem generatedBudgets_thresh [PrimitiveModel]
     {scriptCtx : ScriptContext} {env : SatEnv} {first : CoreFragment}
     {fragments : List CoreFragment} {threshold : Nat}
     {firstMods : CorrectnessModifiers} {restTypes : List MiniType}

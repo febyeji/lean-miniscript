@@ -9,6 +9,8 @@ signature belonging to that row. The selected positions and the execution have t
 count, so child frame agreement determines the complete witness.
 -/
 
+variable [LeanMiniscript.Script.PrimitiveModel]
+
 namespace LeanMiniscript.Extraction.TapscriptRecovery
 
 open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript

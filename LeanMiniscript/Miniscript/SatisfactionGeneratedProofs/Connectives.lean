@@ -62,7 +62,7 @@ private theorem andVInput
     · exact Or.inl ⟨firstN, fun _ => rfl⟩
     · exact Or.inr ⟨firstZero, secondN, fun truth => truth⟩
 
-theorem andV_b
+theorem andV_b [PrimitiveModel]
     {first second : CoreFragment} {firstWitness secondWitness : Witness}
     {expected : Bool} {firstMods secondMods : CorrectnessModifiers}
     {flags : ScriptFlags} {txCtx : TxContext}
@@ -87,7 +87,7 @@ theorem andV_b
             (secondFacts.retype (by simp))
             (by simpa using firstExec.and_v_b secondExec)
 
-theorem andV_k
+theorem andV_k [PrimitiveModel]
     {first second : CoreFragment} {firstWitness secondWitness : Witness}
     {expected : Bool} {firstMods secondMods : CorrectnessModifiers}
     {flags : ScriptFlags} {txCtx : TxContext}
@@ -116,7 +116,7 @@ theorem andV_k
           · exact firstExec.and_v_k secondExec
           · exact checked
 
-theorem andV_v
+theorem andV_v [PrimitiveModel]
     {first second : CoreFragment} {firstWitness secondWitness : Witness}
     {expected : Bool} {firstMods secondMods : CorrectnessModifiers}
     {flags : ScriptFlags} {txCtx : TxContext}
@@ -164,6 +164,10 @@ private theorem booleanInput
   · exact Or.inl ⟨firstN, fun expectedTrue => (truth expectedTrue).1⟩
   · exact Or.inr ⟨firstZero, secondN,
       fun expectedTrue => (truth expectedTrue).2⟩
+
+section
+
+variable [PrimitiveModel]
 
 theorem andB
     {first second : CoreFragment} {firstWitness secondWitness : Witness}
@@ -343,6 +347,8 @@ theorem orD_right
           · simpa using firstExec.or_d_right
               (firstFacts.minimalIfSatisfied firstUnit) firstFacts.truth secondExec
 
+end
+
 private theorem orIInput
     {witness : Witness} {expected : Bool}
     {source firstMods secondMods : CorrectnessModifiers}
@@ -359,6 +365,10 @@ private theorem orIInput
   · simp
   · exact sourceZero
   · simp
+
+section
+
+variable [PrimitiveModel]
 
 /-- A canonical boolean selector chooses the matching `or_i` branch contract:
     `true` selects the first child, `false` the second. -/
@@ -535,6 +545,8 @@ theorem orIRight_v
       }⟩ :=
   orI_v false contract
 
+end
+
 private theorem andorInput (branch : Bool)
     {firstWitness branchWitness : Witness} {expected : Bool}
     {firstMods secondMods thirdMods : CorrectnessModifiers}
@@ -561,6 +573,8 @@ private theorem andorInput (branch : Bool)
         · exact Or.inl ⟨left.1.1, left.2⟩
         · exact Or.inr ⟨right.1.1, right.2⟩
   · simp
+
+variable [PrimitiveModel]
 
 /-- A boolean first-child outcome selects the matching `andor` branch
     contract: truthy selects Y (the second child), falsy selects Z (the

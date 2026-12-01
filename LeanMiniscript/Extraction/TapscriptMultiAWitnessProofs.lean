@@ -37,7 +37,7 @@ theorem eq_falseElement_of_size_zero {sig : StackElement} (size : sig.size = 0) 
       rfl
 
 /-- In Tapscript a false checked signature is the empty element. -/
-theorem eq_falseElement_of_checkSigWithEncoding_false {flags : ScriptFlags}
+theorem eq_falseElement_of_checkSigWithEncoding_false [PrimitiveModel] {flags : ScriptFlags}
     {txCtx : TxContext} {sig pubkey : StackElement}
     (version : txCtx.sigVersion = .tapscript)
     (sigFalse : checkSigWithEncoding checkSig checkSchnorrSig flags txCtx sig pubkey =
@@ -65,7 +65,7 @@ theorem eq_falseElement_of_checkSigWithEncoding_false {flags : ScriptFlags}
               exact eq_falseElement_of_size_zero sizeZero
 
 /-- In Tapscript a true checked signature is nonempty. -/
-theorem nonempty_of_checkSigWithEncoding_true {flags : ScriptFlags}
+theorem nonempty_of_checkSigWithEncoding_true [PrimitiveModel] {flags : ScriptFlags}
     {ctx : TxContext} {sig pubkey : StackElement}
     (version : ctx.sigVersion = .tapscript)
     (sigOK : checkSigWithEncoding checkSig checkSchnorrSig flags ctx sig pubkey =
@@ -90,7 +90,7 @@ theorem nonempty_of_checkSigWithEncoding_true {flags : ScriptFlags}
 
 /-- The per-slot contract of a `multi_a` signature slot: empty, or a checked
 valid signature for the slot's key. -/
-def sigSlot (flags : ScriptFlags) (ctx : TxContext) (sig : StackElement)
+def sigSlot [PrimitiveModel] (flags : ScriptFlags) (ctx : TxContext) (sig : StackElement)
     (key : PubKey) : Prop :=
   sig = falseElement ∨
     checkSigWithEncoding checkSig checkSchnorrSig flags ctx sig key.bytes = .ok true
@@ -101,7 +101,7 @@ def validCount (sigs : List StackElement) : Nat :=
 
 /-- Every slot of a zipped signature/key list satisfies the `multi_a`
 contract, expressed by `List.all`. -/
-theorem slots_all_of_forall {flags : ScriptFlags} {ctx : TxContext}
+theorem slots_all_of_forall [PrimitiveModel] {flags : ScriptFlags} {ctx : TxContext}
     {args : List StackElement} {keys : List PubKey}
     (slots : ∀ slot ∈ List.zip args keys, sigSlot flags ctx slot.1 slot.2) :
     (List.zip args keys).all (fun slot =>
@@ -126,7 +126,7 @@ theorem decodeCheckSigAddCount_scriptNat {flags : ScriptFlags} {ctx : TxContext}
 /-- A CHECKSIGADD tail running on a canonical count accumulator consumes one
 signature slot per key and adds the number of nonempty slots to the
 accumulator. -/
-theorem checkSigAddTail_slots {keys : List PubKey}
+theorem checkSigAddTail_slots [PrimitiveModel] {keys : List PubKey}
     {flags : ScriptFlags} {ctx : TxContext}
     (version : ctx.sigVersion = .tapscript) :
     ∀ {count : Nat} {stack finalStack finalAlt altStack : Stack},
@@ -439,7 +439,7 @@ theorem multiAKeyChoice_dsat_usableWitness {env : SatEnv} {key : PubKey}
 slot per key in source order: the canonical empty element, or the
 environment-selected signature for that key. Exactly `count` slots are
 nonempty. -/
-theorem multiA_slots_of_trace {env : SatEnv} (sound : env.Sound)
+theorem multiA_slots_of_trace [PrimitiveModel] {env : SatEnv} (sound : env.Sound)
     {keys : List PubKey} {count : Nat} {frames : List Witness} {witness : Witness}
     (trace : CandidatePair.ChoiceTrace (keys.map (fun key => multiAKeyChoice key env)) count
       frames witness) :

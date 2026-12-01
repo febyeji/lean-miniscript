@@ -15,7 +15,7 @@ peak and the dynamic multisignature key charge recorded by `EvalResources`.
 
 /-- Fusing `EQUAL VERIFY` into `EQUALVERIFY` preserves the exact successful
 resource observation. -/
-theorem EvalResources.fuseEqualVerify
+theorem EvalResources.fuseEqualVerify [PrimitiveModel]
     {stack altStack out outAlt : Stack} {flags : ScriptFlags}
     {ctx : TxContext} {resources : ExecutionResources}
     (run : EvalResources [.op .OP_EQUAL, .op .OP_VERIFY]
@@ -61,7 +61,7 @@ theorem EvalResources.fuseEqualVerify
 
 /-- Fusing `CHECKSIG VERIFY` into `CHECKSIGVERIFY` preserves the exact
 successful resource observation. -/
-theorem EvalResources.fuseCheckSigVerify
+theorem EvalResources.fuseCheckSigVerify [PrimitiveModel]
     {stack altStack out outAlt : Stack} {flags : ScriptFlags}
     {ctx : TxContext} {resources : ExecutionResources}
     (run : EvalResources [.op .OP_CHECKSIG, .op .OP_VERIFY]
@@ -137,6 +137,8 @@ private theorem decodedMultiRestSuccLe
         simp only [List.length_drop, List.length_cons] at keyLength signatureLength
         dsimp only
         omega
+
+variable [PrimitiveModel]
 
 /-- Fusing `CHECKMULTISIG VERIFY` into `CHECKMULTISIGVERIFY` preserves the
 exact successful resource observation, including the decoded key charge. -/

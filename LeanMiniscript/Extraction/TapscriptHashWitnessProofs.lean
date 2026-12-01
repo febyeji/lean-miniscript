@@ -4,6 +4,8 @@ import LeanMiniscript.Miniscript.SatisfactionProofs.Atomic
 
 /-! Recovery of a Tapscript hash-lock frame under local public-material assumptions. -/
 
+variable [LeanMiniscript.Script.PrimitiveModel]
+
 namespace LeanMiniscript.Extraction
 
 open LeanMiniscript.Script LeanMiniscript.Miniscript

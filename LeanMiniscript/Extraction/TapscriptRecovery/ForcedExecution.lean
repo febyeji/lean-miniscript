@@ -68,7 +68,7 @@ theorem decoded_zero_false {operand : StackElement} {minimal : Bool}
     subst a; subst b; subst c
     rcases byte_zero_or_sign dz with rfl | rfl <;> decide
 
-theorem booland_single_false {input alt rest : Stack} {top : StackElement}
+theorem booland_single_false [PrimitiveModel] {input alt rest : Stack} {top : StackElement}
     {flags : ScriptFlags} {ctx : TxContext}
     (run : Eval [.op .OP_BOOLAND] input alt flags ctx (.success (top :: rest) []))
     (falsehood : castToBool top = false) :
@@ -91,7 +91,7 @@ theorem booland_single_false {input alt rest : Stack} {top : StackElement}
       · exact Or.inr (decoded_zero_false db)
   | upgradeableNop _ _ _ _ _ _ _ upgradable _ _ => simp [Opcode.isUpgradeableNop] at upgradable
 
-theorem booland_order_false {order : BaseWOutputOrder}
+theorem booland_order_false [PrimitiveModel] {order : BaseWOutputOrder}
     {saved result top : StackElement} {tail rest : Stack} {flags : ScriptFlags} {ctx : TxContext}
     (run : Eval [.op .OP_BOOLAND] (order.outputs saved result ++ tail) [] flags ctx
       (.success (top :: rest) [])) (falsehood : castToBool top = false) :
@@ -107,7 +107,7 @@ theorem booland_order_false {order : BaseWOutputOrder}
   · rcases eq with ⟨rfl, rfl, rfl⟩
     exact ⟨rfl, b, a, db, da, zero.symm, falses.symm⟩
 
-theorem and_b_false_run_frame {X Y : CoreFragment} {cx cy : CorrectnessModifiers}
+theorem and_b_false_run_frame [PrimitiveModel] {X Y : CoreFragment} {cx cy : CorrectnessModifiers}
     {env : SatEnv} {flags : ScriptFlags} {own : Witness} {top : StackElement} {rest : Stack}
     (tx : HasType sc X ⟨.B, cx⟩) (ty : HasType sc Y ⟨.W, cy⟩)
     (wx : X.WellFormed sc) (wy : Y.WellFormed sc)
@@ -168,7 +168,7 @@ theorem and_b_signed_forced_choice (sx sy fx fy : Bool)
     (sx = true ∧ fx = true) ∨ (sy = true ∧ fy = true) := by
   cases sx <;> cases sy <;> cases fx <;> cases fy <;> simp_all
 
-def AmbientForcedFalseWIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def AmbientForcedFalseWIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ (parent : CoreFragment) (env : SatEnv) (flags : ScriptFlags)
     (pa po own : Witness) (saved top : StackElement) (rest : Stack) (order : BaseWOutputOrder),
     ExecutionContextIn sc parent fragment env flags pa po own → fragment.keys.Nodup →
@@ -179,12 +179,14 @@ def AmbientForcedFalseWIn (sc : ScriptContext) (fragment : CoreFragment) : Prop 
 
 abbrev AmbientForcedFalseW := AmbientForcedFalseWIn .tapscript
 
-def SignedForcedBIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def SignedForcedBIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ cm mm, HasType sc fragment ⟨.B, cm⟩ → fragment.WellFormed sc →
     HasMalleability sc fragment mm → mm.nonMalleable = true →
     mm.s = true → mm.f = true → AmbientForcedFalseIn sc fragment
 
 abbrev SignedForcedB := SignedForcedBIn .tapscript
+
+variable [PrimitiveModel]
 
 theorem forcedFalseW_a {X : CoreFragment} {cx : CorrectnessModifiers}
     (tx : HasType sc X ⟨.B, cx⟩) (wx : X.WellFormed sc)
@@ -321,7 +323,7 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   LeanMiniscript.Extraction OrI Dsat ForcedAndV SignedV BExecution
   CompoundK ThresholdUnit ForcedMiddle AndBForced
 
-def AmbientForcedKIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def AmbientForcedKIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ (parent : CoreFragment) (env : SatEnv) (flags : ScriptFlags)
     (pa po own : Witness) (keyBytes : StackElement) (rest : Stack),
     ExecutionContextIn sc parent fragment env flags pa po own → fragment.keys.Nodup →
@@ -331,12 +333,14 @@ def AmbientForcedKIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
 
 abbrev AmbientForcedK := AmbientForcedKIn .tapscript
 
-def ForcedKIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def ForcedKIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ cm mm, HasType sc fragment ⟨.K, cm⟩ → fragment.WellFormed sc →
     HasMalleability sc fragment mm → mm.nonMalleable = true →
     mm.f = true → AmbientForcedKIn sc fragment
 
 abbrev ForcedK := ForcedKIn .tapscript
+
+variable [PrimitiveModel]
 
 theorem checksig_false_frame {input alt rest : Stack} {top : StackElement}
     {flags : ScriptFlags} {ctx : TxContext}

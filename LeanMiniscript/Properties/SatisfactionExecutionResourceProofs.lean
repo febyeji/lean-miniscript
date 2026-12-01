@@ -1,6 +1,8 @@
 import LeanMiniscript.Properties.SatisfactionGeneratedResourceRecursiveProofs
 import LeanMiniscript.Miniscript.Soundness
 
+variable [LeanMiniscript.Script.PrimitiveModel]
+
 namespace LeanMiniscript.Properties
 
 open LeanMiniscript.Miniscript

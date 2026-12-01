@@ -14,7 +14,7 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   SignedV CompoundK OriginCounts CheckedRows SlotLocal CompositeRows
   VConditions BChoiceMaterial DAgreement
 
-def PendingTrueKIn (sc : ScriptContext) (fragment root : CoreFragment) (env : SatEnv) (flags : ScriptFlags)
+def PendingTrueKIn [PrimitiveModel] (sc : ScriptContext) (fragment root : CoreFragment) (env : SatEnv) (flags : ScriptFlags)
     (pa po : Witness) : Prop :=
   ∀ (own expected : Witness) (sig keyBytes : StackElement) (rest : Stack),
     ExecutionContextIn sc root fragment env flags pa po ([sig] ++ own) → fragment.keys.Nodup →
@@ -26,6 +26,10 @@ def PendingTrueKIn (sc : ScriptContext) (fragment root : CoreFragment) (env : Sa
     [sig] ++ own = expected
 
 abbrev PendingTrueK := PendingTrueKIn .tapscript
+
+section
+
+variable [PrimitiveModel]
 
 theorem pending_checked {fragment root : CoreFragment} {cm : CorrectnessModifiers}
     {env : SatEnv} {flags : ScriptFlags} {pa po own : Witness} {sig keyBytes : StackElement} {rest : Stack}
@@ -257,6 +261,8 @@ theorem checked_c_step {fragment root : CoreFragment} {cm : CorrectnessModifiers
   intro sub small cy my ty wy hy ny subPath
   exact ihB sub (Nat.lt_trans small (by simp)) cy my ty wy hy ny subPath
 
+end
+
 theorem pending_only_c_or_thresh {fragment : CoreFragment} {cm : CorrectnessModifiers}
     (typed : HasType sc fragment ⟨.B, cm⟩) (_wf : fragment.WellFormed sc)
     (pending : BPendingWithoutD fragment) :
@@ -264,7 +270,7 @@ theorem pending_only_c_or_thresh {fragment : CoreFragment} {cm : CorrectnessModi
   cases fragment <;> simp_all [BPendingWithoutD, CoreFragment.keys]
   all_goals cases typed
 
-theorem checkedB_threshold_step {fragment root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
+theorem checkedB_threshold_step [PrimitiveModel] {fragment root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po : Witness} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.B, cm⟩) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment mm) (nm : mm.nonMalleable = true)

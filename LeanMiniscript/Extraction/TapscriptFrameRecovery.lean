@@ -10,7 +10,7 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
 
 /-- Material available while inverting a subfragment. Only the consumed part of
     its input comes from the third-party witness; a caller may supply a suffix. -/
-structure ExecutionContextIn (sc : ScriptContext) (root : SaneFragment sc) (child : CoreFragment)
+structure ExecutionContextIn [PrimitiveModel] (sc : ScriptContext) (root : SaneFragment sc) (child : CoreFragment)
     (env : SatEnv) (flags : ScriptFlags) (arguments other consumed : Witness) : Prop where
   sound : env.Sound
   version : ModeledContextVersion sc env.txCtx
@@ -25,7 +25,7 @@ structure ExecutionContextIn (sc : ScriptContext) (root : SaneFragment sc) (chil
   locks : ∀ lock ∈ child.hashLocks, lock ∈ root.checked.fragment.hashLocks
   items : ∀ item ∈ consumed, item ∈ other
 
-theorem ExecutionContextIn.restrict {sc root child env flags args other consumed}
+theorem ExecutionContextIn.restrict [PrimitiveModel] {sc root child env flags args other consumed}
     (ctx : ExecutionContextIn sc root child env flags args other consumed)
     {inner : CoreFragment} {part : Witness} (keys : ∀ k ∈ inner.keys, k ∈ child.keys)
     (locks : ∀ l ∈ inner.hashLocks, l ∈ child.hashLocks) (items : ∀ i ∈ part, i ∈ consumed) :
@@ -35,7 +35,7 @@ theorem ExecutionContextIn.restrict {sc root child env flags args other consumed
     locks := fun l hl => ctx.locks l (locks l hl)
     items := fun i hi => ctx.items i (items i hi) }
 
-theorem ExecutionContextIn.signature {sc root child env flags args other consumed}
+theorem ExecutionContextIn.signature [PrimitiveModel] {sc root child env flags args other consumed}
     (ctx : ExecutionContextIn sc root child env flags args other consumed)
     {sig : StackElement} {key : PubKey} (present : key ∈ child.keys) (member : sig ∈ consumed)
     (checked : checkSigWithEncoding checkSig checkSchnorrSig flags env.txCtx sig key.bytes = .ok true) :
@@ -66,7 +66,7 @@ theorem ExecutionContextIn.preimage {sc root child env flags args other consumed
     exact hash_slot_recovery_iff.mp recovery other ctx.thirdParty item (ctx.items _ member)
       lock (ctx.locks _ present) matched
 
-abbrev ExecutionContext := ExecutionContextIn .tapscript
+abbrev ExecutionContext [PrimitiveModel] := ExecutionContextIn .tapscript
 
 -- Dot notation on this abbreviation needs an explicit `ExecutionContext` receiver.
 abbrev ExecutionContext.restrict {root child env flags args other consumed}
@@ -188,7 +188,7 @@ theorem frameUnique_key_iff {sc : ScriptContext} {child : CoreFragment} :
     apply unique (.c_wrap typed) wf wrapper generated rest bounded trueElement _ rfl
     exact Eval.append run (Eval.checksigTrue checked Eval.done)
 
-theorem a_run_child {sc : ScriptContext} {X : CoreFragment} {mods : CorrectnessModifiers}
+theorem a_run_child [PrimitiveModel] {sc : ScriptContext} {X : CoreFragment} {mods : CorrectnessModifiers}
     {env : SatEnv} {flags : ScriptFlags} {consumed : Witness} {saved top : StackElement}
     {rest : Stack} {order : BaseWOutputOrder}
     (typed : HasType sc X ⟨.B, mods⟩) (wf : X.WellFormed sc)
@@ -214,7 +214,7 @@ theorem a_run_child {sc : ScriptContext} {X : CoreFragment} {mods : CorrectnessM
     exact runX
   | upgradeableNop _ _ _ _ _ _ _ upgradable _ _ => simp [Opcode.isUpgradeableNop] at upgradable
 
-theorem s_run_child {sc : ScriptContext} {X : CoreFragment} {mods : CorrectnessModifiers}
+theorem s_run_child [PrimitiveModel] {sc : ScriptContext} {X : CoreFragment} {mods : CorrectnessModifiers}
     {env : SatEnv} {flags : ScriptFlags} {consumed : Witness} {saved top : StackElement}
     {rest : Stack} {order : BaseWOutputOrder}
     (typed : HasType sc X ⟨.B, mods⟩) (one : mods.o = true) (wf : X.WellFormed sc)
@@ -274,7 +274,7 @@ theorem frameUnique_s {sc : ScriptContext} {child : CoreFragment} (unique : Fram
       · exact bounded _ (List.mem_append_right _ member)
 
 /-- Split generated and observed arguments independently at an `and_v` boundary. -/
-theorem and_v_decompose {sc : ScriptContext} {X Y : CoreFragment} {modsX modsY : CorrectnessModifiers}
+theorem and_v_decompose [PrimitiveModel] {sc : ScriptContext} {X Y : CoreFragment} {modsX modsY : CorrectnessModifiers}
     {env : SatEnv} {flags : ScriptFlags} {arguments other : Witness}
     {top : StackElement} {rest : Stack}
     (typedX : HasType sc X ⟨.V, modsX⟩)
@@ -359,7 +359,7 @@ theorem KeyHashConjunction.frameUnique {sc : ScriptContext} {fragment} (shape : 
   | and_v _ _ left right => exact frameUnique_and_v (frameUnique_verify left) right
 
 /-- Lift a proved B-frame recovery rule through the Core script-path boundary. -/
-theorem nonMalleability_of_rootFrameUnique (sane : SaneFragment .tapscript)
+theorem nonMalleability_of_rootFrameUnique [PrimitiveModel] (sane : SaneFragment .tapscript)
     (unique : ∀ {env flags arguments other cm},
       HasType .tapscript sane.checked.fragment ⟨.B, cm⟩ →
       ExecutionContext sane sane.checked.fragment env flags arguments other other →

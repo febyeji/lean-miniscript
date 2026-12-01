@@ -1,6 +1,8 @@
 import LeanMiniscript.Extraction.WitnessFrameAgreement
 
 
+variable [LeanMiniscript.Script.PrimitiveModel]
+
 namespace LeanMiniscript.Extraction
 
 open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript

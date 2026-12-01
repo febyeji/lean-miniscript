@@ -33,7 +33,7 @@ def witnessPayload (witness : Witness) : Nat := (witness.map ByteArray.size).sum
 
 /-- Generated execution with enough witness payload for its signature debit.
 K fragments also reserve the debit of the signature they leave for c:. -/
-inductive GeneratedBudgetContract (fragment : CoreFragment) (witness : Witness)
+inductive GeneratedBudgetContract [PrimitiveModel] (fragment : CoreFragment) (witness : Witness)
     (expected : Bool) (flags : ScriptFlags) (txCtx : TxContext) : MiniType → Prop where
   | b {mods : CorrectnessModifiers} {result : StackElement} {value : Int} {budget : Nat}
       (input : GeneratedInput witness expected mods)
@@ -67,7 +67,7 @@ inductive GeneratedBudgetContract (fragment : CoreFragment) (witness : Witness)
 
 namespace GeneratedBudgetContract
 
-theorem toGeneratedContract {fragment : CoreFragment} {witness : Witness}
+theorem toGeneratedContract [PrimitiveModel] {fragment : CoreFragment} {witness : Witness}
     {expected : Bool} {flags : ScriptFlags} {txCtx : TxContext} {ty : MiniType}
     (contract : GeneratedBudgetContract fragment witness expected flags txCtx ty) :
     GeneratedContract fragment witness expected flags txCtx ty := by
@@ -78,6 +78,8 @@ theorem toGeneratedContract {fragment : CoreFragment} {witness : Witness}
   | w input order facts executed => exact .w input order facts executed
 
 end GeneratedBudgetContract
+
+variable [PrimitiveModel]
 
 theorem generatedBudgetB_of_contract
     {fragment : CoreFragment} {witness : Witness} {expected : Bool}

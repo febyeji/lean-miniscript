@@ -349,7 +349,7 @@ theorem satisfy_material {fragment : CoreFragment} {env : SatEnv} {witness : Wit
 
 /-- A 64/65-byte item in any usable standard candidate must be a selected
 signature, assuming 32-byte keys and sound preimages. -/
-theorem material_signature_of_size {fragment : CoreFragment} {env : SatEnv}
+theorem material_signature_of_size [PrimitiveModel] {fragment : CoreFragment} {env : SatEnv}
     {item : StackElement} (sound : env.Sound)
     (keySizes : ∀ key ∈ fragment.keys, key.bytes.size = 32)
     (material : Material fragment env item) (size : item.size = 64 ∨ item.size = 65) :
@@ -425,7 +425,7 @@ theorem wellFormed_list_keySizes (fragments : List CoreFragment)
       · exact wellFormed_list_keySizes Xs wellFormed.2 key hxs
 end
 
-theorem successful_slot_size {flags : ScriptFlags} {ctx : TxContext}
+theorem successful_slot_size [PrimitiveModel] {flags : ScriptFlags} {ctx : TxContext}
     {item : StackElement} {key : PubKey} (version : ctx.sigVersion = .tapscript)
     (keySize : key.bytes.size = 32)
     (checked : checkSigWithEncoding checkSig checkSchnorrSig flags ctx item key.bytes = .ok true) :
@@ -440,7 +440,7 @@ theorem successful_slot_size {flags : ScriptFlags} {ctx : TxContext}
 
 /-- A successful signature check on disclosed material identifies the exact
 environment-selected signature for its actual key. -/
-theorem disclosed_signature_selected {parent : CoreFragment} {env : SatEnv}
+theorem disclosed_signature_selected [PrimitiveModel] {parent : CoreFragment} {env : SatEnv}
     {flags : ScriptFlags} {arguments other : Witness} {sig : StackElement} {key : PubKey}
     (sound : env.Sound) (version : env.txCtx.sigVersion = .tapscript)
     (keySizes : ∀ k ∈ parent.keys, k.bytes.size = 32)
