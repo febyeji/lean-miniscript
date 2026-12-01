@@ -121,9 +121,7 @@ theorem generated_pk_check {t root} (s : Spend t root) (run : Run s) (k : PubKey
     change sig = falseElement at selected
     exact selected ▸ run.emptyCheck k member
   | true =>
-    have clean := run.scriptCode sig (.inr ⟨k, member, selected⟩)
-    obtain ⟨valid, enc⟩ := run.signature k member sig selected
-    exact (pk_transaction_iff ..).mpr (by simp [clean, valid, enc])
+    exact run.selectedCheck k member selected
 
 /-- A selected transaction signature consumes one slot in a fused guard.
 The final CHECKSIG leaves the Boolean result in place. -/

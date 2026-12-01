@@ -6,16 +6,17 @@ import LeanMiniscript.Miniscript.SatisfactionAvailabilityProofs
 namespace LeanMiniscript.Miniscript.Legacy
 open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Extraction LeanMiniscript.Properties
 
-/-- Validate the supplied material against this input before selecting a
-candidate. FindAndDelete takes the signature push from the same script that
-is signed. Hashlock openings must have the generation protocol's 32 bytes. -/
-def Spend.checkedEnv {t f} (s : Spend t f) : SatEnv :=
+/-- Validate each signature on its input's CHECKSIG scriptCode. The
+default screen keeps pushes absent from the script. The deletion-aware
+screen also admits positive deletion counts with CONST_SCRIPTCODE off. -/
+def Spend.checkedEnv {t f} (s : Spend t f) (allowDeletion : Bool := false) : SatEnv :=
   { s.env with
     txCtx := s.context
     signatureFor := fun k => (s.env.signatureFor k).filter fun sig =>
       (checkSigEncodingFor s.flags.script .base sig k.bytes).isOk &&
-      (coreFindAndDelete s.compiled.bytes (coreSignaturePush sig)).2 == 0 &&
-      (s.oracles .base s.compiled.bytes).checkSig sig k.bytes s.context.sigHash
+      ((allowDeletion && !s.flags.script.constScriptCode) ||
+        (coreFindAndDelete s.compiled.bytes (coreSignaturePush sig)).2 == 0) &&
+      (s.oracles .base (s.signingCode sig)).checkSig sig k.bytes s.context.sigHash
     preimageFor := fun l => (s.env.preimageFor l).filter (WitnessMaterial.opens (s.oracles .base s.compiled.bytes) l) }
 
 private theorem okUnit (result : Except ScriptError Unit) : result.isOk = true ↔ result = .ok () := by
@@ -23,15 +24,16 @@ private theorem okUnit (result : Except ScriptError Unit) : result.isOk = true �
   | ok u => cases u; decide
   | error _ => constructor <;> intro h <;> contradiction
 
-theorem checkedSignature_iff {t f} (s : Spend t f) (k : PubKey) (b : ByteArray) :
-    s.checkedEnv.signatureFor k = some b ↔ s.env.signatureFor k = some b ∧
+theorem checkedSignature_iff {t f} (s : Spend t f) (k : PubKey) (b : ByteArray) (allowDeletion : Bool := false) :
+    (s.checkedEnv allowDeletion).signatureFor k = some b ↔ s.env.signatureFor k = some b ∧
       checkSigEncodingFor s.flags.script .base b k.bytes = .ok () ∧
-      (coreFindAndDelete s.compiled.bytes (coreSignaturePush b)).2 = 0 ∧
-      EcdsaTransaction.Accepts s.tx s.i.val s.amount .base s.compiled.bytes b k.bytes := by
+      ((allowDeletion = true ∧ s.flags.script.constScriptCode = false) ∨
+        (coreFindAndDelete s.compiled.bytes (coreSignaturePush b)).2 = 0) ∧
+      EcdsaTransaction.Accepts s.tx s.i.val s.amount .base (s.signingCode b) b k.bytes := by
   simp [Spend.checkedEnv, Option.filter_eq_some_iff, okUnit, Spend.oracles, EcdsaTransaction.check_iff, and_assoc]
 
-theorem checkedOpening_iff {t f} (s : Spend t f) (l : HashLock) (b : ByteArray) :
-    s.checkedEnv.preimageFor l = some b ↔ s.env.preimageFor l = some b ∧
+theorem checkedOpening_iff {t f} (s : Spend t f) (l : HashLock) (b : ByteArray) (allowDeletion : Bool := false) :
+    (s.checkedEnv allowDeletion).preimageFor l = some b ↔ s.env.preimageFor l = some b ∧
       WitnessMaterial.opens (s.oracles .base s.compiled.bytes) l b = true := by
   simp [Spend.checkedEnv, Option.filter_eq_some_iff]
 
@@ -43,49 +45,87 @@ def Spend.defaultsOK {t f} (s : Spend t f) : Bool :=
   f.hashLocks.all fun l => let b := s.env.nonPreimageFor l
     b.size == 32 && !WitnessMaterial.opens (s.oracles .base s.compiled.bytes) l b
 
-/-- The fixed-input material and the finite checks on negative rows discharge
-all cryptographic premises of the generated BASE run. -/
-theorem checkedEnv_run {t f} (s : Spend t f) (defaults : s.defaultsOK = true)
+/-- Single-signature checks do not in general validate the scriptCode
+left after CHECKMULTISIG deletes several different pushes. -/
+theorem checkedEnv_run_of_joint {t f} (s : Spend t f) (allowDeletion : Bool)
+    (joint : ({s with env := s.checkedEnv allowDeletion} : Spend t f).JointSignatures)
+    (defaults : s.defaultsOK = true)
     (admissible : s.flags.Admissible) (p2sh : t = .p2sh → s.flags.p2sh = true)
     (locks : s.flags.script.checkLockTimeVerify = true ∧ s.flags.script.checkSequenceVerify = true)
     (keys : f.NoDuplicateKeys) (mal : ∃ m, HasMalleability .p2wsh f m ∧ m.nonMalleable = true ∧ m.s = true)
     (ops : dissatisfactionOpsWithinLimit .p2wsh f = true) :
-    Run {s with env := s.checkedEnv} := by
+    Run {s with env := s.checkedEnv allowDeletion} := by
   simp only [Spend.defaultsOK, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, okUnit,
     Bool.not_eq_true', decide_eq_true_eq] at defaults
-  refine ⟨rfl, admissible, p2sh, locks, keys, mal, ops, ?_, defaults.1.2, ?_, ?_, defaults.2⟩
+  refine ⟨rfl, admissible, p2sh, locks, keys, mal, ops, ?_, defaults.1.2, ?_, joint, ?_, defaults.2⟩
   · intro k _ sig sel
-    have h := (checkedSignature_iff s k sig).mp sel
+    have h := (checkedSignature_iff s k sig allowDeletion).mp sel
     exact ⟨h.2.2.2, h.2.1⟩
-  · intro sig used
+  · intro on sig used
     have zero : (coreFindAndDelete s.compiled.bytes (coreSignaturePush sig)).2 = 0 := by
-      rcases used with ⟨rfl, on⟩ | ⟨k,_,sel⟩
+      rcases used with rfl | ⟨k,_,sel⟩
       · exact defaults.1.1 on
-      · exact ((checkedSignature_iff s k sig).mp sel).2.2.1
+      · have h := ((checkedSignature_iff s k sig allowDeletion).mp sel).2.2.1
+        change s.flags.script.constScriptCode = true at on
+        simpa [on] using h
     exact Prod.ext (LegacyDeletion.unchanged_of_zero _ _ zero) zero
   · intro l _ b sel
-    exact ((checkedOpening_iff s l b).mp sel).2
+    exact ((checkedOpening_iff s l b allowDeletion).mp sel).2
+
+/-- The default conservative screen discharges joint validation for all
+selected groups, including those used by nested multisig children. -/
+theorem checkedEnv_run {t f} (s : Spend t f) (defaults : s.defaultsOK = true)
+    (admissible : s.flags.Admissible) (p2sh : t = .p2sh → s.flags.p2sh = true)
+    (locks : s.flags.script.checkLockTimeVerify = true ∧ s.flags.script.checkSequenceVerify = true)
+    (keys : f.NoDuplicateKeys) (mal : ∃ m, HasMalleability .p2wsh f m ∧ m.nonMalleable = true ∧ m.s = true)
+    (ops : dissatisfactionOpsWithinLimit .p2wsh f = true) : Run {s with env := s.checkedEnv} := by
+  apply checkedEnv_run_of_joint s false _ defaults admissible p2sh locks keys mal ops
+  intro sigs _ selected k _ sig hs sel
+  have clean (b) (hb : b ∈ sigs) :
+      coreFindAndDelete s.compiled.bytes (coreSignaturePush b) = (s.compiled.bytes, 0) := by
+    obtain ⟨j, _, lookup⟩ := selected b hb
+    have zero : (coreFindAndDelete s.compiled.bytes (coreSignaturePush b)).2 = 0 := by
+      simpa using ((checkedSignature_iff s j b).mp lookup).2.2.1
+    exact Prod.ext (LegacyDeletion.unchanged_of_zero _ _ zero) zero
+  have valid := ((checkedSignature_iff s k sig).mp sel).2.2.2
+  change EcdsaTransaction.Accepts s.tx s.i.val s.amount .base (removeSignatures s.compiled.bytes sigs).1 sig k.bytes
+  rw [removeSignatures_of_clean _ _ clean]
+  simpa [Spend.signingCode, clean sig hs] using valid
 
 theorem defaultsOK_of_run {t f} (s : Spend t f) (run : Run s) : s.defaultsOK = true := by
   simp only [Spend.defaultsOK, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, okUnit, Bool.not_eq_true', decide_eq_true_eq]
-  exact ⟨⟨fun on => congrArg Prod.snd (run.scriptCode _ (.inl ⟨rfl, on⟩)), run.emptyEncoding⟩, run.nonpreimages⟩
+  exact ⟨⟨fun on => congrArg Prod.snd (run.scriptCode on _ (.inl rfl)), run.emptyEncoding⟩, run.nonpreimages⟩
 
-/-- Screening preserves the full pair of candidates, including the witness
-bytes, flags and selected threshold rows, for an existing valid run. -/
-theorem checked_candidates {t f} (s : Spend t f) (run : Run s) :
-    satisfactionCandidates f s.checkedEnv = satisfactionCandidates f s.env := by
+/-- The conservative screen preserves both rows when its selected pushes
+are absent from the BASE script. -/
+theorem checked_candidates_of_allowed {t f} (s : Spend t f) (run : Run s) (allowDeletion : Bool)
+    (clean : allowDeletion = false → ∀ k ∈ f.keys, ∀ sig, s.env.signatureFor k = some sig →
+      (coreFindAndDelete s.compiled.bytes (coreSignaturePush sig)).2 = 0) :
+    satisfactionCandidates f (s.checkedEnv allowDeletion) = satisfactionCandidates f s.env := by
   apply GeneratorEnvironment.candidates_congr _ _ _ run.transaction.symm
   · intro k mem
     cases sel : s.env.signatureFor k with
     | none => simp [Spend.checkedEnv, sel]
     | some sig =>
       obtain ⟨valid, encoded⟩ := run.signature k mem sig sel
-      exact (checkedSignature_iff ..).mpr ⟨sel, encoded, congrArg Prod.snd (run.scriptCode sig (.inr ⟨k,mem,sel⟩)), valid⟩
+      apply (checkedSignature_iff s k sig allowDeletion).mpr
+      refine ⟨sel, encoded, ?_, valid⟩
+      cases on : s.flags.script.constScriptCode with
+      | false =>
+        cases mode : allowDeletion with
+        | false => exact .inr (clean mode k mem sig sel)
+        | true => exact .inl ⟨rfl, rfl⟩
+      | true => exact .inr (congrArg Prod.snd (run.scriptCode on sig (.inr ⟨k,mem,sel⟩)))
   · intro l mem
     refine ⟨?_,rfl⟩
     cases sel : s.env.preimageFor l with
     | none => simp [Spend.checkedEnv, sel]
-    | some b => exact (checkedOpening_iff ..).mpr ⟨sel,run.preimages l mem b sel⟩
+    | some b => exact (checkedOpening_iff s l b allowDeletion).mpr ⟨sel,run.preimages l mem b sel⟩
+
+/-- The deletion-aware screen preserves both candidates of every valid run. -/
+theorem checked_candidates {t f} (s : Spend t f) (run : Run s) :
+    satisfactionCandidates f (s.checkedEnv true) = satisfactionCandidates f s.env :=
+  checked_candidates_of_allowed s run true (by simp)
 
 /-- For every checked legacy composition, including nested thresholds, the
 safe nonmalleable generator emits a final signed witness exactly when its

@@ -22,10 +22,7 @@ private theorem verdict {k : PubKey} {t} (s : Spend t (.c (.pk_k k))) (run : Run
 private theorem accepted_sig {k : PubKey} {t} (s : Spend t (.c (.pk_k k))) (run : Run s)
     (key : CoreKeyPathChecker) {sig : ByteArray} (selected : s.env.signatureFor k = some sig)
     (frame : s.Framed [sig]) : s.verdict key [sig] = .ok () := by
-  obtain ⟨valid, encoded⟩ := run.signature k (pk_mem k) sig selected
-  have clean := run.scriptCode sig (Or.inr ⟨k, pk_mem k, selected⟩)
-  have checked : pkCheck s.flags.script s.context s.oracles s.compiled.bytes sig k.bytes = .ok true :=
-    (pk_transaction_iff ..).mpr (by simp [clean, valid, encoded])
+  have checked := run.selectedCheck k (pk_mem k) selected
   rw [verdict s run key _ frame, execute_pk]
   simp [checked, stackVerdict, requireTruthy, bind, Except.bind]
   rfl

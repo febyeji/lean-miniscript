@@ -369,8 +369,9 @@ subtree, the competing arguments equal that dissatisfaction.
 - **Execution.** `Spend.verdict` accepts the competitor on the fixed
   transaction, input and redeem script. `Run` requires enabled P2SH,
   CLTV and CSV, duplicate-free keys, the root's signed and nonmalleable
-  modifiers, valid generator material and zero scriptCode deletions for
-  supplied signatures and the empty vector.
+  modifiers and valid generator material. Under the uniqueness claim's
+  CONST_SCRIPTCODE flag, the supplied signature pushes and OP_0 have zero
+  deletions.
 - **Standardness.** Both spends satisfy `StandardCanonical`, including
   the 1,650-byte scriptSig limit and CLEANSTACK, MINIMALDATA, STRICTENC,
   LOW_S, NULLDUMMY, NULLFAIL and CONST_SCRIPTCODE.
@@ -395,8 +396,8 @@ most 142 bytes, including the redeem push when present.
 
 The four PK proofs use the same transaction and input for generation and
 verification. The run contract requires supplied signatures to validate,
-the selected encodings to pass and deletion of a supplied or empty
-signature to preserve the signer's scriptCode. The resource claim concerns
+the selected encodings to pass and the CONST_SCRIPTCODE guard to hold for
+the supplied or empty signature. The resource claim concerns
 generated, framed arguments. Uniqueness fixes the redeem script and the
 PSBT push serializer for both candidates. It requires standardness,
 including CLEANSTACK, and disclosure of any valid signature the competitor
@@ -470,7 +471,8 @@ require P2WSH key widths. For a fixed BASE input, `checkedEnv` filters
 signatures by encoding, deletion and the transaction ECDSA equation and
 preimages by size and digest. A finite check covers empty signatures and
 negative hash rows. This supplies the legacy run's cryptographic premises
-and preserves both candidate rows of an already valid run.
+for the conservative screen. The deletion-aware screen preserves both
+candidate rows of an already valid run.
 [Checked material and availability](../LeanMiniscript/Extraction/LegacyCandidateMaterialProofs.lean).
 
 For `thresh(k,pk(K₁),s:pk(K₂),…)`, each selected child contributes a
@@ -842,18 +844,23 @@ of the default abstract primitives.
 [Transaction primitive proofs](../LeanMiniscript/Extraction/TransactionOracleTrace.lean),
 [dependency audit](../scripts/proof_axioms.lean).
 
+The eight legacy obligations now admit positive FindAndDelete counts
+when CONST_SCRIPTCODE is off. CHECKSIG uses the scriptCode after deleting
+its signature push. CHECKMULTISIG uses the result of sequentially deleting
+every push in the selected group. `JointSignatures` checks provider
+signatures on those bytes for groups of up to 20 selected signatures.
+This sufficient condition also covers combinations a particular fragment
+may never select. Empty signatures fail on every resulting scriptCode,
+including when OP_0 occurs at an opcode boundary. With CONST_SCRIPTCODE
+on, the run enforces zero deletions and canonical key binding compares
+both keys on the original bytes.
+[Legacy run](../LeanMiniscript/Extraction/LegacySpendObligations.lean),
+[multisig execution](../LeanMiniscript/Extraction/LegacyMultiObligationProofs.lean).
+
 ## Next proof steps
 
-1. **Legacy run and upstream profile (rank 9).** All eight registered
-   legacy obligations admit deletion of the empty signature's push when
-   CONST_SCRIPTCODE is off. CHECKSIG and CHECKMULTISIG return false on
-   the empty signature for every resulting scriptCode. With the flag on,
-   the run still requires zero deletions. Provider-selected nonempty
-   signatures currently require zero deletions under both flag settings.
-   Comparing the upstream maximum satisfaction size estimator and sanity
-   checks also remains open.
-   [Legacy run](../LeanMiniscript/Extraction/LegacySpendObligations.lean),
-   [multisig execution](../LeanMiniscript/Extraction/LegacyMultiSpendProofs.lean).
+1. **Upstream legacy profile (rank 9).** Compare the pinned maximum
+   satisfaction size estimator and sanity checks with the Lean entry points.
 
 The general per-input equality compares two Lean programs. The independent
 boundary judgment assumes Core-admissible flags and composes the GetOp,

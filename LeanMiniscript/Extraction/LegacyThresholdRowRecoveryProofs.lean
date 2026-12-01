@@ -254,6 +254,7 @@ theorem ObservesB.multi {t root other args k keys} {s : Spend t root} (run : Run
     obtain ⟨key, hk, lookup⟩ := fr.origin hs
     have keyMem : key ∈ keys := List.mem_reverse.mp (sub.subset hk)
     obtain ⟨valid, enc⟩ := run.signature key (path.keys key keyMem) sig lookup
+    rw [Spend.signingCode, if_pos policy.constScriptCode] at valid
     have check := checkSigWithEncoding_true (ecdsa := (s.oracles .base s.compiled.bytes).checkSig)
       (schnorr := (s.oracles .base s.compiled.bytes).checkSchnorrSig) (ctx := s.context) enc
       (show verifySigFor _ _ s.context sig key.bytes = true from (EcdsaTransaction.check_iff ..).mpr valid)
