@@ -155,6 +155,65 @@ private theorem shortKey (k : PubKey) (ok : KeyEncoding.validatePublicKey k.byte
   have h := compiled_push_bound (f := .c (.pk_k k)) ok (.pushData k.bytes) (by simp [compileConcrete, compileWithKeyHash])
   exact Nat.le_trans h (by decide : 65 ≤ 520)
 
+/-- The complete CHECKSIG result inside active parent conditionals, for an
+arbitrary competitor stack. Failed encodings and scriptCode deletion errors
+propagate from the actual BASE checker. -/
+theorem pk_active_result {t root} (s : Spend t root) (k : PubKey) (valid : KeyEncoding.validatePublicKey k.bytes = true)
+    (st : RuntimeState) (active : st.conditions.all id = true)
+    (room : st.stack.length + st.altStack.length + 1 ≤ 1000) (budget : st.operationCount + 1 ≤ 201) :
+    runSegment ⟨s.oracles .base, s.compiled.bytes⟩ s.flags.script s.context (compileConcrete (.c (.pk_k k))) st =
+      (match st.stack with
+      | [] => .error (.script .stackUnderflow)
+      | sig :: tail => match pkCheck s.flags.script s.context s.oracles s.compiled.bytes sig k.bytes with
+        | .error e => .error (.script e)
+        | .ok v => .ok {st with stack := boolToElement v :: tail, operationCount := st.operationCount + 1}) := by
+  have ctx : {s.context with sigVersion := .base, taproot := none} = s.context := rfl
+  have width := shortKey k valid
+  cases st with
+  | mk xs alt cs weight op =>
+    cases xs with
+    | nil =>
+      dsimp at active budget room
+      change runSegment _ _ _ [.pushData k.bytes, .op .OP_CHECKSIG] _ = _
+      simp +decide [runSegment, runtimeStep, chargeOperations, chargedOperationCount, opcodeKeyCount,
+        ScriptCodeOracles.forStep, instructionSignatures, removeSignatures, runtimeInstruction, executeRuntimeElement,
+        ScriptElement.pushSize, ScriptElement.underTimelockFlags, prepareValidationWeight, evaluate, checkRuntimeStack,
+        active, show s.context.sigVersion = .base from rfl, maxOpsPerScript, maxStackSize, maxScriptElementSize,
+        Nat.not_lt.mpr budget, Nat.not_lt.mpr width, show ¬1000 < 1 + alt.length by omega,
+        bind, Except.bind, Except.map, pure, Except.pure, throw, throwThe, MonadExceptOf.throw]
+    | cons sig tail =>
+      cases del : coreFindAndDelete s.compiled.bytes (coreSignaturePush sig) with
+      | mk code n =>
+        generalize ck : checkSigWithEncoding (s.oracles .base code).checkSig (s.oracles .base code).checkSchnorrSig
+          s.flags.script s.context sig k.bytes = answer
+        change runSegment _ _ _ [.pushData k.bytes, .op .OP_CHECKSIG] _ = _
+        dsimp at active room budget
+        by_cases stop : 0 < n ∧ s.flags.script.constScriptCode = true <;> cases answer <;>
+          simp +decide [runSegment, runtimeStep, chargeOperations, chargedOperationCount, opcodeKeyCount,
+            ScriptCodeOracles.forStep, instructionSignatures, removeSignatures, runtimeInstruction, executeRuntimeElement,
+            ScriptElement.pushSize, ScriptElement.underTimelockFlags, prepareValidationWeight, evaluate, checkRuntimeStack,
+            active, show s.context.sigVersion = .base from rfl, maxOpsPerScript, maxStackSize, maxScriptElementSize,
+            Nat.not_lt.mpr budget, Nat.not_lt.mpr width, show ¬1000 < tail.length + 1 + 1 + alt.length by omega,
+            show ¬1000 < tail.length + 1 + alt.length by omega, pkCheck, del, ctx, ck, stop,
+            bind, Except.bind, Except.map, pure, Except.pure, throw, throwThe, MonadExceptOf.throw]
+
+theorem pkCheck_false_empty {t f} (s : Spend t f) {b : ByteArray} {j : PubKey} (nullFail : s.flags.script.nullFail = true)
+    (failed : pkCheck s.flags.script s.context s.oracles s.compiled.bytes b j.bytes = .ok false) : b = falseElement := by
+  by_contra nonempty
+  have rejects : ¬nullFailSatisfied s.flags.script [b] := by
+    simpa [nullFailSatisfied, nullFail, show falseElement = ByteArray.empty from rfl] using nonempty
+  cases del : coreFindAndDelete s.compiled.bytes (coreSignaturePush b) with
+  | mk code count =>
+    simp only [pkCheck, del] at failed
+    split at failed
+    · contradiction
+    cases enc : checkSigEncodingFor s.flags.script .base b j.bytes with
+    | error => simp [checkSigWithEncoding, enc] at failed
+    | ok u =>
+      cases u
+      cases raw : (s.oracles .base code).checkSig b j.bytes s.context.sigHash <;>
+        simp [checkSigWithEncoding, checkedVerifySigFor, enc, raw, rejects] at failed
+
 /-- A PK child in its parent's BASE script accepts an arbitrary stack. The
 two bounds cover its key push and its single charged CHECKSIG. -/
 theorem pk_segment_result {t root} (s : Spend t root) (k : PubKey)
@@ -169,13 +228,8 @@ theorem pk_segment_result {t root} (s : Spend t root) (k : PubKey)
         | .error e => .error (.script e)
         | .ok value => .ok {stack := boolToElement value :: tail, altStack := [], weight := 0,
                             operationCount := op + 1}) := by
-  rw [show compileConcrete (.c (.pk_k k)) = keyStep false k from rfl]
-  change runSegment _ _ _ _ (initial stack op) = _
-  rw [stepResult s false k (shortKey k allowed), if_neg (Nat.not_lt.mpr room), if_neg (Nat.not_lt.mpr budget)]
-  cases stack with
-  | nil => rfl
-  | cons sig tail =>
-    cases pkCheck s.flags.script s.context s.oracles s.compiled.bytes sig k.bytes <;> rfl
+  have h := pk_active_result s k allowed (initial stack op) rfl (by simpa [initial] using room) budget
+  cases stack <;> exact h
 
 /-- Execute a generated PK child against its enclosing BASE scriptCode, with
 the remaining arguments below its signature and the parent's operation count. -/

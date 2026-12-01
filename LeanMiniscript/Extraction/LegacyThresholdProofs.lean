@@ -351,23 +351,6 @@ private theorem readThreshold {k first ks} (s : Spend .p2sh (keyThreshold k firs
         | cons x xs => simp [eq, stackVerdict, requireTruthy, clean, bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at accepted
       · simp [eq, stackVerdict, requireTruthy, bind, Except.bind] at accepted
 
-private theorem checkedFalse {t f} (s : Spend t f) {b j} (nullFail : s.flags.script.nullFail = true)
-    (failed : check s j b = .ok false) : b = falseElement := by
-  by_contra nonempty
-  have rejects : ¬nullFailSatisfied s.flags.script [b] := by
-    simpa [nullFailSatisfied, nullFail, show falseElement = ByteArray.empty from rfl] using nonempty
-  cases del : coreFindAndDelete s.compiled.bytes (coreSignaturePush b) with
-  | mk code count =>
-    simp only [check, pkCheck, del] at failed
-    split at failed
-    · contradiction
-    cases enc : checkSigEncodingFor s.flags.script .base b j.bytes with
-    | error => simp [checkSigWithEncoding, enc] at failed
-    | ok u =>
-      cases u
-      cases raw : (s.oracles .base code).checkSig b j.bytes s.context.sigHash <;>
-        simp [checkSigWithEncoding, checkedVerifySigFor, enc, raw, rejects] at failed
-
 private theorem KeyRows.discloses {env ks n args} (h : KeyRows env ks n args)
     {b : ByteArray} (mem : b ∈ args) (nonempty : b ≠ falseElement) :
     ∃ j, (j,b) ∈ ks.zip args ∧ env.signatureFor j = some b := by
@@ -405,7 +388,7 @@ private theorem compareRows {t f} (s : Spend t f) (nullFail : s.flags.script.nul
         · exact found)
       cases w with
       | false =>
-        have empty := checkedFalse s nullFail ck
+        have empty := pkCheck_false_empty s nullFail ck
         cases v with
         | false => exact ⟨by simpa using rest.1, fun eq => by simp_all⟩
         | true => refine ⟨by simp; omega, fun eq => ?_⟩; simp at eq; omega
