@@ -1,6 +1,6 @@
 import Lean
 import LeanMiniscript.Extraction.LegacyBareProfileProofs
-import LeanMiniscript.Extraction.LegacyConjunctionProofs
+import LeanMiniscript.Extraction.LegacyThresholdProofs
 
 /-! Count whole-profile and key-template claims for the project
 extension outside BIP379. Each proof must have the exact target, fragment
@@ -32,7 +32,7 @@ private def inspectProof (scope target propertyName : Name) : MetaM (Bool × Nam
 def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
   let env ← importModules #[{ module := `LeanMiniscript.Extraction.LegacyBareProfileProofs },
-    { module := `LeanMiniscript.Extraction.LegacyConjunctionProofs }] {}
+    { module := `LeanMiniscript.Extraction.LegacyThresholdProofs }] {}
   let targets ← constructors env ``Target
   let properties ← constructors env ``Property
   let mut exitCode : UInt32 := 0

@@ -349,6 +349,7 @@ These differences matter when comparing accepted inputs with Rust.
 | Pay-to-public-key-hash, `c:pk_h`, compressed and uncompressed SEC | 4/4 | 4/4 |
 | `multi(k, keys)`, 1 ≤ k ≤ key count ≤ 20 | 4/4 | 4/4 |
 | Nested `and_v(v:pk, ...)` ending in PK, any admitted length | 4/4 | 4/4 |
+| `thresh(k,pk(K₁),s:pk(K₂),…)`, any admitted threshold and key count | 4/4 | 4/4 |
 
 Each row counts satisfaction, dissatisfaction, standard canonical scriptSig
 uniqueness and resource limits. The existing P2WSH and Tapscript suite
@@ -453,8 +454,12 @@ is exactly k on a usable satisfaction and zero on a usable dissatisfaction.
 With n keys the redeem program charges 3(n−1)+2 operations. The compiler's
 201-op limit therefore also bounds the intermediate stack and keeps every
 intermediate sum within the four-byte Script-number domain. Both scriptSig
-framings use the compiled-spend theorem. `keyThreshold_claims` proves the
-three generated-witness claims for this family on each target.
+framings use the compiled-spend theorem. For P2SH, CLEANSTACK fixes the
+number of competing slots. NULLFAIL forces a failed CHECKSIG slot to be
+empty, and CONST_SCRIPTCODE fixes the scriptCode of a successful check.
+Under the signature-disclosure and unique-key premises, a competitor must
+reuse all k published signatures in the same slots. Its canonical scriptSig
+therefore has the same bytes. The bare standard template excludes thresholds.
 [Key threshold proofs](../LeanMiniscript/Extraction/LegacyThresholdProofs.lean).
 
 ## Native generator model assumptions
