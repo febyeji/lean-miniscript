@@ -496,6 +496,15 @@ selector is consumed. Identifying the original argument prefix of each
 selected child still requires a fragment-specific proof.
 [Competing BASE execution](../LeanMiniscript/Extraction/LegacyCompetingExecutionProofs.lean).
 
+For guarded chains, `guarded_p2sh_unique` recovers every competing argument
+and proves equality of the complete canonical scriptSigs. An `and_v` may nest
+on either side, with `v:`, `n:`, or `j:` applied to B children. Leaves include
+PK, PKH, the four hash locks, constants and both timelocks. A successful V
+child consumes exactly its generated prefix. Its caller passes the remaining
+competitor slots to the next child. Terminal VERIFY fusion preserves this
+inversion for every balanced child, including a CHECKMULTISIGVERIFY terminal.
+[Guarded P2SH recovery](../LeanMiniscript/Extraction/LegacyGuardedRecoveryProofs.lean).
+
 For `andor`, `or_c` and `or_d`, the BASE segment proofs route a guard
 result through the actual NOTIF, IFDUP, ELSE and ENDIF instructions. Both
 arms of `andor` have exact operation counts. A skipped compiled child

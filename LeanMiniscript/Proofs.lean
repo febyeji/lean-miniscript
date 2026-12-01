@@ -78,6 +78,7 @@ import LeanMiniscript.Extraction.LegacyThresholdProofs
 import LeanMiniscript.Extraction.LegacyBranchExecutionProofs
 import LeanMiniscript.Extraction.LegacyKeyChoiceProofs
 import LeanMiniscript.Extraction.LegacyCompetingExecutionProofs
+import LeanMiniscript.Extraction.LegacyGuardedRecoveryProofs
 import LeanMiniscript.Extraction.LegacyTypedRowProofs
 import LeanMiniscript.Extraction.LegacyCandidateMaterialProofs
 import LeanMiniscript.Extraction.ConcreteGeneratorEnvironmentProofs
