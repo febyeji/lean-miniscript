@@ -348,6 +348,7 @@ These differences matter when comparing accepted inputs with Rust.
 | Pay-to-public-key, `c:pk_k`, compressed and uncompressed SEC | 4/4 | 4/4 |
 | Pay-to-public-key-hash, `c:pk_h`, compressed and uncompressed SEC | 4/4 | 4/4 |
 | `multi(k, keys)`, 1 ≤ k ≤ key count ≤ 20 | 4/4 | 4/4 |
+| Nested `and_v(v:pk, ...)` ending in PK, any admitted length | 4/4 | 4/4 |
 
 Each row counts satisfaction, dissatisfaction, standard canonical scriptSig
 uniqueness and resource limits. The existing P2WSH and Tapscript suite
@@ -422,6 +423,18 @@ preserves the first error. The transaction oracle agrees with the independent
 ECDSA and hash functions for every scriptCode selected by FindAndDelete.
 [Compiled BASE spend](../LeanMiniscript/Extraction/LegacyOrdinaryScriptProofs.lean).
 
+For nested `and_v(v:pk, ...)` chains ending in PK, the generator yields
+one signature per key in consumption order. The compiler's 201-op limit
+bounds both the number of CHECKSIGVERIFY/CHECKSIG operations and the peak
+stack depth. Induction on the chain proves the final Boolean for either
+generated projection. Under the canonical policy, CLEANSTACK removes any
+extra arguments, CONST_SCRIPTCODE fixes the signed script, and disclosure
+plus unique-key validity identifies each competing signature. Both targets
+use the same four obligation statements as the PK, PKH and multisig rows.
+For a nonempty conjunction the standard bare template excludes the
+competitor by policy. The P2SH uniqueness theorem admits those scripts.
+[Key conjunction proofs](../LeanMiniscript/Extraction/LegacyConjunctionProofs.lean).
+
 ## Next proof steps
 
 1. **Reached transaction primitives (rank 8).** Each ECDSA, Schnorr and
@@ -440,12 +453,16 @@ ECDSA and hash functions for every scriptCode selected by FindAndDelete.
    between each typed child’s generated arguments and its execution frame
    for both BASE satisfaction and dissatisfaction. Thread the complete
    redeem script through nested CHECKSIG and CHECKMULTISIG, including
-   optimized VERIFY opcodes. PK, PKH and multisig have complete proofs.
+   optimized VERIFY opcodes. PK, PKH, multisig and arbitrarily nested
+   verified-key conjunctions have complete proofs for both targets.
 3. **Whole legacy profiles (rank 9, large).** Extend the BASE execution
    proof through P2SH combinators and consensus-valid bare compositions.
    Check both dynamic opcode paths and derive the missing three bare and
    four P2SH obligations from
    generated execution, witness recovery and resource path bounds.
+   The current run also requires zero signature deletions for the empty
+   vector and every supplied signature. In particular an OP_0 at an opcode
+   boundary can rule out such a run even when CONST_SCRIPTCODE is off.
    Upstream maximum satisfaction-size and sanity acceptance remain separate
    comparisons.
 

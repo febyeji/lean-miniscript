@@ -102,8 +102,14 @@ def Claim {t root} (s : Spend t root) (key : CoreKeyPathChecker) : Property → 
       (satisfy root s.env = some args ∨ dissatisfy root s.env = some args) →
       ∀ e, s.verdict key args = .error e → e.isResourceLimit = false
 
+/-- A sequence of v:pk guards followed by a final pk. Each and_v compiles
+its guard to the fused CHECKSIGVERIFY form. -/
+def keyConjunction : List PubKey → PubKey → CoreFragment
+  | [], last => .c (.pk_k last)
+  | k :: ks, last => .and_v (.v (.c (.pk_k k))) (keyConjunction ks last)
+
 inductive Scope where
-  | whole | pk | pkh | multi
+  | whole | pk | pkh | multi | conjunction
   deriving DecidableEq, Repr
 
 def Scope.includes : Scope → CoreFragment → Prop
@@ -111,6 +117,7 @@ def Scope.includes : Scope → CoreFragment → Prop
   | .pk, root => ∃ k, root = .c (.pk_k k)
   | .pkh, root => ∃ k, root = .c (.pk_h k)
   | .multi, root => ∃ k keys, root = .multi k keys
+  | .conjunction, root => ∃ keys last, root = keyConjunction keys last
 
 def Obligation (scope : Scope) (target : Target) (property : Property) : Prop :=
   ∀ root, scope.includes root → ∀ (s : Spend target root), Run s → ∀ key, Claim s key property
