@@ -29,7 +29,7 @@ jobs:
           key: project-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ github.sha }}
           restore-keys: project-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-
       - name: Fetch proof dependency cache
-        run: lake exe cache get Mathlib.Data.Nat.Prime.Defs
+        run: lake exe cache get Mathlib.Algebra.Field.ZMod Mathlib.AlgebraicGeometry.EllipticCurve.Affine.Point
       - name: Build with warnings as errors
         run: lake build --wfail
       - name: Check runtime import closure
