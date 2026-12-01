@@ -8,7 +8,7 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Extraction Taps
 private abbrev childEval {t root} (s : Spend t root) (code : Script) (input alt : Stack) :=
   evaluate (s.oracles .base s.compiled.bytes) code input alt s.flags.script s.context
 
-private abbrev checkedSlot {t root} (s : Spend t root) (other : Witness) (f : CoreFragment) :=
+abbrev CheckedSlot {t root} (s : Spend t root) (other : Witness) (f : CoreFragment) :=
   ∃ sig ∈ other, ∃ key ∈ f.keys, checkSigWithEncoding (s.oracles .base s.compiled.bytes).checkSig
     (s.oracles .base s.compiled.bytes).checkSchnorrSig s.flags.script s.context sig key.bytes = .ok true
 
@@ -17,7 +17,7 @@ check whenever the generator requires a signature on the true row. -/
 structure CompetingRow {t root} (s : Spend t root) (other : Witness) (f : CoreFragment)
     (bit : Bool) (wire : Witness) : Prop where
   generated : generatedRow s.env f bit = some wire
-  checked : bit = true → (satisfactionCandidates f s.env).unsignedSat = false → checkedSlot s other f
+  checked : bit = true → (satisfactionCandidates f s.env).unsignedSat = false → CheckedSlot s other f
 
 /-- Invert either result of a B child on an arbitrary competitor suffix. -/
 def ObservesB {t root} (s : Spend t root) (other : Witness) (f : CoreFragment) : Prop :=
@@ -71,7 +71,7 @@ private theorem ObservedRows.choices {t root other fs bits blocks} {s : Spend t 
 private theorem ObservedRows.checkedAt {t root other fs bits blocks} {s : Spend t root}
     (rows : ObservedRows s other fs bits blocks) (i : Nat) (child : CoreFragment)
     (atChild : fs[i]? = some child) (bit : bits[i]? = some true)
-    (signed : (satisfactionCandidates child s.env).unsignedSat = false) : checkedSlot s other child := by
+    (signed : (satisfactionCandidates child s.env).unsignedSat = false) : CheckedSlot s other child := by
   induction rows generalizing i with
   | nil => simp at atChild
   | cons row _ ih =>
@@ -264,7 +264,7 @@ inductive SignatureLeaf : CoreFragment → Prop where
   | pkh (key) : SignatureLeaf (.c (.pk_h key))
   | multi (k keys) : SignatureLeaf (.multi k keys)
 
-private theorem SignatureLeaf.observes {t root args other f} {s : Spend t root} (leaf : SignatureLeaf f)
+theorem SignatureLeaf.observes {t root args other f} {s : Spend t root} (leaf : SignatureLeaf f)
     (run : Run s) (gen : satisfyFinal root s.env = some args) (reuse : Reuse s args other)
     (policy : StandardCanonical s other) (mat : CompetingMaterial s other)
     (path : FragmentPath f root) (allowed : fragmentAllowed f = true) : ObservesB s other f := by
