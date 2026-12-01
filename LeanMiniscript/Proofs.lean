@@ -71,6 +71,7 @@ import LeanMiniscript.Extraction.IndependentBoundaryProofs
 import LeanMiniscript.Extraction.WitnessMaterialProofs
 import LeanMiniscript.Psbt.LegacyScriptSigProofs
 import LeanMiniscript.Miniscript.LegacyContextProofs
+import LeanMiniscript.Extraction.LegacyProfileComparisonProofs
 import LeanMiniscript.Extraction.LegacySpendObligationProofs
 import LeanMiniscript.Extraction.LegacyKeyHashObligationProofs
 import LeanMiniscript.Extraction.LegacyBareProfileProofs

@@ -857,10 +857,51 @@ both keys on the original bytes.
 [Legacy run](../LeanMiniscript/Extraction/LegacySpendObligations.lean),
 [multisig execution](../LeanMiniscript/Extraction/LegacyMultiObligationProofs.lean).
 
-## Next proof steps
+### Legacy size and sanity at rust-miniscript adf262b
 
-1. **Upstream legacy profile (rank 9).** Compare the pinned maximum
-   satisfaction size estimator and sanity checks with the Lean entry points.
+Both `Legacy` and `BareCtx` read the satisfaction's `max_script_sig_size`.
+The estimator assumes a 73-byte ECDSA signature push, including the push
+opcode and sighash byte. The following counts compare argument bytes at
+that allowance. For a P2SH descriptor the redeem-script push is additional.
+[Fragment size API](https://github.com/rust-bitcoin/rust-miniscript/blob/adf262b349c2837d6e3368c3e057568710c442c8/src/miniscript/mod.rs#L592-L607),
+[per-fragment estimates](https://github.com/rust-bitcoin/rust-miniscript/blob/adf262b349c2837d6e3368c3e057568710c442c8/src/miniscript/types/extra_props.rs#L201-L299),
+[P2SH descriptor](https://github.com/rust-bitcoin/rust-miniscript/blob/adf262b349c2837d6e3368c3e057568710c442c8/src/descriptor/sh.rs#L179-L191).
+
+| CHECKSIG on explicit PKH | Rust estimate | Lean `serializeArguments` with a 72-byte signature |
+| --- | ---: | ---: |
+| 33-byte compressed key | 107 | 107 |
+| 65-byte uncompressed key | 138 | 139 |
+
+For the uncompressed key the pinned PKH formula charges 65 bytes. The
+actual key push needs 66. The Lean equalities quantify over byte arrays
+of the given sizes. They establish the wire accounting without assuming
+that a particular transaction admits a signature of that length. In the
+Rust Legacy local-policy check the 1,650-byte cap applies to the estimated
+fragment satisfaction. Lean's `StandardCanonical.scriptSigSize` checks
+the actual serialized arguments and includes the redeem-script push for
+P2SH. Estimates and actual scriptSig lengths therefore cannot be equated
+across the profile.
+[Wire-size theorems](../LeanMiniscript/Extraction/LegacyProfileComparisonProofs.lean),
+[Legacy policy](https://github.com/rust-bitcoin/rust-miniscript/blob/adf262b349c2837d6e3368c3e057568710c442c8/src/miniscript/context.rs#L436-L471).
+
+| Check | Pinned upstream | Lean legacy entry point |
+| --- | --- | --- |
+| BASE language and limits | Context parameters admit compressed and uncompressed SEC keys, exclude d:, or_i and multi_a, and set limits of 201 operations and 520 P2SH or 10,000 bare script bytes. | `compile?` checks resolved SEC keys, B typing, constructor restrictions, the computed satisfaction op count and serialized script size. |
+| Bare relay template | The top-level check admits PK, PKH and multisig with at most three keys, including raw PKH and sorted multisig forms. | `compileStandardBare?` exposes PK, explicit PKH and ordered multisig in this fragment representation. |
+| Signatures and duplicate keys | `validate(Ctx::SANE)` requires nonmalleability, a signature on every satisfaction and no repeated keys. | `Run` requires the signed and nonmalleable modifiers and duplicate-free keys. The kernel proves that `compile?` alone accepts the sigless constant 1 in both targets. |
+| Timelocks, depth and key derivation | SANE rejects an unspendable mixed-timelock path, trees deeper than 402 and inconsistent multipath key lengths. | The legacy compiler and run have no equivalent mixed-timelock or depth predicate. The fragment already contains resolved keys. Actual timelocks are checked at the input. |
+| Availability | The pinned SANE parameter permits unsatisfiable scripts. The separate local consensus check rejects missing satisfaction data. | `compile?` requires a satisfaction op-count estimate. Provider availability is checked for the chosen transaction. |
+
+These entry points share individual checks and give different answers for
+some inputs. The comparison is with the pinned Rust source. The Lean
+theorems cover the byte counts and compilation examples above.
+[Validation parameters](https://github.com/rust-bitcoin/rust-miniscript/blob/adf262b349c2837d6e3368c3e057568710c442c8/src/validation.rs#L73-L155),
+[validation logic](https://github.com/rust-bitcoin/rust-miniscript/blob/adf262b349c2837d6e3368c3e057568710c442c8/src/miniscript/mod.rs#L350-L499),
+[Legacy context](https://github.com/rust-bitcoin/rust-miniscript/blob/adf262b349c2837d6e3368c3e057568710c442c8/src/miniscript/context.rs#L368-L472),
+[bare context](https://github.com/rust-bitcoin/rust-miniscript/blob/adf262b349c2837d6e3368c3e057568710c442c8/src/miniscript/context.rs#L746-L847),
+[Lean compiler domain](../LeanMiniscript/Miniscript/LegacyContextProofs.lean).
+
+## Next proof steps
 
 The general per-input equality compares two Lean programs. The independent
 boundary judgment assumes Core-admissible flags and composes the GetOp,
