@@ -6,7 +6,7 @@ open Lean
 since the entry points define their own `main` declarations. -/
 run_cmd do
   let roots := #[`LeanMiniscript, `LeanMiniscript.Extraction.BitcoinCoreAuditMain,
-    `LeanMiniscript.Extraction.ScriptCliMain, `LeanMiniscript.PolicyCliMain,
+    `LeanMiniscript.Extraction.CoreDifferentialMain, `LeanMiniscript.Extraction.ScriptCliMain, `LeanMiniscript.PolicyCliMain,
     `LeanMiniscript.PsbtCliMain]
   for root in roots do
     let env ← importModules #[{ module := root }] {}
