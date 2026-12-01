@@ -228,7 +228,8 @@ def InputFields.sighashTypesMatch (input : InputFields) : Bool :=
       input.tapKeySig.all (fun signature => schnorrType signature == expected.toNat) &&
       input.tapScriptSigs.all (fun (_, signature) => schnorrType signature == expected.toNat)
 
-private def serializeArguments (arguments : Witness) : ByteArray :=
+/-- Push each legacy satisfaction argument into scriptSig in wire order. -/
+def serializeArguments (arguments : Witness) : ByteArray :=
   arguments.foldl (fun script argument => script ++ pushData argument) ByteArray.empty
 
 /-- Descriptor and transaction data shared by legacy and witness-v0 finalizers. -/

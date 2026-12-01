@@ -304,6 +304,18 @@ and the 32 PSBT CLI cases are executable regression checks.
    can have the same length, so a reusable opening that passes DER needs
    a transaction-specific check. The proofs establish no computational
    hardness bound.
+3. **Legacy scriptSig framing (rank 9, serialization and execution).**
+   `decode_bare` and `decode_redeem` recover the finalizer's ordered
+   argument pushes, with the redeem script last for P2SH. Each push is
+   read at its exact GetOp boundary and contributes zero counted operations.
+   `execute_scriptSig` gives the complete BASE scriptSig verdict for any
+   flags and payloads below 65,536 bytes. The PSBT encoder uses PUSHDATA2
+   for lengths above 255. Execution checks the script's 10,000-byte limit,
+   then each element's 520-byte limit, MINIMALDATA and stack depth in
+   order. Successful pushes produce the reversed argument stack.
+   `oversized_redeem` proves the first error when an oversized P2SH redeem
+   push is reached. Bare scriptPubKey execution has no redeem push.
+   [Legacy framing and execution](../LeanMiniscript/Psbt/LegacyScriptSigProofs.lean).
 
 ## Next proof steps
 
@@ -319,8 +331,10 @@ and the 32 PSBT CLI cases are executable regression checks.
 2. **Legacy/bare and P2SH Miniscript (rank 9, large).** BIP379 explicitly
    excludes both contexts. A project extension needs a reference for
    fragment and top-level rules, scriptSig canonicality, signature and
-   hash-material assumptions, and consensus versus policy limits. Its
-   four obligations per context remain open.
+   hash-material assumptions, and consensus versus policy limits. The
+   scriptSig stage is proved above. Compiler contexts, redeem-script and
+   bare-output execution for generated fragments, and the four obligations
+   per context remain open.
    [BIP379 scope](https://bips.dev/379/#specification).
 
 **Outside per-input VerifyScript (rank 10).** Transaction and block sigop
