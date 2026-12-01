@@ -474,6 +474,18 @@ the argument vector from successful clean redeem-script execution.
 [Key choice proofs](../LeanMiniscript/Extraction/LegacyKeyChoiceProofs.lean),
 [canonical recovery](../LeanMiniscript/Extraction/LegacyCanonicalRecoveryProofs.lean).
 
+Under STRICTENC and CONST_SCRIPTCODE, a successful competitor CHECKSIG
+on the fixed BASE script identifies the environment's selected signature
+for that key. NULLFAIL identifies an empty failed slot.
+`competing_multisig_frame` recovers the matched sublist of keys and
+their signature lookups for a successful CHECKMULTISIG match on the
+parent scriptCode. These results apply to arguments of any competing
+witness that satisfies the disclosure assumptions. The inversion of
+composite redeem scripts still needs to locate these slots within the
+competitor's input.
+[Signature-slot recovery](../LeanMiniscript/Extraction/LegacySignatureRecoveryProofs.lean),
+[multisig matches](../LeanMiniscript/Extraction/LegacyMultiObligationProofs.lean).
+
 For `andor`, `or_c` and `or_d`, the BASE segment proofs route a guard
 result through the actual NOTIF, IFDUP, ELSE and ENDIF instructions. Both
 arms of `andor` have exact operation counts. A skipped compiled child
