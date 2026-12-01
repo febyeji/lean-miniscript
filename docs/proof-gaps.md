@@ -344,7 +344,7 @@ These differences matter when comparing accepted inputs with Rust.
 
 | Outside BIP379, rust-miniscript adf262b | Bare | P2SH |
 | --- | ---: | ---: |
-| All checked fragment families | 0/4 | 0/4 |
+| All checked fragment families | 1/4 | 0/4 |
 | Pay-to-public-key, `c:pk_k`, compressed and uncompressed SEC | 4/4 | 4/4 |
 | Pay-to-public-key-hash, `c:pk_h`, compressed and uncompressed SEC | 4/4 | 4/4 |
 | `multi(k, keys)`, 1 ≤ k ≤ key count ≤ 20 | 4/4 | 4/4 |
@@ -394,6 +394,24 @@ Consensus satisfaction and dissatisfaction also cover the lax DER checker.
 [Multisig execution](../LeanMiniscript/Extraction/LegacyMultiSpendProofs.lean),
 [obligations](../LeanMiniscript/Extraction/LegacyMultiObligationProofs.lean).
 
+For the checked legacy compiler, raw satisfaction candidates exist exactly
+when the fragment is structurally satisfiable with the supplied keys,
+preimages and timelocks. Every `d`-typed fragment has a raw dissatisfaction.
+The proofs include the children of threshold lists. Either usable generated
+projection meets its structural argument-count bound. All compiled pushes are
+at most 65 bytes, so the raw BASE executor agrees with the source instruction
+loop on every initial stack, including scriptCode deletion and first errors.
+These facts apply to every admitted composition. A raw candidate may have
+DONTUSE status. Candidate existence and byte/loop agreement each fall short
+of an on-chain verdict for a generated witness.
+[Whole-fragment proofs](../LeanMiniscript/Extraction/LegacyCompiledFragmentProofs.lean).
+
+All four spend claims hold across the standard bare template compiler.
+The whole bare uniqueness obligation already requires the standard template
+through the competitor policy, so that theorem also counts for the consensus
+compiler. The other three bare obligations quantify over its wider domain.
+[Standard bare proofs](../LeanMiniscript/Extraction/LegacyBareProfileProofs.lean).
+
 ## Next proof steps
 
 1. **Reached transaction primitives (rank 8).** Each ECDSA, Schnorr and
@@ -408,15 +426,16 @@ Consensus satisfaction and dissatisfaction also cover the lax DER checker.
    concrete functions. The original abstract-model theorems remain available.
    [Runtime trace](../LeanMiniscript/Script/ReachedOracleProofs.lean),
    [transaction obligations](../LeanMiniscript/Extraction/CompiledOracleTraceProofs.lean).
-2. **Legacy standard templates (rank 9, proved per family).** PK, PKH and
-   multisig cover every represented standard bare template. Compose their
-   standard canonical uniqueness results over the complete bare profile.
-   [BIP379 scope](https://bips.dev/379/#specification).
+2. **Generated BASE execution (rank 9, large).** Establish the relation
+   between each typed child’s generated arguments and its execution frame
+   for both BASE satisfaction and dissatisfaction. Thread the complete
+   redeem script through nested CHECKSIG and CHECKMULTISIG, including
+   optimized VERIFY opcodes. PK, PKH and multisig have complete proofs.
 3. **Whole legacy profiles (rank 9, large).** Extend the BASE execution
    proof through P2SH combinators and consensus-valid bare compositions.
    Resolve ordinary script classification, check both dynamic opcode paths,
-   and account for multisig scriptCode deletion and minimal push encodings
-   in the generator. Prove the eight whole-profile obligations above.
+   and derive the missing three bare and four P2SH obligations from
+   generated execution, witness recovery and resource path bounds.
    Upstream maximum satisfaction-size and sanity acceptance remain separate
    comparisons.
 
