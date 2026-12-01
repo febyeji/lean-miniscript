@@ -453,11 +453,16 @@ and preserves both candidate rows of an already valid run.
    specification. The runtime trace follows actual control flow, signature
    parsing, ordered multisig checks and first errors. For native P2WSH and
    Tapscript the four compiled obligations now admit an interpretation of
-   the opaque symbols on that witness's trace. The finite witness-disclosure
-   checks still need agreement on the material they inspect. Neither
-   interpretation follows from signature unforgeability or collision
-   resistance. Removing it requires generating witnesses against the same
-   concrete functions. The original abstract-model theorems remain available.
+   the opaque symbols on that witness's trace. Compilation needs the
+   HASH160 width at the fragment's PKH leaves. Concrete serialization gives
+   the same bytes when those specific key hashes agree. With no PKH leaf
+   the compilation check is unconditional. The soundness and encoding of
+   the native generator's environment and the material inspected by
+   disclosure checks still need their model interpretations. Transporting
+   the generator proofs to the transaction primitives would discharge the
+   remaining interpretation. Signature reuse, key binding, preimage secrecy
+   and second-preimage resistance concern third-party knowledge.
+   [Compiler input proofs](../LeanMiniscript/Extraction/CompilerKeyHashProofs.lean),
    [Runtime trace](../LeanMiniscript/Script/ReachedOracleProofs.lean),
    [transaction obligations](../LeanMiniscript/Extraction/CompiledOracleTraceProofs.lean).
 2. **Generated BASE execution (rank 9, large).** Establish the relation
@@ -469,13 +474,22 @@ and preserves both candidate rows of an already valid run.
 3. **Whole legacy profiles (rank 9, large).** Extend the BASE execution
    proof through P2SH combinators and consensus-valid bare compositions.
    Check both dynamic opcode paths and derive the missing three bare and
-   four P2SH obligations from
-   generated execution, witness recovery and resource path bounds.
+   four P2SH obligations from generated execution, witness recovery and
+   resource path bounds.
    The current run also requires zero signature deletions for the empty
    vector and every supplied signature. In particular an OP_0 at an opcode
    boundary can rule out such a run even when CONST_SCRIPTCODE is off.
    Upstream maximum satisfaction-size and sanity acceptance remain separate
    comparisons.
+
+The general per-input equality compares two Lean programs. The independent
+boundary judgment assumes Core-admissible flags and composes the GetOp,
+script execution, control-block and key-path interfaces. Translation of
+the pinned C++ program itself and the provenance of supplied prevouts are
+separate trust boundaries. OP_SHA1 calls the same pure function on both sides.
+Its vectors exercise that function, and an independent SHA-1 compression
+and digest proof would strengthen this primitive beyond raw/typed agreement.
+[SHA-1 implementation](../LeanMiniscript/Bitcoin/SHA1.lean).
 
 **Outside per-input VerifyScript (rank 10).** Transaction and block sigop
 cost aggregates scriptPubKey, redeem-script and witness-program counts

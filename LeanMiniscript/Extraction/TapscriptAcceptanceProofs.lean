@@ -1,5 +1,5 @@
 import LeanMiniscript.Extraction.BitcoinCoreTaprootProofs
-import LeanMiniscript.Extraction.MiniscriptCompilation
+import LeanMiniscript.Extraction.CompilerKeyHashProofs
 import LeanMiniscript.Miniscript.CompilePushBoundsProofs
 
 /-!
@@ -148,8 +148,7 @@ theorem tapscript_bounded_accepts_of_coreVerifyScript
     agreement⟩ := run
   change (oracles .tapscript bytes).RefinesModel at agreement
   obtain ⟨size, _⟩ := taprootCommitment_not_annex committed
-  have small := compile_pushSize_le (fun data => by rw [hashes data]; decide)
-    sane.checked.wellFormed
+  have small := compiled_pushes_on_keyHashes hashes sane.checked.wellFormed
   have encoded : CoreTapscriptEncoding bytes 0 (compile sane.checked.fragment) :=
     CoreTapscriptEncoding.of_serializeScript _ bytes
       (fun element member => by have := small element member; omega) serializedScript

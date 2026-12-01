@@ -35,7 +35,7 @@ theorem compiled_verdict {sc : ScriptContext} (sane : SaneFragment sc) (tx : Tra
     coreVerifyScript f ctx (transactionSignatureOracle tx i amount) key ByteArray.empty pub (args ++ suffix) =
       coreVerifyScript f ctx modelFamily key ByteArray.empty pub (args ++ suffix) := by
   obtain ⟨ser, hashes⟩ := serialized
-  have small := compile_pushSize_le (fun data => by rw [hashes data]; decide) sane.checked.wellFormed
+  have small := compiled_pushes_on_keyHashes hashes sane.checked.wellFormed
   have enc := CoreTapscriptEncoding.of_serializeScript _ bytes
     (fun el mem => by have := small el mem; omega) ser
   cases sc with

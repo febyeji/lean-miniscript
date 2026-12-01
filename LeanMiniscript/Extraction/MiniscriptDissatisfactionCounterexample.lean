@@ -79,7 +79,8 @@ def HistoricalP2WSHDissatisfaction : Prop :=
     (suffix : List ByteArray) (env : SatEnv) (flags : CoreVerificationFlags)
     (ctx : TxContext) (oracles : SignatureVersion → ByteArray → CryptoOracle)
     (keyPath : CoreKeyPathChecker) (arguments : Witness),
-    CompiledScriptBytes sane.checked.fragment bytes →
+    (serializeScript (compile sane.checked.fragment) = .ok bytes ∧
+      ∀ data, (LeanMiniscript.Script.hash160 data).size = 20) →
     CompiledScriptSpend .p2wsh bytes scriptPubKey suffix →
     CompiledScriptRun .p2wsh env flags ctx oracles bytes →
     ValidDissatisfiableMiniscript .p2wsh sane.checked.fragment →

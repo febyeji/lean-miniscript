@@ -124,11 +124,8 @@ theorem run (refines : oracle.RefinesModel) :
   rw [same]
   rfl
 
-private theorem serialized (refines : oracle.RefinesModel) :
-    CompiledScriptBytes sane.checked.fragment script := by
-  refine ⟨rfl, fun data => ?_⟩
-  rw [← refines.2.2.2.1]
-  exact concreteKeyHash_size (.ofBytes data)
+private theorem serialized : CompiledScriptBytes sane.checked.fragment script :=
+  ⟨rfl, fun _ h => nomatch h⟩
 
 private theorem spend : CompiledScriptSpend .p2wsh script output [script] := by
   refine ⟨rfl, rfl, ?_⟩
@@ -155,7 +152,7 @@ theorem accepted (refines : oracle.RefinesModel) (keyPath : CoreKeyPathChecker) 
     coreVerifyScript flags context (fun _ _ => oracle) keyPath ByteArray.empty output
       [signature, opening, script] = .ok () :=
   guardedKey_accepted_separated sane (lock := lock) (key := key) rfl keyPath
-    (serialized refines) spend (run refines) rfl rfl (by decide) (by decide) (images refines)
+    serialized spend (run refines) rfl rfl (by decide) (by decide) (images refines)
 
 private def fixture := coreFixtureTransaction ByteArray.empty output 100000
 

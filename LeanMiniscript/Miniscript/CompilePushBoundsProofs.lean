@@ -126,6 +126,11 @@ private theorem Bip379ThreshTailCompilation.smallPushes
   | cons first rest => simpa using And.intro (first.smallPushes hashes valid.1) (rest.smallPushes hashes valid.2)
 end
 
+theorem compileWithKeyHash_pushSize_le (keyHash : PubKey → Hash160) {ctx : ScriptContext} {f : CoreFragment}
+    (width : ∀ k, (keyHash k).size ≤ 33) (valid : f.WellFormed ctx) :
+    ∀ e ∈ compileWithKeyHash keyHash f, e.pushSize ≤ 33 :=
+  (compileWithKeyHash_conforms keyHash f).smallPushes width valid
+
 /-- Concrete compilation of a well-formed Miniscript only pushes keys, hashes
 and bounded numbers, each at most 33 bytes in either supported context. -/
 theorem compileConcrete_pushSize_le {ctx : ScriptContext} {fragment : CoreFragment}
