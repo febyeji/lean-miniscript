@@ -1,4 +1,4 @@
-import LeanMiniscript.Extraction.LegacyConjunctionProofs
+import LeanMiniscript.Extraction.LegacyExecutionFrameProofs
 
 namespace LeanMiniscript.Miniscript.Legacy
 
@@ -44,11 +44,9 @@ private theorem splitRows {l r env w} (either sat : Bool)
         exact ⟨false,true,u,v,x,y,rfl,rfl⟩
     · exact (overcomplete h).elim
 
-private abbrev cost (f : CoreFragment) := nonPushOpCount (compileConcrete f)
-
 private theorem combineCost (either : Bool) (l r : CoreFragment) :
-    cost (combineFragment either l r) = cost l + cost r + 3 := by
-  cases either <;> simp [cost, combineFragment, compileConcrete, compileWithKeyHash, nonPushOpCount_eq_map_sum,
+    staticOpCount (combineFragment either l r) = staticOpCount l + staticOpCount r + 3 := by
+  cases either <;> simp [staticOpCount, combineFragment, compileConcrete, compileWithKeyHash, nonPushOpCount_eq_map_sum,
     isNonPushElement] <;> omega
 
 private abbrev frame (st : RuntimeState) (stack alt : Stack) (op : Nat) : RuntimeState :=
@@ -57,13 +55,13 @@ private abbrev frame (st : RuntimeState) (stack alt : Stack) (op : Nat) : Runtim
 private abbrev segment {t f} (s : Spend t f) :=
   runSegment ⟨s.oracles .base, s.compiled.bytes⟩ s.flags.script s.context
 
-private theorem pkFrame {t root} (s : Spend t root) (run : Run s) (k : PubKey)
+theorem BaseFrame.pk {t root} (s : Spend t root) (run : Run s) (k : PubKey)
     (km : k ∈ root.keys) (valid : KeyEncoding.validatePublicKey k.bytes = true)
     (sig : ByteArray) (v : Bool) (sel : if v then s.env.signatureFor k = some sig else sig = falseElement)
-    (st : RuntimeState) (active : st.conditions.all id = true)
-    (room : st.stack.length + st.altStack.length + 2 ≤ 1000) (fits : st.operationCount + 1 ≤ 201) :
-    segment s (compileConcrete (.c (.pk_k k))) {st with stack := sig :: st.stack} =
-      .ok (frame st (boolToElement v :: st.stack) st.altStack (st.operationCount + 1)) := by
+    (verify : Bool) (verified : verify = true → v = true) :
+    BaseFrame s (compileConcrete (if verify then .v (.c (.pk_k k)) else .c (.pk_k k)))
+      [sig] (if verify then [] else [boolToElement v]) 1 2 := by
+  intro st active room fits
   have ck := generated_pk_check s run k km v sig sel
   obtain ⟨code, count, deleted⟩ : ∃ code count,
       coreFindAndDelete s.compiled.bytes (coreSignaturePush sig) = (code, count) := by
@@ -75,17 +73,22 @@ private theorem pkFrame {t root} (s : Spend t root) (run : Run s) (k : PubKey)
   have small := compiled_push_bound (f := .c (.pk_k k)) valid (.pushData k.bytes) (by
     simp [compileConcrete, compileWithKeyHash])
   change k.bytes.size ≤ 65 at small
-  change runSegment _ _ _ [.pushData k.bytes, .op .OP_CHECKSIG] _ = _
   have ctx : {s.context with sigVersion := .base, taproot := none} = s.context := rfl
   rw [ctx] at ck
   simp only [Bool.and_eq_true, decide_eq_true_eq] at guard
-  simp +decide [runSegment, runtimeStep, chargeOperations, chargedOperationCount, opcodeKeyCount,
+  cases verify
+  all_goals first | change runSegment _ _ _ [.pushData k.bytes, .op .OP_CHECKSIG] _ = _
+                  | change runSegment _ _ _ [.pushData k.bytes, .op .OP_CHECKSIGVERIFY] _ = _
+  all_goals try have value := verified rfl
+  all_goals simp_all +decide only [↓reduceIte, List.nil_append, List.cons_append]
+  all_goals simp +decide [runSegment, runtimeStep, chargeOperations, chargedOperationCount, opcodeKeyCount,
     ScriptCodeOracles.forStep, instructionSignatures, removeSignatures, deleted, runtimeInstruction,
     executeRuntimeElement, ScriptElement.pushSize, ScriptElement.underTimelockFlags, prepareValidationWeight,
     evaluate, checkRuntimeStack, show s.context.sigVersion = .base from rfl,
     maxOpsPerScript, maxStackSize, maxScriptElementSize, active, Nat.not_lt.mpr fits,
     show ¬520 < k.bytes.size by omega, show ¬1000 < st.stack.length + 1 + 1 + st.altStack.length by omega,
-    show ¬1000 < st.stack.length + 1 + st.altStack.length by omega, guard, ck, frame,
+    show ¬1000 < st.stack.length + 1 + st.altStack.length by omega, guard, ck,
+    show ¬1000 < st.stack.length + st.altStack.length by omega,
     bind, Except.bind, Except.map, pure, Except.pure]
 
 private theorem toAlt {t f} (s : Spend t f) (st : RuntimeState) (b : ByteArray)
@@ -130,10 +133,10 @@ private theorem binary {t f} (s : Spend t f) (st : RuntimeState) (either a b : B
     cases a <;> cases b <;> rfl
 
 private def Executes {t root} (s : Spend t root) (f : CoreFragment) (w : Witness) (v : Bool) : Prop :=
-  w.length ≤ cost f ∧ ∀ st : RuntimeState, st.conditions.all id = true →
-    st.stack.length + st.altStack.length + 2 * cost f ≤ 1000 → st.operationCount + cost f ≤ 201 →
+  w.length ≤ staticOpCount f ∧ ∀ st : RuntimeState, st.conditions.all id = true →
+    st.stack.length + st.altStack.length + 2 * staticOpCount f ≤ 1000 → st.operationCount + staticOpCount f ≤ 201 →
     segment s (compileConcrete f) {st with stack := w.reverse ++ st.stack} =
-      .ok (frame st (boolToElement v :: st.stack) st.altStack (st.operationCount + cost f))
+      .ok (frame st (boolToElement v :: st.stack) st.altStack (st.operationCount + staticOpCount f))
 
 private theorem combineExec {t root} (s : Spend t root) (either a b : Bool) {l r u v}
     (left : Executes s l u a) (right : Executes s r v b) :
@@ -146,12 +149,12 @@ private theorem combineExec {t root} (s : Spend t root) (either a b : Bool) {l r
   intro st active room fits
   rw [combineCost] at room fits ⊢
   let ls := frame st (v.reverse ++ st.stack) st.altStack st.operationCount
-  let rs := frame st st.stack (boolToElement a :: st.altStack) (st.operationCount + cost l + 1)
+  let rs := frame st st.stack (boolToElement a :: st.altStack) (st.operationCount + staticOpCount l + 1)
   have h₁ := lx ls active (by simp [ls]; omega) (by dsimp [ls, frame]; omega)
-  have h₂ := toAlt s (frame ls ls.stack ls.altStack (st.operationCount + cost l)) (boolToElement a)
+  have h₂ := toAlt s (frame ls ls.stack ls.altStack (st.operationCount + staticOpCount l)) (boolToElement a)
     active (by simp [ls]; omega) (by dsimp [frame]; omega)
   have h₃ := rx rs active (by simp [rs]; omega) (by dsimp [rs, frame]; omega)
-  let lastOp := st.operationCount + cost l + 1 + cost r
+  let lastOp := st.operationCount + staticOpCount l + 1 + staticOpCount r
   have h₄ := fromAlt s (frame st (boolToElement b :: st.stack) st.altStack lastOp) (boolToElement a)
     active (by simp; omega) (by dsimp [frame,lastOp]; omega)
   have h₅ := binary s (frame st st.stack st.altStack (lastOp + 1)) either a b
@@ -185,7 +188,7 @@ private theorem treeExec {t root} (s : Spend t root) (run : Run s) {f : CoreFrag
     constructor
     · exact Nat.le_refl 1
     intro st active room fits
-    exact pkFrame s run k (members _ (by simp [CoreFragment.keys])) allowed sig sat sel st active room fits
+    exact BaseFrame.pk s run k (members _ (by simp [CoreFragment.keys])) allowed sig sat sel false (by simp) st active room fits
   | @andB l r _ _ ihl ihr | @orB l r _ _ ihl ihr =>
     first | obtain ⟨a,b,u,v,lu,rv,result,rfl⟩ := splitRows false sat gen
           | obtain ⟨a,b,u,v,lu,rv,result,rfl⟩ := splitRows true sat gen
@@ -194,6 +197,19 @@ private theorem treeExec {t root} (s : Spend t root) (run : Run s) {f : CoreFrag
     first | apply combineExec s false a b | apply combineExec s true a b
     · exact ihl al (fun k m => members k (by simp [CoreFragment.keys, m])) _ lu
     · exact ihr ar (fun k m => members k (by simp [CoreFragment.keys, m])) _ rv
+
+/-- Compose both generated projections of a Boolean node. Its children
+may themselves contain any programs satisfying the two row contracts. -/
+theorem StaticRows.boolean {t root l r} (s : Spend t root) (either : Bool)
+    (left : StaticRows s l true) (right : StaticRows s r true) :
+    StaticRows s (if either then .or_b l (.a r) else .and_b l (.a r)) true := by
+  intro sat w gen
+  obtain ⟨a, b, u, v, lu, rv, rfl, rfl⟩ := splitRows either sat gen
+  exact combineExec s either a b (left a u lu) (right b v rv)
+
+theorem keyBooleanTree_frame {t root f} (s : Spend t root) (run : Run s) (tree : KeyBooleanTree f)
+    (allowed : fragmentAllowed f = true) (members : ∀ k ∈ f.keys, k ∈ root.keys) :
+    StaticRows s f true := fun sat _ gen => treeExec s run tree allowed members sat gen
 
 /-- The generated sat and dsat of a tree of BOOLAND/BOOLOR key tests have
 their exact BASE verdict with canonical argument pushes. -/
@@ -204,7 +220,7 @@ theorem keyBooleanTree_verdict {t f} (s : Spend t f) (run : Run s) (key : CoreKe
   obtain ⟨_, exec⟩ := treeExec s run tree s.compiled.allowed (fun _ m => m) sat gen
   obtain ⟨_,_,bound⟩ := consensus_satisfaction_op_bound s.compiled
   rw [← nonPushOpCount_compileForResourceAnalysis, ← nonPushOpCount_compileConcrete] at bound
-  have limit : cost f ≤ 201 := by unfold cost; omega
+  have limit : staticOpCount f ≤ 201 := by unfold staticOpCount; omega
   let start : RuntimeState := {stack := [], altStack := [], weight := 0}
   have result := exec start rfl (by dsimp [start]; omega) (by dsimp [start]; omega)
   rw [compiled_segment_verdict s key args fr run.p2sh, ← TransactionOracleTrace.family_eq_spec]

@@ -483,6 +483,18 @@ node charges three operations beyond the two child costs. The compiler's
 recovery for general P2SH Boolean trees remains open.
 [Boolean tree execution](../LeanMiniscript/Extraction/LegacyBooleanProofs.lean).
 
+`keyBranchProgram_claims` covers both generated verdicts and resource
+limits for mixed trees of PK and verified PK. An `and_v`, `andor`,
+`or_c` or `or_d` may contain the other branch forms recursively, as may
+`and_b(X,a:Y)` and `or_b(X,a:Y)`. The compiler's 201-op limit bounds
+the peak of both stacks for every generated row in this grammar. The BASE
+frame rules also accept child-specific opcode charges and stack peaks.
+In a conditional, the selected child contributes its actual charge and the
+skipped child contributes its static count. The legacy profile excludes
+`or_i` in both targets.
+[Generated branch proofs](../LeanMiniscript/Extraction/LegacyGeneratedBranchProofs.lean),
+[BASE frames](../LeanMiniscript/Extraction/LegacyExecutionFrameProofs.lean).
+
 ## Native generator model assumptions
 
 For a fixed native input, run `GeneratorEnvironment.materialOK` with the
@@ -530,9 +542,10 @@ the slot and role checks used by `transaction_unique`.
    for both BASE satisfaction and dissatisfaction. Thread the complete
    redeem script through nested CHECKSIG and CHECKMULTISIG, including
    optimized VERIFY opcodes. PK, PKH, multisig, verified-key conjunctions
-   and key thresholds have all four proofs for both targets. Boolean key
-   trees have generated execution on both targets. The conditional segment
-   rules above still need generated child execution for arbitrary branches.
+   and key thresholds have all four proofs for both targets. Mixed key
+   branch programs have generated execution on both targets. Generalizing
+   to arbitrary children requires frames for all leaves and wrappers,
+   including non-unit B results and dynamic multisig charges.
 3. **Whole legacy profiles (rank 9, large).** Extend the BASE execution
    proof through P2SH combinators and consensus-valid bare compositions.
    Check both dynamic opcode paths and derive the missing three bare and
