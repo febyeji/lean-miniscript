@@ -149,19 +149,43 @@ private theorem alt_verify {body : Script} (balanced : BalancedControlFlow body)
   obtain ⟨eq, transfer⟩ := alt_append balanced safe verifySafe _ _ _ _ _ _ unfused
   exact ⟨eq, fun replacement => Eval.compileVerify_success balanced (transfer replacement)⟩
 
-private theorem alt_atoms {script : Script}
-    (safe : ∀ element ∈ script, AltFreeAtom element) : AltStackIndependent script := by
-  induction script with
-  | nil => exact alt_nil
-  | cons element tail ih =>
-    exact alt_append (.atom (safe element (by simp)).1)
-      (alt_atom (safe element (by simp))) (ih (fun x h => safe x (by simp [h])))
+/-- The compiler brackets every use of the alternate stack. The same syntax
+certificate can be interpreted with the model or with a transaction oracle. -/
+inductive ScopedAltStack : Script → Prop where
+  | nil : ScopedAltStack []
+  | atom {e} : NonConditional e ∧ e ≠ .op .OP_TOALTSTACK ∧ e ≠ .op .OP_FROMALTSTACK → ScopedAltStack [e]
+  | append {x y} : BalancedControlFlow x → ScopedAltStack x → ScopedAltStack y → ScopedAltStack (x ++ y)
+  | single (neg : Bool) {x} : BalancedControlFlow x → ScopedAltStack x →
+      ScopedAltStack ([.op (if neg then .OP_NOTIF else .OP_IF)] ++ x ++ [.op .OP_ENDIF])
+  | branch (neg : Bool) {x y} : BalancedControlFlow x → BalancedControlFlow y → ScopedAltStack x → ScopedAltStack y →
+      ScopedAltStack ([.op (if neg then .OP_NOTIF else .OP_IF)] ++ x ++ [.op .OP_ELSE] ++ y ++ [.op .OP_ENDIF])
+  | save {x} : BalancedControlFlow x → ScopedAltStack x →
+      ScopedAltStack ([.op .OP_TOALTSTACK] ++ x ++ [.op .OP_FROMALTSTACK])
+  | verify {x} : BalancedControlFlow x → ScopedAltStack x → ScopedAltStack (compileVerify x)
 
-private theorem alt_keyPushes (keys : List PubKey) : AltStackIndependent (compileKeyPushes keys) := by
-  induction keys with
+theorem ScopedAltStack.independent {code} (scope : ScopedAltStack code) : AltStackIndependent code := by
+  induction scope with
   | nil => exact alt_nil
+  | atom h => exact alt_atom h
+  | append bal _ _ hx hy => exact alt_append bal hx hy
+  | single v bal _ hx => exact alt_single v bal hx
+  | branch v bx by' _ _ hx hy => exact alt_branch v bx by' hx hy
+  | save bal _ hx => exact alt_scope bal hx
+  | verify bal _ hx => exact alt_verify bal hx
+
+private theorem alt_atoms {script : Script}
+    (safe : ∀ element ∈ script, AltFreeAtom element) : ScopedAltStack script := by
+  induction script with
+  | nil => exact ScopedAltStack.nil
+  | cons element tail ih =>
+    exact ScopedAltStack.append (.atom (safe element (by simp)).1)
+      (ScopedAltStack.atom (safe element (by simp))) (ih (fun x h => safe x (by simp [h])))
+
+private theorem alt_keyPushes (keys : List PubKey) : ScopedAltStack (compileKeyPushes keys) := by
+  induction keys with
+  | nil => exact ScopedAltStack.nil
   | cons key keys ih =>
-    exact alt_append (.atom (by trivial)) (alt_atom (by simp [AltFreeAtom, NonConditional])) ih
+    exact ScopedAltStack.append (.atom (by trivial)) (ScopedAltStack.atom (by simp [NonConditional])) ih
 
 private theorem keyPushes_balanced (keys : List PubKey) : BalancedControlFlow (compileKeyPushes keys) := by
   induction keys with
@@ -169,118 +193,133 @@ private theorem keyPushes_balanced (keys : List PubKey) : BalancedControlFlow (c
   | cons key keys ih => exact .append (.atom (by trivial)) ih
 
 private theorem alt_checkSigAddTail (keys : List PubKey) :
-    AltStackIndependent (compileCheckSigAddTail keys) := by
+    ScopedAltStack (compileCheckSigAddTail keys) := by
   induction keys with
-  | nil => exact alt_nil
+  | nil => exact ScopedAltStack.nil
   | cons key keys ih =>
-    apply alt_append
+    apply ScopedAltStack.append
       (BalancedControlFlow.ofAllNonConditional (by simp [AllNonConditional, NonConditional]))
       (alt_atoms (by simp [AltFreeAtom, NonConditional])) ih
 
-private theorem alt_checkSigAdd (keys : List PubKey) : AltStackIndependent (compileCheckSigAdd keys) := by
+private theorem alt_checkSigAdd (keys : List PubKey) : ScopedAltStack (compileCheckSigAdd keys) := by
   cases keys with
-  | nil => exact alt_atom (by simp [AltFreeAtom, NonConditional])
+  | nil => exact ScopedAltStack.atom (by simp [NonConditional])
   | cons key keys =>
-    exact alt_append
+    exact ScopedAltStack.append
       (BalancedControlFlow.ofAllNonConditional (by simp [AllNonConditional, NonConditional]))
       (alt_atoms (by simp [AltFreeAtom, NonConditional])) (alt_checkSigAddTail keys)
 
 mutual
 
 /-- Every conforming compiler derivation scopes its alternate-stack accesses.
-The property includes successful-execution transfer, beyond preservation alone. -/
-theorem Bip379Compilation.altStackIndependent
+Each alternate-stack scope saves and restores one operand. -/
+theorem Bip379Compilation.scopedAltStack
     {keyHash : PubKey → Hash160} {fragment : CoreFragment} {script : Script}
-    (conforms : Bip379Compilation keyHash fragment script) : AltStackIndependent script := by
+    (conforms : Bip379Compilation keyHash fragment script) : ScopedAltStack script := by
   cases conforms with
   | zero | one | pkK | pkH | older | after | sha256 | hash256 | ripemd160 | hash160 =>
       exact alt_atoms (by simp [AltFreeAtom, NonConditional])
-  | andV x y => exact alt_append x.balancedControlFlow x.altStackIndependent y.altStackIndependent
+  | andV x y => exact ScopedAltStack.append x.balancedControlFlow x.scopedAltStack y.scopedAltStack
   | andB x y =>
-      exact alt_append (.append x.balancedControlFlow y.balancedControlFlow)
-        (alt_append x.balancedControlFlow x.altStackIndependent y.altStackIndependent)
-        (alt_atom (by simp [AltFreeAtom, NonConditional]))
+      exact ScopedAltStack.append (.append x.balancedControlFlow y.balancedControlFlow)
+        (ScopedAltStack.append x.balancedControlFlow x.scopedAltStack y.scopedAltStack)
+        (ScopedAltStack.atom (by simp [NonConditional]))
   | orB x y =>
-      exact alt_append (.append x.balancedControlFlow y.balancedControlFlow)
-        (alt_append x.balancedControlFlow x.altStackIndependent y.altStackIndependent)
-        (alt_atom (by simp [AltFreeAtom, NonConditional]))
+      exact ScopedAltStack.append (.append x.balancedControlFlow y.balancedControlFlow)
+        (ScopedAltStack.append x.balancedControlFlow x.scopedAltStack y.scopedAltStack)
+        (ScopedAltStack.atom (by simp [NonConditional]))
   | orC x y =>
-      simpa [branchOpcode, List.append_assoc] using alt_append x.balancedControlFlow
-        x.altStackIndependent (alt_single true y.balancedControlFlow y.altStackIndependent)
+      simpa [branchOpcode, List.append_assoc] using ScopedAltStack.append x.balancedControlFlow
+        x.scopedAltStack (ScopedAltStack.single true y.balancedControlFlow y.scopedAltStack)
   | orD x y =>
-      have prefixSafe : AltStackIndependent [.op .OP_IFDUP] :=
-        alt_atom (by simp [AltFreeAtom, NonConditional])
-      simpa [branchOpcode, List.append_assoc] using alt_append x.balancedControlFlow
-        x.altStackIndependent (alt_append (.atom (by trivial)) prefixSafe
-          (alt_single true y.balancedControlFlow y.altStackIndependent))
+      have prefixSafe : ScopedAltStack [.op .OP_IFDUP] :=
+        ScopedAltStack.atom (by simp [NonConditional])
+      simpa [branchOpcode, List.append_assoc] using ScopedAltStack.append x.balancedControlFlow
+        x.scopedAltStack (ScopedAltStack.append (.atom (by trivial)) prefixSafe
+          (ScopedAltStack.single true y.balancedControlFlow y.scopedAltStack))
   | orI x y =>
-      exact alt_branch false x.balancedControlFlow y.balancedControlFlow
-        x.altStackIndependent y.altStackIndependent
+      exact ScopedAltStack.branch false x.balancedControlFlow y.balancedControlFlow
+        x.scopedAltStack y.scopedAltStack
   | andor x y z =>
-      simpa [branchOpcode, List.append_assoc] using alt_append x.balancedControlFlow
-        x.altStackIndependent (alt_branch true z.balancedControlFlow y.balancedControlFlow
-          z.altStackIndependent y.altStackIndependent)
-  | a child => exact alt_scope child.balancedControlFlow child.altStackIndependent
+      simpa [branchOpcode, List.append_assoc] using ScopedAltStack.append x.balancedControlFlow
+        x.scopedAltStack (ScopedAltStack.branch true z.balancedControlFlow y.balancedControlFlow
+          z.scopedAltStack y.scopedAltStack)
+  | a child => exact ScopedAltStack.save child.balancedControlFlow child.scopedAltStack
   | s child =>
-      exact alt_append (.atom (by trivial))
-        (alt_atom (by simp [AltFreeAtom, NonConditional])) child.altStackIndependent
+      exact ScopedAltStack.append (.atom (by trivial))
+        (ScopedAltStack.atom (by simp [NonConditional])) child.scopedAltStack
   | c child =>
-      exact alt_append child.balancedControlFlow child.altStackIndependent
-        (alt_atom (by simp [AltFreeAtom, NonConditional]))
+      exact ScopedAltStack.append child.balancedControlFlow child.scopedAltStack
+        (ScopedAltStack.atom (by simp [NonConditional]))
   | v child verified =>
       rw [verified.eq_compileVerify]
-      exact alt_verify child.balancedControlFlow child.altStackIndependent
+      exact ScopedAltStack.verify child.balancedControlFlow child.scopedAltStack
   | d child =>
-      have prefixSafe : AltStackIndependent [.op .OP_DUP] :=
-        alt_atom (by simp [AltFreeAtom, NonConditional])
-      simpa [branchOpcode, List.append_assoc] using alt_append (.atom (by trivial)) prefixSafe
-        (alt_single false child.balancedControlFlow child.altStackIndependent)
+      have prefixSafe : ScopedAltStack [.op .OP_DUP] :=
+        ScopedAltStack.atom (by simp [NonConditional])
+      simpa [branchOpcode, List.append_assoc] using ScopedAltStack.append (.atom (by trivial)) prefixSafe
+        (ScopedAltStack.single false child.balancedControlFlow child.scopedAltStack)
   | j child =>
-      have prefixSafe : AltStackIndependent [.op .OP_SIZE, .op .OP_0NOTEQUAL] :=
+      have prefixSafe : ScopedAltStack [.op .OP_SIZE, .op .OP_0NOTEQUAL] :=
         alt_atoms (by simp [AltFreeAtom, NonConditional])
-      simpa [branchOpcode, List.append_assoc] using alt_append
+      simpa [branchOpcode, List.append_assoc] using ScopedAltStack.append
         (BalancedControlFlow.ofAllNonConditional (by simp [AllNonConditional, NonConditional])) prefixSafe
-        (alt_single false child.balancedControlFlow child.altStackIndependent)
+        (ScopedAltStack.single false child.balancedControlFlow child.scopedAltStack)
   | n child =>
-      exact alt_append child.balancedControlFlow child.altStackIndependent
-        (alt_atom (by simp [AltFreeAtom, NonConditional]))
+      exact ScopedAltStack.append child.balancedControlFlow child.scopedAltStack
+        (ScopedAltStack.atom (by simp [NonConditional]))
   | thresh children =>
-      exact alt_append children.balancedControlFlow children.altStackIndependent
+      exact ScopedAltStack.append children.balancedControlFlow children.scopedAltStack
         (alt_atoms (by simp [AltFreeAtom, NonConditional]))
   | @multi k keys keyScript keysConform =>
       rw [keysConform.eq_compileKeyPushes]
       have keyBalanced := keyPushes_balanced keys
-      exact alt_append (.append (.atom (by trivial)) keyBalanced)
-        (alt_append (.atom (by trivial))
-          (alt_atom (by simp [AltFreeAtom, NonConditional])) (alt_keyPushes _))
+      exact ScopedAltStack.append (.append (.atom (by trivial)) keyBalanced)
+        (ScopedAltStack.append (.atom (by trivial))
+          (ScopedAltStack.atom (by simp [NonConditional])) (alt_keyPushes _))
         (alt_atoms (by simp [AltFreeAtom, NonConditional]))
   | multiA k keys =>
       rw [keys.eq_compileCheckSigAdd]
-      exact alt_append (compileCheckSigAdd_balancedControlFlow _) (alt_checkSigAdd _)
+      exact ScopedAltStack.append (compileCheckSigAdd_balancedControlFlow _) (alt_checkSigAdd _)
         (alt_atoms (by simp [AltFreeAtom, NonConditional]))
 
 /-- Threshold compilation sequences one first child with its arithmetic tail. -/
-theorem Bip379ThreshCompilation.altStackIndependent
+theorem Bip379ThreshCompilation.scopedAltStack
     {keyHash : PubKey → Hash160} {fragments : List CoreFragment} {script : Script}
-    (conforms : Bip379ThreshCompilation keyHash fragments script) : AltStackIndependent script := by
+    (conforms : Bip379ThreshCompilation keyHash fragments script) : ScopedAltStack script := by
   cases conforms with
-  | nil => exact alt_nil
+  | nil => exact ScopedAltStack.nil
   | cons first tail =>
-      exact alt_append first.balancedControlFlow first.altStackIndependent tail.altStackIndependent
+      exact ScopedAltStack.append first.balancedControlFlow first.scopedAltStack tail.scopedAltStack
 
 /-- Each threshold-tail ADD operates only on the main stack. -/
-theorem Bip379ThreshTailCompilation.altStackIndependent
+theorem Bip379ThreshTailCompilation.scopedAltStack
     {keyHash : PubKey → Hash160} {fragments : List CoreFragment} {script : Script}
-    (conforms : Bip379ThreshTailCompilation keyHash fragments script) : AltStackIndependent script := by
+    (conforms : Bip379ThreshTailCompilation keyHash fragments script) : ScopedAltStack script := by
   cases conforms with
-  | nil => exact alt_nil
+  | nil => exact ScopedAltStack.nil
   | cons first tail =>
-      exact alt_append (.append first.balancedControlFlow (.atom (by trivial)))
-        (alt_append first.balancedControlFlow first.altStackIndependent
-          (alt_atom (by simp [AltFreeAtom, NonConditional])))
-        tail.altStackIndependent
+      exact ScopedAltStack.append (.append first.balancedControlFlow (.atom (by trivial)))
+        (ScopedAltStack.append first.balancedControlFlow first.scopedAltStack
+          (ScopedAltStack.atom (by simp [NonConditional])))
+        tail.scopedAltStack
 
 end
+
+theorem Bip379Compilation.altStackIndependent
+    {keyHash : PubKey → Hash160} {fragment : CoreFragment} {script : Script}
+    (conforms : Bip379Compilation keyHash fragment script) : AltStackIndependent script :=
+  conforms.scopedAltStack.independent
+
+theorem Bip379ThreshCompilation.altStackIndependent
+    {keyHash : PubKey → Hash160} {fragments : List CoreFragment} {script : Script}
+    (conforms : Bip379ThreshCompilation keyHash fragments script) : AltStackIndependent script :=
+  conforms.scopedAltStack.independent
+
+theorem Bip379ThreshTailCompilation.altStackIndependent
+    {keyHash : PubKey → Hash160} {fragments : List CoreFragment} {script : Script}
+    (conforms : Bip379ThreshTailCompilation keyHash fragments script) : AltStackIndependent script :=
+  conforms.scopedAltStack.independent
 
 /-- Alternate-stack independence holds for every raw fragment and key-hash
 resolver, including nested thresholds and optimized VERIFY wrappers. -/
