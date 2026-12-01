@@ -44,6 +44,35 @@ def scriptPathRequest (args : List ByteArray) (script control : ByteArray)
     validationWeight := (serializeWitness (args ++ [script, control] ++ annex.toList)).size + 50,
     tapleafHash := some leafHash }
 
+/-- Script-path dispatch for any executor, including a transaction-specific oracle family. -/
+theorem verifyCoreWitnessProgram_scriptPath_eq
+    (execute : CoreScriptExecutor) (flags : CoreVerificationFlags) (checker : CoreKeyPathChecker)
+    (output script control : ByteArray) (args : List ByteArray) (annex : Option ByteArray)
+    (width : output.size = 32) (taproot : flags.taproot = true) (wire : ScriptPathAnnex control annex) :
+    verifyCoreWitnessProgram execute flags (args ++ [script, control] ++ annex.toList) 1 output false checker =
+      match verifyTaprootControlBlock output script control with
+      | .error .controlSize => .error .taprootWrongControlSize
+      | .error _ => .error .witnessProgramMismatch
+      | .ok c => if c.leafVersion = 0xc0 then
+          executeCoreWitnessScript execute flags
+            (scriptPathRequest args script control annex c.leafHash)
+        else if flags.discourageUpgradableTaprootVersion then .error .discourageUpgradableTaprootVersion
+        else .ok () := by
+  cases annex
+  case' none =>
+    change ¬(0 < control.size ∧ control[0]! = 0x50) at wire
+    simp [verifyCoreWitnessProgram, width, taproot, wire, List.reverse_append, scriptPathRequest,
+      bind, Except.bind, Except.mapError, pure, Except.pure, throw, throwThe, MonadExceptOf.throw]
+  case' some a =>
+    obtain ⟨positive, tag⟩ := wire
+    rw [getElem!_pos a 0 positive] at tag
+    simp [verifyCoreWitnessProgram, width, taproot, positive, tag, List.reverse_append, scriptPathRequest,
+      bind, Except.bind, Except.mapError, pure, Except.pure, throw, throwThe, MonadExceptOf.throw]
+  all_goals
+    cases verifyTaprootControlBlock output script control with
+    | error e => cases e <;> rfl
+    | ok c => by_cases leaf : c.leafVersion = 0xc0 <;> simp [leaf]
+
 /-- Native script-path dispatch after witness activation. Control failures
 precede all leaf handling. Future authenticated leaves consult the upgrade
 flag, and only a 0xc0 leaf runs ExecuteWitnessScript. -/
@@ -66,20 +95,7 @@ theorem verifyNativeTaprootTransaction_scriptPath_eq
         else if flags.discourageUpgradableTaprootVersion then .error .discourageUpgradableTaprootVersion
         else .ok () := by
   rw [verifyNativeTaprootTransaction_eq_witness width truth enabled context]
-  cases annex
-  case' none =>
-    change ¬(0 < control.size ∧ control[0]! = 0x50) at wire
-    simp [verifyCoreWitnessProgram, width, taproot, wire, List.reverse_append, scriptPathRequest,
-      bind, Except.bind, Except.mapError, pure, Except.pure, throw, throwThe, MonadExceptOf.throw]
-  case' some a =>
-    obtain ⟨positive, tag⟩ := wire
-    rw [getElem!_pos a 0 positive] at tag
-    simp [verifyCoreWitnessProgram, width, taproot, positive, tag, List.reverse_append, scriptPathRequest,
-      bind, Except.bind, Except.mapError, pure, Except.pure, throw, throwThe, MonadExceptOf.throw]
-  all_goals
-    cases verifyTaprootControlBlock output script control with
-    | error e => cases e <;> rfl
-    | ok c => by_cases leaf : c.leafVersion = 0xc0 <;> simp [leaf]
+  exact verifyCoreWitnessProgram_scriptPath_eq _ _ _ _ _ _ _ _ width taproot wire
 
 /-- Execution after the scan reaches the end of the script. Initial stack
 limits precede the script run, which must return a single truthy element. -/

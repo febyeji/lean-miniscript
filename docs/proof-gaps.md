@@ -915,15 +915,36 @@ active opcode's stack result for any nonempty input stack and continuation.
 [opcode theorem](../LeanMiniscript/Extraction/BitcoinCoreExecutionProofs.lean),
 [FIPS 180-4, §§4–6.1](https://doi.org/10.6028/NIST.FIPS.180-4).
 
+## Round 10
+
+For a native Tapscript input, `Spend.uniqueAtLeaf` recovers the generated
+arguments from any accepted third-party witness with the same script bytes,
+leaf version 0xc0 and no annex. The verifier authenticates the competing
+control block against the indexed output key. Its Merkle path and serialized
+length can differ, including when the same leaf occurs twice in a tree.
+Argument recovery uses the round 9 disclosure, material and slot premises.
+
+`competingScriptPath_iff` also covers different leaves and tagged annexes.
+Acceptance requires a valid opening for that script and version. A 0xc0
+leaf runs with the competitor's annex and witness budget. A future version
+follows the upgrade flag. A key-path competitor needs its own successful
+signature check. Adding an annex increases every successfully constructed
+signing preimage by 32 bytes at fixed transaction, path and hash type.
+An output can authorize several leaves, so a claim of whole-witness
+uniqueness would also require restrictions on other authorized paths and
+on alternative openings of the same leaf.
+[Competitor theorems](../LeanMiniscript/Extraction/TaprootCompetitorProofs.lean),
+[BIP341](https://bips.dev/341/), [BIP342](https://bips.dev/342/),
+[BIP379 third-party assumptions](https://bips.dev/379/#malleability).
+
 ## Next proof steps
 
 The general per-input equality compares two Lean programs. The independent
 boundary judgment assumes Core-admissible flags and composes the GetOp,
 script execution, control-block and key-path interfaces. Translation of
 the pinned C++ program itself and the provenance of supplied prevouts are
-separate trust boundaries. Native compiled Tapscript uniqueness fixes the
-annex-free script and control-block suffix. The cryptographic disclosure
-and binding assumptions describe the permitted competing witnesses.
+separate trust boundaries. The cryptographic disclosure and binding
+assumptions describe the permitted competing witnesses at a compiled leaf.
 
 **Outside per-input VerifyScript (rank 10).** Transaction and block sigop
 cost aggregates scriptPubKey, redeem-script and witness-program counts
