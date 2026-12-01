@@ -810,7 +810,12 @@ the slot and role checks used by `transaction_unique`.
 
 1. **Reached transaction primitives (rank 8).** Each ECDSA, Schnorr and
    digest query of the transaction oracle agrees with its mathematical
-   specification. The runtime trace follows actual control flow, signature
+   specification. At a fixed signing scriptCode, `TransactionOracleTrace.eval_iff`
+   and `runtimeEval_iff` characterize every transaction evaluator result by
+   the big-step and source-order runtime relations instantiated with those
+   specifications. Neither statement requires an oracle-agreement premise.
+   [Transaction primitive proofs](../LeanMiniscript/Extraction/TransactionOracleTrace.lean).
+   The runtime trace follows actual control flow, signature
    parsing, ordered multisig checks and first errors. For native P2WSH and
    Tapscript the four compiled obligations now admit an interpretation of
    the opaque symbols on that witness's trace. Compilation needs the

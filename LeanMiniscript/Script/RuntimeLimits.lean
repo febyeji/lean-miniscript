@@ -250,7 +250,7 @@ def evaluateRuntime (oracle : CryptoOracle) : Script → RuntimeState →
 /-- The modeled relation composes source-order steps and final condition checks.
     Its step function uses the abstract crypto oracle, whose active opcode
     behavior is supplied by the existing evaluator/`Eval` refinement theorem. -/
-inductive RuntimeEval : Script → RuntimeState → ScriptFlags → TxContext → WeightedResult → Prop where
+inductive RuntimeEval [PrimitiveModel] : Script → RuntimeState → ScriptFlags → TxContext → WeightedResult → Prop where
   | done (state : RuntimeState) (flags : ScriptFlags) (ctx : TxContext) :
       RuntimeEval [] state flags ctx (finishRuntime state)
   | error {element : ScriptElement} {rest : Script} {state : RuntimeState}

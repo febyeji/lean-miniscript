@@ -449,6 +449,8 @@ decreasing_by
     | omega
     | exact Nat.lt_trans (ConditionalFrame.select_length_lt (by assumption) _) (Nat.lt_succ_self _)
 
+variable [PrimitiveModel]
+
 /-- Successful execution in the source-order model refines the existing
     budget-aware relation, including its unchanged remaining weight. -/
 theorem RuntimeEval.toWeightedEval

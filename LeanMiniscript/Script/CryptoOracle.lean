@@ -6,31 +6,10 @@ import LeanMiniscript.Script.SignatureChecks
 
 namespace LeanMiniscript.Script
 
-/-- Cryptographic operations needed by the executable Script evaluator.
-
-    The model oracle below preserves the abstract functions used by `Eval`.
-    Executable callers can instead use `pureLeanHashes`, supplying separate ECDSA and Schnorr
-    signature verification at the application boundary. Legacy
-    multisignature matching and byte-error precedence stay in the evaluator. -/
-structure CryptoOracle where
-  sha256 : StackElement → StackElement
-  hash256 : StackElement → StackElement
-  ripemd160 : StackElement → StackElement
-  hash160 : StackElement → StackElement
-  checkSig : StackElement → StackElement → ByteArray → Bool
-  checkSchnorrSig : StackElement → StackElement → ByteArray → Bool
-
 namespace CryptoOracle
 
-/-- The oracle whose operations are definitionally the abstract cryptographic
-    functions used by the relational big-step semantics. -/
-def model : CryptoOracle where
-  sha256 := LeanMiniscript.Script.sha256
-  hash256 := LeanMiniscript.Script.hash256
-  ripemd160 := LeanMiniscript.Script.ripemd160
-  hash160 := LeanMiniscript.Script.hash160
-  checkSig := LeanMiniscript.Script.checkSig
-  checkSchnorrSig := LeanMiniscript.Script.checkSchnorrSig
+/-- The six operations selected for the relational semantics. -/
+abbrev model [m : PrimitiveModel] : CryptoOracle := m.oracle
 
 /-- Executable pure-Lean hashes paired with caller-supplied signature checks.
 
@@ -58,7 +37,7 @@ def pureLeanSchnorr
   pureLeanHashes verifyECDSA Bitcoin.Schnorr.verify
 
 /-- Pointwise agreement with the abstract cryptographic boundary of `Eval`. -/
-def RefinesModel (oracle : CryptoOracle) : Prop :=
+def RefinesModel [PrimitiveModel] (oracle : CryptoOracle) : Prop :=
   (∀ bytes, oracle.sha256 bytes = LeanMiniscript.Script.sha256 bytes) ∧
   (∀ bytes, oracle.hash256 bytes = LeanMiniscript.Script.hash256 bytes) ∧
   (∀ bytes, oracle.ripemd160 bytes = LeanMiniscript.Script.ripemd160 bytes) ∧
@@ -70,7 +49,7 @@ def RefinesModel (oracle : CryptoOracle) : Prop :=
     oracle.checkSchnorrSig sig pubkey sigHash =
       LeanMiniscript.Script.checkSchnorrSig sig pubkey sigHash)
 
-theorem model_refines : model.RefinesModel := by
+theorem model_refines [PrimitiveModel] : model.RefinesModel := by
   simp [RefinesModel, model]
 
 end CryptoOracle

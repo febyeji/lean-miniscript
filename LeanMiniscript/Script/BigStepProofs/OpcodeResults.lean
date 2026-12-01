@@ -1,6 +1,8 @@
 import LeanMiniscript.Script.BigStep
 import LeanMiniscript.Script.BigStepProofs.Totality
 
+variable [LeanMiniscript.Script.PrimitiveModel]
+
 namespace LeanMiniscript.Script
 
 /-!

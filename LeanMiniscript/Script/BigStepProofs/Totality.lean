@@ -1,6 +1,8 @@
 import LeanMiniscript.Script.BigStep
 import LeanMiniscript.Script.BigStepProofs.Determinism
 
+variable [LeanMiniscript.Script.PrimitiveModel]
+
 namespace LeanMiniscript.Script
 
 /-!

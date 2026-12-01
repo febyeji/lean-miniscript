@@ -49,7 +49,7 @@ theorem executedSignatureWeight_le (element : ScriptElement) (stack : Stack)
                 simp [ScriptElement.signatureWeightBound, signatureValidationWeight] <;> split <;> omega
 
 /-- The source-wide signature bound covers every successful active path. -/
-theorem EvalResources.signatureWeight_le_static
+theorem EvalResources.signatureWeight_le_static [PrimitiveModel]
     {script : Script} {stack alt finalStack finalAlt : Stack}
     {flags : ScriptFlags} {ctx : TxContext} {resources : ExecutionResources}
     (observed : EvalResources script stack alt flags ctx finalStack finalAlt resources) :
@@ -87,7 +87,7 @@ private theorem debitValidationWeight_exact (signature : StackElement) (weight :
     simp only [nonempty, ↓reduceIte] at enough ⊢
     exact ⟨weight - validationWeightPerSigop, by simp [Nat.not_lt.mpr enough], by omega⟩
 
-theorem prepareValidationWeight_exact
+theorem prepareValidationWeight_exact [PrimitiveModel]
     {element : ScriptElement} {stack alt nextStack nextAlt : Stack}
     {flags : ScriptFlags} {ctx : TxContext} {weight : Nat}
     (evaluated : Eval [element] stack alt flags ctx (.success nextStack nextAlt))
@@ -145,6 +145,8 @@ private theorem multisigKeyCount_of_decode {flags : ScriptFlags} {stack : Stack}
             · exact ⟨value.toNat, by
                 simp [multisigKeyCount, number, negative, large, bind, Except.bind, pure,
                   Except.pure]⟩
+
+variable [PrimitiveModel]
 
 /-- A successful executed opcode has a decodable key count outside Tapscript. -/
 theorem opcodeKeyCount_of_eval

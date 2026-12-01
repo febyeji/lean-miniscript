@@ -1,5 +1,7 @@
 import LeanMiniscript.Script.BigStep
 
+variable [LeanMiniscript.Script.PrimitiveModel]
+
 namespace LeanMiniscript.Script
 
 /-!
@@ -366,7 +368,7 @@ theorem Eval.checkLockTimeVerifyFailure_result
     simp_all_opcode_classes <;>
     omega
 
-set_option maxHeartbeats 400000 in
+set_option maxHeartbeats 800000 in
 /-- Big-step evaluation has at most one result for fixed script, stacks, flags,
     and transaction context. -/
 theorem Eval.result_unique

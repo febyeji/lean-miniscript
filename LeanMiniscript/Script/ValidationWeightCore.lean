@@ -134,7 +134,7 @@ decreasing_by
 
 /-- Authoritative composition of single-opcode `Eval` transitions with the
     resource checks. Conditional rules preserve Core's error precedence. -/
-inductive WeightedEval : Script → Stack → Stack → ScriptFlags → TxContext →
+inductive WeightedEval [PrimitiveModel] : Script → Stack → Stack → ScriptFlags → TxContext →
     Nat → WeightedResult → Prop where
   | empty (stack altStack : Stack) (flags : ScriptFlags) (ctx : TxContext) (weight : Nat) :
       WeightedEval [] stack altStack flags ctx weight (.success stack altStack weight)

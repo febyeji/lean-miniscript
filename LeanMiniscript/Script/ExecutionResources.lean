@@ -131,6 +131,8 @@ theorem executedMultiSigKeyCharge_eq_zero_of_opcode_ne
     (value : Int) (stack : Stack) (flags : ScriptFlags) (ctx : TxContext) :
     executedMultiSigKeyCharge (.pushNum value) stack flags ctx = 0 := rfl
 
+variable [PrimitiveModel]
+
 /-- A successful `Eval` together with the resources on its active execution
     path. Ordinary instructions reuse the existing single-instruction
     semantics. Conditional constructors recurse into the selected projection,

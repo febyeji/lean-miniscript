@@ -32,6 +32,8 @@ theorem WeightedResult.checkAcceptance_ok_iff (result : WeightedResult) (weight 
               cases truth : castToBool top <;> simp [checkAcceptance, truth, and_assoc]
 
 
+variable [PrimitiveModel]
+
 theorem evaluateWithValidationWeight_eq_of_eval
     {oracle : CryptoOracle} (agreement : oracle.RefinesModel)
     {script : Script} {stack alt : Stack} {flags : ScriptFlags} {ctx : TxContext}
