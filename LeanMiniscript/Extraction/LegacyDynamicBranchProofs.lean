@@ -141,10 +141,13 @@ theorem DynamicRows.andor {t root x y z r} {s : Spend t root}
 
 /-- Both compiler projections cover their generated rows. Framing checks
 the scriptSig pushes, and the compiled target supplies the redeem size. -/
-theorem DynamicRows.verdict {t f} (s : Spend t f) (run : Run s) (key : CoreKeyPathChecker)
-    (rows : DynamicRows s f true) (sat : Bool) {w} (fr : s.Framed w) (gen : generatedRow s.env f sat = some w) :
+theorem generated_frame_verdict {t f} (s : Spend t f) (run : Run s) (key : CoreKeyPathChecker)
+    (sat : Bool) {w top extra} (fr : s.Framed w) (truth : castToBool top = sat)
+    (charge : dynamicChargeBound (projectedDynamicOps f sat) extra)
+    (frame : BaseFrame s (compileConcrete f) w.reverse [top] (staticOpCount f + extra)
+      (3 * (staticOpCount f + extra) + 1)) :
     s.verdict key w = if sat then .ok () else .error (.script .evalFalse) := by
-  obtain ⟨extra, ⟨limit, hit, le⟩, _, frame⟩ := rows sat w gen
+  obtain ⟨limit, hit, le⟩ := charge
   have bound : staticOpCount f + extra ≤ 201 := by
     change nonPushOpCount (compileConcrete f) + extra ≤ 201
     rw [nonPushOpCount_compileConcrete, nonPushOpCount_compileForResourceAnalysis]
@@ -165,8 +168,14 @@ theorem DynamicRows.verdict {t f} (s : Spend t f) (run : Run s) (key : CoreKeyPa
   rw [compiled_segment_verdict s key w fr run.p2sh, ← TransactionOracleTrace.family_eq_spec]
   simp only [st, Spend.oracles, List.append_nil, Nat.zero_add] at h
   rw [h]
-  cases sat <;> simp [branchOutput, finishSegment, stackVerdict, requireTruthy, Except.bind, bind]
-  rfl
+  cases sat <;> simp [finishSegment, stackVerdict, requireTruthy, truth, Except.bind, bind,
+    pure, Except.pure]
+
+theorem DynamicRows.verdict {t f} (s : Spend t f) (run : Run s) (key : CoreKeyPathChecker)
+    (rows : DynamicRows s f true) (sat : Bool) {w} (fr : s.Framed w) (gen : generatedRow s.env f sat = some w) :
+    s.verdict key w = if sat then .ok () else .error (.script .evalFalse) := by
+  obtain ⟨_, charge, _, frame⟩ := rows sat w gen
+  exact generated_frame_verdict s run key sat fr (show castToBool (boolToElement sat) = sat by cases sat <;> rfl) charge frame
 
 theorem DynamicRows.boolean {t root x y} {s : Spend t root} (either : Bool)
     (left : DynamicRows s x true) (right : DynamicWRows s y) :
