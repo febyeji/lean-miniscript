@@ -101,7 +101,7 @@ private theorem decoded_size {value : StackElement} {n : Int} {minimal : Bool}
     change value.size ≤ 520
     omega
 
-private theorem nat_boundary_decode {n : Nat} {value : Int} {minimal : Bool}
+theorem nat_boundary_decode {n : Nat} {value : Int} {minimal : Bool}
     (bound : n ≤ maxArithmeticScriptNatExclusive)
     (decoded : decodeScriptNum (scriptNat n) minimal maxArithmeticScriptNumBytes = .ok value) :
     n < maxArithmeticScriptNatExclusive ∧ value = n := by
