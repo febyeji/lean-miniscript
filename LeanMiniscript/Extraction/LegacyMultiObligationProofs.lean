@@ -308,24 +308,33 @@ private theorem invert {t k keys} (s : Spend t (.multi k keys)) (run : Run s)
             throwThe, MonadExceptOf.throw] at accepted
 
 open P2WSHRecovery P2WSHNonMalleabilityInversion in
-theorem multiStandardCanonicalNonMalleability (t : Target) : Obligation .multi t .standardCanonicalNonMalleability := by
-  rintro _ ⟨k,keys,rfl⟩ s run key args other _ fr _ policy sat reuse accepted
-  obtain ⟨ss, wire, count, matched⟩ := invert s run key other fr policy accepted
-  obtain ⟨inner, published, count', ordered⟩ := chosen (satisfyFinal_some_satisfy sat)
+/-- A multisig match using signatures disclosed in this child's own row
+recovers the complete row in wire order, including the historical dummy. -/
+theorem multisig_row_eq {t root k keys} {s : Spend t root} (run : Run s) {args other own ss}
+    (reuse : Reuse s args other) (pathKeys : ∀ j ∈ keys, j ∈ root.keys) (nd : keys.Nodup)
+    (selectedRow : satisfy (.multi k keys) s.env = some own)
+    (observed : ∀ sig ∈ ss, sig ∈ other) (count : ss.length = k)
+    (matched : checkMultiSigFor (s.oracles .base s.compiled.bytes).checkSig s.flags.script s.context
+      ss (keys.map PubKey.bytes).reverse = .ok true)
+    (disclose : ∀ sig ∈ other, ∀ j ∈ keys, checkSigEncodingFor s.flags.script .base sig j.bytes = .ok () →
+      EcdsaTransaction.Accepts s.tx s.i.val s.amount .base s.compiled.bytes sig j.bytes → sig ∈ own) :
+    falseElement :: ss.reverse = own := by
+  obtain ⟨inner, published, count', ordered⟩ := chosen selectedRow
   obtain ⟨selected, sub, selectedFrame⟩ := ordered_frame ordered
   have lookup (sig) (hs : sig ∈ ss) (j) (hj : j ∈ keys.reverse)
-      (_encoded : checkSigEncodingFor s.flags.script .base sig j.bytes = .ok ())
+      (encoded : checkSigEncodingFor s.flags.script .base sig j.bytes = .ok ())
       (ok : (s.oracles .base s.compiled.bytes).checkSig sig j.bytes s.context.sigHash = true) :
       s.env.signatureFor j = some sig ∧ j ∈ selected := by
     have valid := (EcdsaTransaction.check_iff ..).mp ok
-    have mem : sig ∈ other := by simp [wire, hs]
-    have disclosed := reuse.signature sig mem j (List.mem_reverse.mp hj) valid
+    have mem := observed sig hs
+    have disclosed := disclose sig mem j (List.mem_reverse.mp hj) encoded valid
     rw [published] at disclosed
     rcases List.mem_cons.mp disclosed with empty | sigMem
     · exact (valid.1 (empty ▸ rfl)).elim
     obtain ⟨source, hsrc, sel⟩ := selectedFrame.origin (List.mem_reverse.mp sigMem)
     have member := List.mem_reverse.mp (sub.subset hsrc)
-    have eq := reuse.uniqueKey sig mem j (List.mem_reverse.mp hj) source member valid (run.signature source member sig sel).1
+    have eq := reuse.uniqueKey sig mem j (pathKeys _ (List.mem_reverse.mp hj)) source (pathKeys _ member)
+      valid (run.signature source (pathKeys _ member) sig sel).1
     exact eq ▸ ⟨sel, hsrc⟩
   rw [← List.map_reverse] at matched
   obtain ⟨used, usedSub, usedFrame⟩ := usedFrame _ keys.reverse ss lookup matched
@@ -337,10 +346,18 @@ theorem multiStandardCanonicalNonMalleability (t : Target) : Obligation .multi t
     | cons ok tail ih =>
       exact ⟨.cons ok.1 ih.1, fun j hj => (List.mem_cons.mp hj).elim (fun eq => eq ▸ ok.2) (ih.2 ·)⟩
   obtain ⟨fr, incl⟩ := splitFrame usedFrame
-  have nd : keys.Nodup := run.typedKeys
   have same := (sublist_of_common usedSub sub (by simpa [List.Nodup, List.pairwise_reverse, ne_comm] using nd) incl).eq_of_length
     ((frame_length fr).symm.trans (count.trans (count'.symm.trans (frame_length selectedFrame))))
   subst selected
-  rw [wire, published, frame_eq fr selectedFrame]
+  rw [published, frame_eq fr selectedFrame]
+
+open P2WSHRecovery P2WSHNonMalleabilityInversion in
+theorem multiStandardCanonicalNonMalleability (t : Target) : Obligation .multi t .standardCanonicalNonMalleability := by
+  rintro _ ⟨k,keys,rfl⟩ s run key args other _ fr _ policy sat reuse accepted
+  obtain ⟨ss, wire, count, matched⟩ := invert s run key other fr policy accepted
+  apply congrArg s.scriptSig
+  rw [wire]
+  exact multisig_row_eq run reuse (fun _ h => h) run.typedKeys (satisfyFinal_some_satisfy sat)
+    (fun sig h => by simp [wire, h]) count matched (fun sig mem j hk _ => reuse.signature sig mem j hk)
 
 end LeanMiniscript.Miniscript.Legacy
