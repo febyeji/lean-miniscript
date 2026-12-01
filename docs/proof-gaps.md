@@ -578,6 +578,16 @@ these trees when conditions are PK, PKH or multisig and the verified guards
 are nested conjunctions, including hash locks and timelocks.
 [Compound key recovery](../LeanMiniscript/Extraction/LegacyCompoundKeyRecoveryProofs.lean).
 
+A signature-free condition of the form `j:and_v(V,1)` spends its empty
+false row with a single empty item. On its true row, V checks every hash
+opening and timelock in sequence. Each hash contributes its bound opening
+and each timelock contributes zero arguments. These two rows can select
+the arm of a compound key or participate in a threshold alongside PK, PKH
+and multisig children. `guarded_threshold_p2sh_unique` and
+`guarded_compound_key_p2sh_unique` prove canonical scriptSig equality
+for those families.
+[Signature-free guard recovery](../LeanMiniscript/Extraction/LegacyUnsignedGuardRecoveryProofs.lean).
+
 For `andor`, `or_c` and `or_d`, the BASE segment proofs route a guard
 result through the actual NOTIF, IFDUP, ELSE and ENDIF instructions. Both
 arms of `andor` have exact operation counts. A skipped compiled child

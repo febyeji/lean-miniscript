@@ -97,7 +97,9 @@ theorem Recovers.keyHash {t root other} {s : Spend t root} (mat : CompetingMater
     simp [chosen] at gen
     simp [← gen, shape]
 
-private theorem hashInput {o : CryptoOracle} {flags ctx} (lock : HashLock) {xs alt top bs rest}
+/-- A successful concrete hash lock consumes one 32-byte opening and leaves
+both the rest of the main stack and the alternate stack intact. -/
+theorem hashLock_opening_input {o : CryptoOracle} {flags ctx} (lock : HashLock) {xs alt top bs rest}
     (bound : ∀ b ∈ xs, b.size ≤ maxScriptElementSize)
     (ok : evaluate o (compileConcrete lock.fragment) xs alt flags ctx = .success (top :: rest) bs)
     (truth : castToBool top = true) :
@@ -125,7 +127,7 @@ theorem Recovers.hashLock {t root other} {s : Spend t root} (mat : CompetingMate
   intro w gen xs alt out bs seen ok rest final
   obtain ⟨top, shape, truth⟩ := final
   subst out
-  obtain ⟨b, shape, rfl, opened⟩ := hashInput lock (fun b m => mat.bound b (seen b m)) ok truth
+  obtain ⟨b, shape, rfl, opened⟩ := hashLock_opening_input lock (fun b m => mat.bound b (seen b m)) ok truth
   have picked := mat.opening b (seen b (shape ▸ .head _)) lock member opened
   cases lock <;> simp [HashLock.fragment, picked, List.singleton] at gen <;> simpa [← gen] using shape
 

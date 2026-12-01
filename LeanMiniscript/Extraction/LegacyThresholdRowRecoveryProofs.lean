@@ -273,29 +273,41 @@ theorem SignatureLeaf.observes {t root args other f} {s : Spend t root} (leaf : 
   | pkh k => exact .pkh mat policy.nullFail k (path.keys _ (.head _))
   | multi k keys => exact .multi run gen reuse policy path allowed
 
-/-- At fixed redeem bytes, standard canonical competitors for mixed
-signature thresholds have exactly the generated scriptSig. -/
-theorem signature_threshold_p2sh_unique {k f fs} (s : Spend .p2sh (.thresh k (f :: fs))) (run : Run s)
-    (key : CoreKeyPathChecker) (head : SignatureLeaf f)
-    (children : ∀ c ∈ fs, ∃ x, SignatureLeaf x ∧ (c = .a x ∨ c = .s x)) :
+/-- Children whose actual executions identify their generated rows on a competitor. -/
+def ObservableConditions {t root} (s : Spend t root) (family : CoreFragment → Prop) : Prop :=
+  ∀ {args other}, satisfyFinal root s.env = some args → Reuse s args other → StandardCanonical s other →
+    CompetingMaterial s other → ∀ {x}, family x → FragmentPath x root → fragmentAllowed x = true → ObservesB s other x
+
+theorem threshold_p2sh_unique_of_observes {k f fs family} (s : Spend .p2sh (.thresh k (f :: fs))) (run : Run s)
+    (key : CoreKeyPathChecker) (head : family f)
+    (children : ∀ c ∈ fs, ∃ x, family x ∧ (c = .a x ∨ c = .s x)) (observe : ObservableConditions s family) :
     Claim s key .standardCanonicalNonMalleability := by
   apply p2sh_unique_of_competing_recovery s run key
   intro args other gen reuse policy mat
   have allowed := s.compiled.allowed
   simp only [fragmentAllowed, Bool.and_eq_true, decide_eq_true_eq] at allowed
-  have first := head.observes run gen reuse policy mat (.of_threshold_member k (.head _) .here)
+  have first := observe gen reuse policy mat head (.of_threshold_member k (.head _) .here)
     (permittedMember allowed.2 _ (.head _))
   apply Recovers.threshold run gen reuse policy .here allowed.1.2 first
   intro c member
   have path := FragmentPath.of_threshold_member k (List.mem_cons_of_mem f member) (.here (target := c))
   have ac := permittedMember allowed.2 c (List.mem_cons_of_mem f member)
   obtain ⟨x, leaf, rfl | rfl⟩ := children c member
-  · exact (leaf.observes run gen reuse policy mat ((FragmentPath.wrapper .a .here).trans path) ac).alt
+  · exact (observe gen reuse policy mat leaf ((FragmentPath.wrapper .a .here).trans path) ac).alt
   · have typed := s.compiled.typed
     generalize s.compiled.ty = parentType at typed
     cases typed with
     | thresh _ _ _ types shape _ _ =>
       obtain ⟨_, sw, _⟩ := threshold_rest_member_type types shape _ member
-      exact ObservesB.swap sw ac (leaf.observes run gen reuse policy mat ((FragmentPath.wrapper .s .here).trans path) ac)
+      exact ObservesB.swap sw ac (observe gen reuse policy mat leaf ((FragmentPath.wrapper .s .here).trans path) ac)
+
+/-- At fixed redeem bytes, standard canonical competitors for mixed
+signature thresholds have exactly the generated scriptSig. -/
+theorem signature_threshold_p2sh_unique {k f fs} (s : Spend .p2sh (.thresh k (f :: fs))) (run : Run s)
+    (key : CoreKeyPathChecker) (head : SignatureLeaf f)
+    (children : ∀ c ∈ fs, ∃ x, SignatureLeaf x ∧ (c = .a x ∨ c = .s x)) :
+    Claim s key .standardCanonicalNonMalleability :=
+  threshold_p2sh_unique_of_observes s run key head children fun {_ _} gen reuse policy mat {_} leaf =>
+    leaf.observes run gen reuse policy mat
 
 end LeanMiniscript.Miniscript.Legacy

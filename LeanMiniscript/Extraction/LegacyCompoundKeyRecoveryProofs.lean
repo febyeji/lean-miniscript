@@ -263,10 +263,9 @@ theorem CompoundKeyProgram.guards {t root f args other condition} {s : Spend t r
     obtain rfl : bit = actual := by simpa using congrArg castToBool eqBit
     exact Option.some.inj (obs.generated.symm.trans genGuard) ▸ eq
 
-/-- Standard P2SH byte uniqueness for compound keys with PK, PKH and multisig
-conditions. Verified guards may contain hash locks, timelocks and conjunctions. -/
-theorem compound_key_p2sh_unique {f} (s : Spend .p2sh (.c f)) (run : Run s) (key : CoreKeyPathChecker)
-    (prog : CompoundKeyProgram SignatureLeaf f) : Claim s key .standardCanonicalNonMalleability := by
+theorem compound_key_p2sh_unique_of_observes {f family} (s : Spend .p2sh (.c f)) (run : Run s)
+    (key : CoreKeyPathChecker) (prog : CompoundKeyProgram family f) (observe : ObservableConditions s family) :
+    Claim s key .standardCanonicalNonMalleability := by
   apply p2sh_unique_of_competing_recovery s run key
   intro args other gen reuse policy mat
   have typed := s.compiled.typed
@@ -276,7 +275,13 @@ theorem compound_key_p2sh_unique {f} (s : Spend .p2sh (.c f)) (run : Run s) (key
     have path : FragmentPath f (.c f) := .wrapper .c .here
     intro w selected xs alt out bs seen ok rest final
     exact Recovers.compoundKey run gen reuse policy mat path tx s.compiled.allowed
-      (prog.guards run gen reuse policy mat path s.compiled.allowed fun h sub ax =>
-        h.observes run gen reuse policy mat sub ax) selected seen ok rest final
+      (prog.guards run gen reuse policy mat path s.compiled.allowed (observe gen reuse policy mat)) selected seen ok rest final
+
+/-- Standard P2SH byte uniqueness for compound keys with PK, PKH and multisig
+conditions. Verified guards may contain hash locks, timelocks and conjunctions. -/
+theorem compound_key_p2sh_unique {f} (s : Spend .p2sh (.c f)) (run : Run s) (key : CoreKeyPathChecker)
+    (prog : CompoundKeyProgram SignatureLeaf f) : Claim s key .standardCanonicalNonMalleability :=
+  compound_key_p2sh_unique_of_observes s run key prog fun {_ _} gen reuse policy mat {_} leaf =>
+    leaf.observes run gen reuse policy mat
 
 end LeanMiniscript.Miniscript.Legacy
