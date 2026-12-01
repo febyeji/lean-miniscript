@@ -87,6 +87,10 @@ theorem signed_excludes_unsigned {result : CandidateResult}
   have := signed candidate hc
   simp_all
 
+section
+
+variable [PrimitiveModel]
+
 def CheckedSignature (fragment : CoreFragment) (env : SatEnv) (flags : ScriptFlags)
     (consumed : Witness) : Prop :=
   ∃ sig ∈ consumed, ∃ key ∈ fragment.keys,
@@ -138,12 +142,18 @@ theorem typed_V_input_frame {fragment : CoreFragment} {mods : CorrectnessModifie
   obtain ⟨args, eq, _⟩ := effect.v_inv
   exact ⟨args.reverse, by simpa [Witness.toInitialStack] using eq⟩
 
+end
+
 theorem witness_selector_frame {other consumed : Witness} {selector : StackElement} {rest : Stack}
     (eq : other.toInitialStack ++ rest = selector :: (consumed.toInitialStack ++ rest)) :
     other = consumed ++ [selector] := by
   have cancel : other.toInitialStack = selector :: consumed.toInitialStack :=
     List.append_cancel_right eq
   simpa [Witness.toInitialStack] using congrArg List.reverse cancel
+
+section
+
+variable [PrimitiveModel]
 
 theorem or_i_run_B {X Y : CoreFragment} {modsX modsY : CorrectnessModifiers}
     {env : SatEnv} {flags : ScriptFlags} {other : Witness} {rest : Stack} {top : StackElement}
@@ -236,7 +246,13 @@ def AmbientExecutionVIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
     Eval (compile fragment) (consumed.toInitialStack ++ rest) [] flags env.txCtx (.success rest []) →
     ExecutionEvidence fragment env flags consumed
 
+end
+
 abbrev AmbientExecutionV := AmbientExecutionVIn .tapscript
+
+section
+
+variable [PrimitiveModel]
 
 theorem signed_execution_consumes {fragment : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {consumed : Witness} (signed : (satisfactionCandidates fragment env).sat.Signed)
@@ -282,6 +298,8 @@ theorem ambientExecution_hash160 (hash : Hash160) : AmbientExecutionBIn sc (.has
   exact Or.inl ⟨{witness := [p], hasSig := false},
     by simp [satisfactionCandidates, hashCandidates, selected, CandidateResult.usable], rfl⟩
 
+end
+
 theorem bounded_without_selector {consumed : Witness} {selector : StackElement} {rest : Stack}
     (bounded : ∀ item ∈ (consumed ++ [selector]).toInitialStack ++ rest,
       item.size ≤ maxScriptElementSize) :
@@ -303,6 +321,10 @@ theorem unsigned_select_right_raw {left right : CandidateResult}
   cases left with
   | impossible => exact ⟨candidate, rfl, h⟩
   | candidate other => exact ⟨other.select candidate, rfl, by simp [h]⟩
+
+section
+
+variable [PrimitiveModel]
 
 theorem executionContext_restrict {parent child active : CoreFragment} {env : SatEnv}
     {flags : ScriptFlags} {parentArgs parentOther consumed activeConsumed : Witness}
@@ -452,6 +474,8 @@ theorem ambientExecution_multi_a (k : Nat) (keys : List PubKey)
     exact sigMem
   exact Or.inr ⟨sig, inConsumed, keys[i]'(by omega), List.getElem_mem _, checked⟩
 
+end
+
 theorem unsigned_combine {left right : CandidateResult}
     (leftUnsigned : RawUnsigned left) (rightUnsigned : RawUnsigned right) :
     RawUnsigned (left.combine right) := by
@@ -459,7 +483,7 @@ theorem unsigned_combine {left right : CandidateResult}
   obtain ⟨b, rfl, hb⟩ := rightUnsigned
   exact ⟨a.combine b, rfl, by simp [SatisfactionCandidate.combine, ha, hb]⟩
 
-theorem ambientExecution_and_v {X Y : CoreFragment} {modsX modsY : CorrectnessModifiers}
+theorem ambientExecution_and_v [PrimitiveModel] {X Y : CoreFragment} {modsX modsY : CorrectnessModifiers}
     (typedX : HasType sc X ⟨.V, modsX⟩) (typedY : HasType sc Y ⟨.B, modsY⟩)
     (wfX : X.WellFormed sc) (wfY : Y.WellFormed sc)
     (executeX : AmbientExecutionVIn sc X) (executeY : AmbientExecutionBIn sc Y) :
@@ -570,7 +594,7 @@ theorem shortCircuit_candidate_cases {X Y : CoreFragment} {env : SatEnv} {argume
   · obtain ⟨dsatX, satY, hx, hy, eq⟩ := CandidateResult.combine_usableWitness_iff.mp right
     exact Or.inr ⟨dsatX, satY, eq, hx, hy, excluded⟩
 
-theorem shortCircuit_tail_cases {keep : Bool} {body : Script} {selector : StackElement}
+theorem shortCircuit_tail_cases [PrimitiveModel] {keep : Bool} {body : Script} {selector : StackElement}
     {rest alt out outAlt : Stack} {flags : ScriptFlags} {ctx : TxContext}
     (balanced : BalancedControlFlow body)
     (run : Eval (shortCircuitTail keep body) (selector :: rest) alt flags ctx (.success out outAlt)) :
@@ -607,7 +631,7 @@ theorem shortCircuit_tail_cases {keep : Bool} {body : Script} {selector : StackE
       · exact Or.inl ⟨rfl, outEq, altEq⟩
       · simp [truth] at h
 
-theorem shortCircuit_run_cases {X Y : CoreFragment} {modsX : CorrectnessModifiers}
+theorem shortCircuit_run_cases [PrimitiveModel] {X Y : CoreFragment} {modsX : CorrectnessModifiers}
     {keep : Bool} {env : SatEnv} {flags : ScriptFlags} {input out : Stack}
     (typedX : HasType sc X ⟨.B, modsX⟩) (wfX : X.WellFormed sc)
     (run : Eval (compile (shortCircuit keep X Y)) input [] flags env.txCtx (.success out [])) :
@@ -641,12 +665,12 @@ def modeOutput (keep : Bool) (top : StackElement) (rest : Stack) : Stack :=
 
 def modeAccept (keep : Bool) (top : StackElement) : Prop := keep = true → castToBool top = true
 
-def ModeExecutionIn (sc : ScriptContext) (keep : Bool) (fragment : CoreFragment) : Prop :=
+def ModeExecutionIn [PrimitiveModel] (sc : ScriptContext) (keep : Bool) (fragment : CoreFragment) : Prop :=
   if keep then AmbientExecutionBIn sc fragment else AmbientExecutionVIn sc fragment
 
 abbrev ModeExecution := ModeExecutionIn .tapscript
 
-theorem mode_input_frame {keep : Bool} {fragment : CoreFragment} {mods : CorrectnessModifiers}
+theorem mode_input_frame [PrimitiveModel] {keep : Bool} {fragment : CoreFragment} {mods : CorrectnessModifiers}
     {env : SatEnv} {flags : ScriptFlags} {input rest : Stack} {top : StackElement}
     (typed : HasType sc fragment ⟨modeBase keep, mods⟩) (wf : fragment.WellFormed sc)
     (run : Eval (compile fragment) input [] flags env.txCtx (.success (modeOutput keep top rest) [])) :
@@ -655,7 +679,7 @@ theorem mode_input_frame {keep : Bool} {fragment : CoreFragment} {mods : Correct
   · exact typed_V_input_frame typed wf run
   · exact typed_B_input_frame typed wf run
 
-theorem shortCircuit_run_frame {X Y : CoreFragment} {modsX modsY : CorrectnessModifiers}
+theorem shortCircuit_run_frame [PrimitiveModel] {X Y : CoreFragment} {modsX modsY : CorrectnessModifiers}
     {keep : Bool} {env : SatEnv} {flags : ScriptFlags} {other : Witness} {rest : Stack} {top : StackElement}
     (typedX : HasType sc X ⟨.B, modsX⟩)
     (typedY : HasType sc Y ⟨modeBase keep, modsY⟩)
@@ -711,7 +735,7 @@ theorem shortCircuit_malleability_children {keep : Bool} {X Y : CoreFragment} {m
       obtain ⟨nx, ny, ex, sig⟩ := (boolAnd4_eq_true _ _ _ _).mp nm
       exact ⟨_, _, hx, hy, nx, ny, ex, Bool.or_eq_true_iff.mp sig⟩
 
-def AmbientDsatCompleteIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def AmbientDsatCompleteIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ (parent : CoreFragment) (env : SatEnv) (flags : ScriptFlags)
     (parentArgs parentOther consumed : Witness) (top : StackElement) (rest : Stack),
     ExecutionContextIn sc parent fragment env flags parentArgs parentOther consumed → fragment.keys.Nodup →
@@ -722,7 +746,7 @@ def AmbientDsatCompleteIn (sc : ScriptContext) (fragment : CoreFragment) : Prop 
 
 abbrev AmbientDsatComplete := AmbientDsatCompleteIn .tapscript
 
-def UniformExecutionIn (sc : ScriptContext) (keep : Bool) (fragment : CoreFragment) : Prop :=
+def UniformExecutionIn [PrimitiveModel] (sc : ScriptContext) (keep : Bool) (fragment : CoreFragment) : Prop :=
   ∀ (parent : CoreFragment) (env : SatEnv) (flags : ScriptFlags)
     (parentArgs parentOther consumed : Witness) (top : StackElement) (rest : Stack),
     ExecutionContextIn sc parent fragment env flags parentArgs parentOther consumed →
@@ -732,6 +756,8 @@ def UniformExecutionIn (sc : ScriptContext) (keep : Bool) (fragment : CoreFragme
     ExecutionEvidence fragment env flags consumed
 
 abbrev UniformExecution := UniformExecutionIn .tapscript
+
+variable [PrimitiveModel]
 
 theorem mode_execution_iff {keep : Bool} {fragment : CoreFragment} :
     ModeExecutionIn sc keep fragment ↔ UniformExecutionIn sc keep fragment := by

@@ -24,6 +24,8 @@ theorem child_size_lt_list {child : CoreFragment} {children : List CoreFragment}
       simp only [List.cons.sizeOf_spec]
       omega
 
+variable [PrimitiveModel]
+
 theorem uniform_savedAltTransfer (fragment : CoreFragment) : SavedAltTransfer fragment :=
   fun _ _ _ _ _ run => Miniscript.Eval.compile_erase_altStack run
 
@@ -209,6 +211,10 @@ theorem threshold_sat_unsigned_of_rows {k : Nat} {children : List CoreFragment} 
 
 export _root_.LeanMiniscript.Extraction.TapscriptWitness (decoded_unit_count)
 
+section
+
+variable [PrimitiveModel]
+
 inductive EvidenceRows (parent : CoreFragment) (env : SatEnv) (flags : ScriptFlags) :
     List CandidatePair → Nat → Witness → Prop where
   | nil : EvidenceRows parent env flags [] 0 []
@@ -276,13 +282,15 @@ theorem threshold_singleton_execution {k : Nat} {child : CoreFragment} {mods : C
   · exact Or.inr (checkedSignature_mono
       (fun _ h => by simpa [CoreFragment.keys, CoreFragment.keysList] using h) (fun _ h => h) hs)
 
+end
+
 theorem threshold_child_smaller {k : Nat} {children : List CoreFragment} {child : CoreFragment}
     (member : child ∈ children) : sizeOf child < sizeOf (CoreFragment.thresh k children) := by
   have smaller := child_size_lt_list member
   simp only [CoreFragment.thresh.sizeOf_spec]
   omega
 
-theorem threshold_singleton_step {k : Nat} {child : CoreFragment} {mods : CorrectnessModifiers}
+theorem threshold_singleton_step [PrimitiveModel] {k : Nat} {child : CoreFragment} {mods : CorrectnessModifiers}
     {mm : MalleabilityModifiers}
     (typed : HasType sc (.thresh k [child]) ⟨.B, mods⟩)
     (wf : (CoreFragment.thresh k [child]).WellFormed sc)
@@ -301,7 +309,7 @@ def RemainingMultiThreshold : CoreFragment → Prop
   | .thresh _ children => 2 ≤ children.length
   | _ => False
 
-theorem ambientExecutionB_from_multiThreshold {fragment : CoreFragment} {mods : CorrectnessModifiers}
+theorem ambientExecutionB_from_multiThreshold [PrimitiveModel] {fragment : CoreFragment} {mods : CorrectnessModifiers}
     {mm : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.B, mods⟩) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment mm) (nm : mm.nonMalleable = true)
@@ -369,7 +377,7 @@ export _root_.LeanMiniscript.Extraction.TapscriptWitness (threshold_keys_member)
 
 export _root_.LeanMiniscript.Extraction.TapscriptWitness (threshold_locks_member)
 
-theorem tail_rows {env : SatEnv} {flags : ScriptFlags} {root parent : CoreFragment}
+theorem tail_rows [PrimitiveModel] {env : SatEnv} {flags : ScriptFlags} {root parent : CoreFragment}
     {pa po : Witness} {children : List CoreFragment} {acc final : StackElement}
     {input rest : Stack} {k : Nat}
     (trace : TailRunTrace flags env.txCtx [] children acc input final rest)
@@ -458,7 +466,7 @@ theorem tail_rows {env : SatEnv} {flags : ScriptFlags} {root parent : CoreFragme
     simpa [satisfactionCandidatesList, ownEq, List.append_assoc] using answer
 termination_by sizeOf children
 
-theorem threshold_execution_of_units {k : Nat} {children : List CoreFragment}
+theorem threshold_execution_of_units [PrimitiveModel] {k : Nat} {children : List CoreFragment}
     {mods : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc (.thresh k children) ⟨.B, mods⟩)
     (wf : (CoreFragment.thresh k children).WellFormed sc)
@@ -532,14 +540,14 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   LeanMiniscript.Extraction Active OrI SignedV BWrappers ThresholdRun
   ThresholdRows
 
-theorem if_minimal_of_success {script : Script} {selector : StackElement} {input alt output outAlt : Stack}
+theorem if_minimal_of_success [PrimitiveModel] {script : Script} {selector : StackElement} {input alt output outAlt : Stack}
     {flags : ScriptFlags} {ctx : TxContext}
     (run : Eval (.op .OP_IF :: script) (selector :: input) alt flags ctx (.success output outAlt)) :
     minimalIfSatisfied flags ctx.sigVersion selector := by
   generalize resultEq : ExecResult.success output outAlt = result at run
   cases run <;> simp_all [Opcode.isUpgradeableNop]
 
-theorem unit_d_of_rules {X : CoreFragment} {mx : CorrectnessModifiers}
+theorem unit_d_of_rules [PrimitiveModel] {X : CoreFragment} {mx : CorrectnessModifiers}
     (tx : HasType sc X ⟨.V, mx⟩) (wx : X.WellFormed sc)
     (zero : mx.z = true) :
     ∀ (env : SatEnv) (flags : ScriptFlags) (input rest : Stack) (top : StackElement),
@@ -576,7 +584,7 @@ export _root_.LeanMiniscript.Extraction.TapscriptWitness (unitB_of_hasType)
 
 export _root_.LeanMiniscript.Extraction.TapscriptWitness (unitW_of_hasType)
 
-theorem threshold_execution_step {k : Nat} {children : List CoreFragment}
+theorem threshold_execution_step [PrimitiveModel] {k : Nat} {children : List CoreFragment}
     {mods : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc (.thresh k children) ⟨.B, mods⟩)
     (wf : (CoreFragment.thresh k children).WellFormed sc)
@@ -591,7 +599,7 @@ theorem threshold_execution_step {k : Nat} {children : List CoreFragment}
     obtain ⟨_ty, _mm, _ct, cw, _ch, _cn, _ce⟩ := threshold_children_static typed wf mal nm child member
     exact unitW_of_hasType ct cw cu
 
-theorem ambientExecutionB_of_judgments {fragment : CoreFragment} {mods : CorrectnessModifiers}
+theorem ambientExecutionB_of_judgments [PrimitiveModel] {fragment : CoreFragment} {mods : CorrectnessModifiers}
     {mm : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.B, mods⟩) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment mm) (nm : mm.nonMalleable = true) :
@@ -607,7 +615,7 @@ theorem ambientExecutionB_of_judgments {fragment : CoreFragment} {mods : Correct
 termination_by sizeOf fragment
 decreasing_by omega
 
-theorem uniform_B_execution : ∀ fragment, BExecutionPremiseIn sc fragment := by
+theorem uniform_B_execution [PrimitiveModel] : ∀ fragment, BExecutionPremiseIn sc fragment := by
   intro fragment mods mm typed wf mal nm
   exact ambientExecutionB_of_judgments typed wf mal nm
 

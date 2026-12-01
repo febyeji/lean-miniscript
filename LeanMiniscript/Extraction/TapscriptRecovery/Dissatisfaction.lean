@@ -54,7 +54,7 @@ theorem or_i_expressive_children {X Y : CoreFragment} {mods : MalleabilityModifi
     · exact Or.inl (Bool.and_eq_true_iff.mp left)
     · exact Or.inr (Bool.and_eq_true_iff.mp right)
 
-def AmbientFalseEvidenceIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def AmbientFalseEvidenceIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ (parent : CoreFragment) (env : SatEnv) (flags : ScriptFlags)
     (parentArgs parentOther consumed : Witness) (top : StackElement) (rest : Stack),
     ExecutionContextIn sc parent fragment env flags parentArgs parentOther consumed →
@@ -65,7 +65,7 @@ def AmbientFalseEvidenceIn (sc : ScriptContext) (fragment : CoreFragment) : Prop
 
 abbrev AmbientFalseEvidence := AmbientFalseEvidenceIn .tapscript
 
-def AmbientForcedFalseIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def AmbientForcedFalseIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ (parent : CoreFragment) (env : SatEnv) (flags : ScriptFlags)
     (parentArgs parentOther consumed : Witness) (top : StackElement) (rest : Stack),
     ExecutionContextIn sc parent fragment env flags parentArgs parentOther consumed → fragment.keys.Nodup →
@@ -74,6 +74,8 @@ def AmbientForcedFalseIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :
     castToBool top = false → CheckedSignature fragment env flags consumed
 
 abbrev AmbientForcedFalse := AmbientForcedFalseIn .tapscript
+
+variable [PrimitiveModel]
 
 theorem forcedFalse_of_evidence {fragment : CoreFragment}
     (forced : ∀ env, (satisfactionCandidates fragment env).dsat.Signed)
@@ -266,7 +268,7 @@ namespace LeanMiniscript.Extraction.TapscriptRecovery.ForcedAndV
 open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   LeanMiniscript.Extraction OrI OrDC Dsat
 
-def AmbientSignedVIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def AmbientSignedVIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ (parent : CoreFragment) (env : SatEnv) (flags : ScriptFlags)
     (parentArgs parentOther consumed : Witness) (rest : Stack),
     ExecutionContextIn sc parent fragment env flags parentArgs parentOther consumed → fragment.keys.Nodup →
@@ -276,14 +278,14 @@ def AmbientSignedVIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
 
 abbrev AmbientSignedV := AmbientSignedVIn .tapscript
 
-theorem signedV_of_execution {fragment : CoreFragment}
+theorem signedV_of_execution [PrimitiveModel] {fragment : CoreFragment}
     (signed : ∀ env, (satisfactionCandidates fragment env).sat.Signed)
     (execute : AmbientExecutionVIn sc fragment) : AmbientSignedVIn sc fragment := by
   intro parent env flags pa po consumed rest context _nodup bounded run
   exact signed_execution_consumes (signed env)
     (execute parent env flags pa po consumed rest context bounded run)
 
-theorem signedV_of_malleability {fragment : CoreFragment} {mods : CorrectnessModifiers}
+theorem signedV_of_malleability [PrimitiveModel] {fragment : CoreFragment} {mods : CorrectnessModifiers}
     {malMods : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.V, mods⟩) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment malMods) (signed : malMods.s = true)
@@ -303,6 +305,8 @@ theorem and_v_B_typed_children {X Y : CoreFragment} {mods : CorrectnessModifiers
       change base = .B at baseEq
       subst base
       exact typedY
+
+variable [PrimitiveModel]
 
 theorem and_v_false_contexts {parent X Y : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po left right : Witness} {rest : Stack}
@@ -479,7 +483,7 @@ theorem conditional_split_closed {thenBranch elseBranch : Script}
       some { branches := [thenBranch, elseBranch], after := [] } := by
   simpa using splitConditional_balanced_ifElse thenBalanced elseBalanced (suffix := [])
 
-theorem notifElse_truth_cases {thenBranch elseBranch : Script} {selector : StackElement}
+theorem notifElse_truth_cases [PrimitiveModel] {thenBranch elseBranch : Script} {selector : StackElement}
     {rest alt out outAlt : Stack} {flags : ScriptFlags} {ctx : TxContext}
     (thenBalanced : BalancedControlFlow thenBranch) (elseBalanced : BalancedControlFlow elseBranch)
     (run : Eval ([.op .OP_NOTIF] ++ thenBranch ++ [.op .OP_ELSE] ++ elseBranch ++ [.op .OP_ENDIF])
@@ -504,7 +508,7 @@ theorem notifElse_truth_cases {thenBranch elseBranch : Script} {selector : Stack
     contradiction
   all_goals cases resultEq
 
-theorem branch_V_frame {X Y : CoreFragment} {modsY : CorrectnessModifiers}
+theorem branch_V_frame [PrimitiveModel] {X Y : CoreFragment} {modsY : CorrectnessModifiers}
     {env : SatEnv} {flags : ScriptFlags} {other : Witness} {rest args tail : Stack} {top : StackElement}
     (typedY : HasType sc Y ⟨.V, modsY⟩) (wfY : Y.WellFormed sc)
     (inputEq : other.toInitialStack ++ rest = args ++ tail)
@@ -525,7 +529,7 @@ theorem branch_V_frame {X Y : CoreFragment} {modsY : CorrectnessModifiers}
     simpa only [Witness.toInitialStack, List.reverse_reverse] using runX
   · rw [← tailEq]; exact runY
 
-theorem andor_run_V_frame {X Y Z : CoreFragment} {modsX modsY modsZ : CorrectnessModifiers}
+theorem andor_run_V_frame [PrimitiveModel] {X Y Z : CoreFragment} {modsX modsY modsZ : CorrectnessModifiers}
     {env : SatEnv} {flags : ScriptFlags} {other : Witness} {rest : Stack}
     (typedX : HasType sc X ⟨.B, modsX⟩)
     (typedY : HasType sc Y ⟨.V, modsY⟩) (typedZ : HasType sc Z ⟨.V, modsZ⟩)
@@ -567,7 +571,7 @@ theorem andor_malleability_children {X Y Z : CoreFragment} {mods : MalleabilityM
     obtain ⟨nx, ny, nz, ex, _signed⟩ := (boolAnd5_eq_true _ _ _ _ _).mp nm
     exact ⟨_, _, _, hx, hy, hz, nx, ny, nz, ex⟩
 
-theorem ambientExecutionV_andor {X Y Z : CoreFragment} {modsX modsY modsZ : CorrectnessModifiers}
+theorem ambientExecutionV_andor [PrimitiveModel] {X Y Z : CoreFragment} {modsX modsY modsZ : CorrectnessModifiers}
     (typedX : HasType sc X ⟨.B, modsX⟩)
     (typedY : HasType sc Y ⟨.V, modsY⟩) (typedZ : HasType sc Z ⟨.V, modsZ⟩)
     (wfX : X.WellFormed sc) (wfY : Y.WellFormed sc) (wfZ : Z.WellFormed sc)
@@ -609,7 +613,7 @@ theorem ambientExecutionV_andor {X Y Z : CoreFragment} {modsX modsY modsZ : Corr
       · exact Or.inr (checkedSignature_mono keysY inY checkedY)
     · exact Or.inr (checkedSignature_mono keysX inX checkedX)
 
-theorem ambientExecutionV_andor_from_children {X Y Z : CoreFragment}
+theorem ambientExecutionV_andor_from_children [PrimitiveModel] {X Y Z : CoreFragment}
     {modsX modsY modsZ : CorrectnessModifiers} {mods : MalleabilityModifiers}
     (typedX : HasType sc X ⟨.B, modsX⟩)
     (typedY : HasType sc Y ⟨.V, modsY⟩) (typedZ : HasType sc Z ⟨.V, modsZ⟩)
@@ -629,14 +633,14 @@ def VBoundary : CoreFragment → CoreFragment → Prop
   | .andor X Y Z, child => child = X ∨ VBoundary Y child ∨ VBoundary Z child
   | _, _ => False
 
-def BExecutionPremiseIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def BExecutionPremiseIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ (mods : CorrectnessModifiers) (malMods : MalleabilityModifiers),
     HasType sc fragment ⟨.B, mods⟩ → fragment.WellFormed sc →
     HasMalleability sc fragment malMods → malMods.nonMalleable = true → AmbientExecutionBIn sc fragment
 
 abbrev BExecutionPremise := BExecutionPremiseIn .tapscript
 
-theorem ambientExecutionV_from_boundary {fragment : CoreFragment} {mods : CorrectnessModifiers}
+theorem ambientExecutionV_from_boundary [PrimitiveModel] {fragment : CoreFragment} {mods : CorrectnessModifiers}
     {malMods : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.V, mods⟩) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment malMods) (nm : malMods.nonMalleable = true)
@@ -669,7 +673,7 @@ theorem ambientExecutionV_from_boundary {fragment : CoreFragment} {mods : Correc
       (ambientExecutionV_from_boundary typedZ wf.2.2.1 hz nz (fun child h => boundary child (Or.inr (Or.inr h))))
 termination_by sizeOf fragment
 
-theorem ambientSignedV_from_boundary {fragment : CoreFragment} {mods : CorrectnessModifiers}
+theorem ambientSignedV_from_boundary [PrimitiveModel] {fragment : CoreFragment} {mods : CorrectnessModifiers}
     {malMods : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.V, mods⟩) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment malMods) (nm : malMods.nonMalleable = true)
@@ -701,14 +705,14 @@ theorem vBoundary_smaller {fragment child : CoreFragment} (member : VBoundary fr
     · exact Nat.lt_trans (vBoundary_smaller h) (by simp; omega)
 termination_by sizeOf fragment
 
-theorem ambientExecutionV_from_smaller_B {fragment : CoreFragment} {mods : CorrectnessModifiers}
+theorem ambientExecutionV_from_smaller_B [PrimitiveModel] {fragment : CoreFragment} {mods : CorrectnessModifiers}
     {malMods : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.V, mods⟩) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment malMods) (nm : malMods.nonMalleable = true)
     (ihB : ∀ child, sizeOf child < sizeOf fragment → BExecutionPremiseIn sc child) : AmbientExecutionVIn sc fragment :=
   ambientExecutionV_from_boundary typed wf mal nm (fun child h => ihB child (vBoundary_smaller h))
 
-theorem uniform_signedV_of_uniform_B
+theorem uniform_signedV_of_uniform_B [PrimitiveModel]
     (executeB : ∀ fragment, BExecutionPremiseIn sc fragment) :
     ∀ (fragment : CoreFragment) (mods : CorrectnessModifiers) (malMods : MalleabilityModifiers),
       HasType sc fragment ⟨.V, mods⟩ → fragment.WellFormed sc →

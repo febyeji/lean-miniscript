@@ -18,7 +18,7 @@ set_option maxHeartbeats 800000
 
 /-- Successful main-stack behavior is independent of the complete incoming
 alternate stack; the final alternate stack is that same incoming stack. -/
-def AltStackIndependent (script : Script) : Prop :=
+def AltStackIndependent [PrimitiveModel] (script : Script) : Prop :=
   ∀ (input alt output outAlt : Stack) (flags : ScriptFlags) (ctx : TxContext),
     Eval script input alt flags ctx (.success output outAlt) →
     outAlt = alt ∧ ∀ replacement : Stack,
@@ -28,6 +28,10 @@ private def AltFreeAtom (element : ScriptElement) : Prop :=
   NonConditional element ∧ element ≠ .op .OP_TOALTSTACK ∧ element ≠ .op .OP_FROMALTSTACK
 
 private def branchOpcode (negative : Bool) : Opcode := if negative then .OP_NOTIF else .OP_IF
+
+section
+
+variable [PrimitiveModel]
 
 private theorem alt_nil : AltStackIndependent [] := by
   intro input alt output outAlt flags ctx run
@@ -149,6 +153,8 @@ private theorem alt_verify {body : Script} (balanced : BalancedControlFlow body)
   obtain ⟨eq, transfer⟩ := alt_append balanced safe verifySafe _ _ _ _ _ _ unfused
   exact ⟨eq, fun replacement => Eval.compileVerify_success balanced (transfer replacement)⟩
 
+end
+
 /-- The compiler brackets every use of the alternate stack. The same syntax
 certificate can be interpreted with the model or with a transaction oracle. -/
 inductive ScopedAltStack : Script → Prop where
@@ -163,7 +169,7 @@ inductive ScopedAltStack : Script → Prop where
       ScopedAltStack ([.op .OP_TOALTSTACK] ++ x ++ [.op .OP_FROMALTSTACK])
   | verify {x} : BalancedControlFlow x → ScopedAltStack x → ScopedAltStack (compileVerify x)
 
-theorem ScopedAltStack.independent {code} (scope : ScopedAltStack code) : AltStackIndependent code := by
+theorem ScopedAltStack.independent [PrimitiveModel] {code} (scope : ScopedAltStack code) : AltStackIndependent code := by
   induction scope with
   | nil => exact alt_nil
   | atom h => exact alt_atom h
@@ -306,7 +312,7 @@ theorem Bip379ThreshTailCompilation.scopedAltStack
 
 end
 
-theorem Bip379Compilation.altStackIndependent
+theorem Bip379Compilation.altStackIndependent [PrimitiveModel]
     {keyHash : PubKey → Hash160} {fragment : CoreFragment} {script : Script}
     (conforms : Bip379Compilation keyHash fragment script) : AltStackIndependent script :=
   conforms.scopedAltStack.independent
@@ -323,17 +329,17 @@ theorem Bip379ThreshTailCompilation.altStackIndependent
 
 /-- Alternate-stack independence holds for every raw fragment and key-hash
 resolver, including nested thresholds and optimized VERIFY wrappers. -/
-theorem compileWithKeyHash_altStackIndependent (keyHash : PubKey → Hash160) (fragment : CoreFragment) :
+theorem compileWithKeyHash_altStackIndependent [PrimitiveModel] (keyHash : PubKey → Hash160) (fragment : CoreFragment) :
     AltStackIndependent (compileWithKeyHash keyHash fragment) :=
   (compileWithKeyHash_conforms keyHash fragment).altStackIndependent
 
 /-- The model compiler preserves and permits replacing any incoming alternate stack. -/
-theorem compile_altStackIndependent (fragment : CoreFragment) : AltStackIndependent (compile fragment) :=
+theorem compile_altStackIndependent [PrimitiveModel] (fragment : CoreFragment) : AltStackIndependent (compile fragment) :=
   compileWithKeyHash_altStackIndependent modelKeyHash fragment
 
 /-- Transfer a successful compiled run to any alternate stack, preserving the
 exact main-stack result, flags and transaction context. -/
-theorem Eval.compile_replace_altStack {fragment : CoreFragment}
+theorem Eval.compile_replace_altStack [PrimitiveModel] {fragment : CoreFragment}
     {input alt output outAlt : Stack} {flags : ScriptFlags} {ctx : TxContext}
     (run : Eval (compile fragment) input alt flags ctx (.success output outAlt)) (replacement : Stack) :
     outAlt = alt ∧ Eval (compile fragment) input replacement flags ctx (.success output replacement) := by
@@ -349,7 +355,7 @@ theorem Eval.compile_remove_altStack_suffix {fragment : CoreFragment}
 
 /-- A compiled child can run with an empty alternate stack even when the
 original run was surrounded by a wrapper's saved items. -/
-theorem Eval.compile_erase_altStack {fragment : CoreFragment}
+theorem Eval.compile_erase_altStack [PrimitiveModel] {fragment : CoreFragment}
     {input alt output outAlt : Stack} {flags : ScriptFlags} {ctx : TxContext}
     (run : Eval (compile fragment) input alt flags ctx (.success output outAlt)) :
     Eval (compile fragment) input [] flags ctx (.success output []) :=

@@ -114,6 +114,10 @@ theorem nat_boundary_decode {n : Nat} {value : Int} {minimal : Bool}
       simp [decodeScriptNum, oversized] at decoded
   exact ⟨strict, Except.ok.inj (decoded.symm.trans (decodeScriptNum_scriptNat_of_lt strict minimal))⟩
 
+section
+
+variable [PrimitiveModel]
+
 theorem TailRunTrace.initial_decode {flags : ScriptFlags} {ctx : TxContext} {alt : Stack}
     {children : List CoreFragment} {acc final : StackElement} {input rest : Stack} {k : Nat}
     (trace : TailRunTrace flags ctx alt children acc input final rest)
@@ -186,6 +190,8 @@ private theorem tail_truths_count {env : SatEnv} {flags : ScriptFlags}
       (count + (castToBool result).toNat) nextBound (by simpa [sumEq] using nextDecoded)
     simpa [List.sum_cons, Nat.add_assoc] using answer
 
+end
+
 private theorem allWF_member {children : List CoreFragment}
     (wf : CoreFragment.allWellFormed sc children) {child : CoreFragment}
     (member : child ∈ children) : child.WellFormed sc := by
@@ -195,6 +201,10 @@ private theorem allWF_member {children : List CoreFragment}
     rcases List.mem_cons.mp member with rfl | member
     · exact wf.1
     · exact ih wf.2 member
+
+section
+
+variable [PrimitiveModel]
 
 /-- The B first child and typed W tail normalize their actual decoded outputs
 without an execution or witness-equality induction assumption. -/
@@ -257,6 +267,8 @@ private theorem tail_executed_rows {env : SatEnv} {flags : ScriptFlags} {childre
       (by simpa [Witness.toInitialStack] using run)) (by simpa [Witness.toInitialStack] using bounded) layout, ?_⟩
     simp [Witness.toInitialStack, List.append_assoc, ← wire]
 
+end
+
 private theorem count_true_eq_sum (bits : List Bool) : bits.count true = (bits.map Bool.toNat).sum := by
   induction bits with
   | nil => rfl
@@ -264,7 +276,7 @@ private theorem count_true_eq_sum (bits : List Bool) : bits.count true = (bits.m
 
 /-- In an accepted threshold execution, exactly k child runs return true. The
     input witness is the concatenation of those actual child frames in wire order. -/
-theorem threshold_executed_rows {env : SatEnv} {flags : ScriptFlags} {k children mods consumed rest top}
+theorem threshold_executed_rows [PrimitiveModel] {env : SatEnv} {flags : ScriptFlags} {k children mods consumed rest top}
     (typed : HasType sc (.thresh k children) ⟨.B, mods⟩)
     (wf : (CoreFragment.thresh k children).WellFormed sc)
     (version : ModeledContextVersion sc env.txCtx)

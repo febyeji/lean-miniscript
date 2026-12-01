@@ -17,7 +17,7 @@ correctly typed core fragment and threshold tail.
 
 /-- Build a refined guarantee by handling only successful executions; failing
     outcomes satisfy the guarantee trivially. -/
-private theorem RefinedBaseTypeGuarantee.of_success
+private theorem RefinedBaseTypeGuarantee.of_success [PrimitiveModel]
     {fragment : CoreFragment} {ty : MiniType}
     (success : ∀ (stack altStack : Stack) (flags : ScriptFlags)
         (ctx : TxContext) (finalStack finalAltStack : Stack),
@@ -33,7 +33,7 @@ private theorem RefinedBaseTypeGuarantee.of_success
       exact success stack altStack flags ctx finalStack finalAltStack evaluated
 
 /-- Apply a refined guarantee to one successful execution. -/
-private theorem RefinedBaseTypeGuarantee.run
+private theorem RefinedBaseTypeGuarantee.run [PrimitiveModel]
     {fragment : CoreFragment} {ty : MiniType}
     {stack altStack finalStack finalAltStack : Stack}
     {flags : ScriptFlags} {ctx : TxContext}
@@ -46,7 +46,7 @@ private theorem RefinedBaseTypeGuarantee.run
 /-- A successful run of a compiled fragment followed by a suffix splits into
     the fragment's refined effect and a suffix run that starts from the
     original alternate stack. -/
-private theorem RefinedBaseTypeGuarantee.append_success
+private theorem RefinedBaseTypeGuarantee.append_success [PrimitiveModel]
     {fragment : CoreFragment} {ty : MiniType} {suffix : Script}
     {stack altStack finalStack finalAltStack : Stack}
     {flags : ScriptFlags} {ctx : TxContext}
@@ -67,7 +67,7 @@ mutual
 
 /-- Every correctness-typed fragment has the successful stack-frame behavior
     specified by its base type on arbitrary input stacks. -/
-theorem refinedBaseTypeGuarantee_of_hasType
+theorem refinedBaseTypeGuarantee_of_hasType [PrimitiveModel]
     {scriptCtx : ScriptContext} {fragment : CoreFragment} {ty : MiniType}
     (typed : HasType scriptCtx fragment ty)
     (wellFormed : fragment.WellFormed scriptCtx) :
@@ -829,7 +829,7 @@ theorem refinedBaseTypeGuarantee_of_hasType
 
 /-- Pointwise W typing supplies the accumulator-preserving contract used by a
     threshold tail. -/
-theorem thresholdTailBaseGuarantee_of_hasTypeList
+theorem thresholdTailBaseGuarantee_of_hasTypeList [PrimitiveModel]
     {scriptCtx : ScriptContext} {fragments : List CoreFragment}
     {types : List MiniType}
     (typed : HasTypeList scriptCtx fragments types)

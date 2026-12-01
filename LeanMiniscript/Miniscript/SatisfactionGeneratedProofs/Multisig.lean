@@ -18,7 +18,7 @@ Candidate composition for Tapscript `multi_a` and legacy `multi`.
 /-- One selected `multi_a` key slot. The witness block is exactly one
     signature element, and its Boolean choice agrees with the encoded signature
     check used by CHECKSIG or CHECKSIGADD. -/
-structure MultiASlot (flags : ScriptFlags) (txCtx : TxContext)
+structure MultiASlot [PrimitiveModel] (flags : ScriptFlags) (txCtx : TxContext)
     (key : PubKey) (truth : Bool) (frame : Witness)
     (signature : StackElement) : Prop where
   frame_eq : frame = [signature]
@@ -28,7 +28,7 @@ structure MultiASlot (flags : ScriptFlags) (txCtx : TxContext)
 
 /-- Source-order selected key slots for `multi_a`. Serialized child frames stay
     separate until the exact-count trace supplies their combined witness. -/
-inductive MultiASlots (flags : ScriptFlags) (txCtx : TxContext) :
+inductive MultiASlots [PrimitiveModel] (flags : ScriptFlags) (txCtx : TxContext) :
     List PubKey → List Bool → List Witness → Stack → Prop where
   | nil : MultiASlots flags txCtx [] [] [] []
   | cons {key : PubKey} {truth : Bool} {frame : Witness}
@@ -42,7 +42,7 @@ inductive MultiASlots (flags : ScriptFlags) (txCtx : TxContext) :
 namespace MultiASlots
 
 /-- Append one key slot while preserving source execution order. -/
-theorem snoc {flags : ScriptFlags} {txCtx : TxContext}
+theorem snoc [PrimitiveModel] {flags : ScriptFlags} {txCtx : TxContext}
     {keys : List PubKey} {truths : List Bool} {frames : List Witness}
     {signatures : Stack} {key : PubKey} {truth : Bool} {frame : Witness}
     {signature : StackElement}
@@ -55,7 +55,7 @@ theorem snoc {flags : ScriptFlags} {txCtx : TxContext}
   | cons head tail ih => exact .cons head ih
 
 /-- The selected one-item frames flatten to source-order runtime signatures. -/
-theorem framesShape {flags : ScriptFlags} {txCtx : TxContext}
+theorem framesShape [PrimitiveModel] {flags : ScriptFlags} {txCtx : TxContext}
     {keys : List PubKey} {truths : List Bool} {frames : List Witness}
     {signatures : Stack}
     (slots : MultiASlots flags txCtx keys truths frames signatures) :
@@ -65,7 +65,7 @@ theorem framesShape {flags : ScriptFlags} {txCtx : TxContext}
   | cons head tail ih => simp [head.frame_eq, ih, Witness.toInitialStack]
 
 /-- Every selected `multi_a` witness frame respects the Script element limit. -/
-theorem framesBounded {flags : ScriptFlags} {txCtx : TxContext}
+theorem framesBounded [PrimitiveModel] {flags : ScriptFlags} {txCtx : TxContext}
     {keys : List PubKey} {truths : List Bool} {frames : List Witness}
     {signatures : Stack}
     (slots : MultiASlots flags txCtx keys truths frames signatures) :
@@ -142,7 +142,7 @@ private theorem allKeysValid_of_mem
 
 /-- Convert exact-count source choices over `multiAKeyChoice` into checked,
     bounded source-order signature slots. -/
-theorem CandidatePair.ChoiceFrames.toMultiASlots
+theorem CandidatePair.ChoiceFrames.toMultiASlots [PrimitiveModel]
     {keys : List PubKey} {truths : List Bool} {frames : List Witness}
     {env : SatEnv} {flags : ScriptFlags}
     (choices : CandidatePair.ChoiceFrames
@@ -218,7 +218,7 @@ namespace MultiASlots
 /-- Execute checked source-order slots as the CHECKSIGADD tail. Arithmetic
     safety of the final exact count is downward closed to every partial
     accumulator. -/
-theorem checkSigAddTail
+theorem checkSigAddTail [PrimitiveModel]
     {flags : ScriptFlags} {txCtx : TxContext} {count total : Nat}
     {keys : List PubKey} {truths : List Bool} {frames : List Witness}
     {signatures : Stack}
@@ -242,7 +242,7 @@ theorem checkSigAddTail
 /-- A nonempty exact-count slot list executes `multi_a`: the first key uses
     CHECKSIG, only the remaining source-order keys use CHECKSIGADD, and the
     final canonical accumulator equals the selected threshold. -/
-theorem multiAExecution
+theorem multiAExecution [PrimitiveModel]
     {flags : ScriptFlags} {txCtx : TxContext} {threshold : Nat}
     {firstKey : PubKey} {keys : List PubKey} {truths : List Bool}
     {frames : List Witness} {signatures : Stack}
@@ -271,7 +271,7 @@ end MultiASlots
 /-- Strong generated contract for the valid nonempty `multi_a` candidate row.
     Satisfaction comes from the exact-count table; dissatisfaction reuses the
     canonical all-empty signature row. -/
-theorem generatedContract_multiA_valid
+theorem generatedContract_multiA_valid [PrimitiveModel]
     {threshold : Nat} {firstKey : PubKey} {keys : List PubKey}
     {env : SatEnv} {flags : ScriptFlags}
     (valid : candidateThresholdValid threshold (firstKey :: keys).length)
@@ -352,7 +352,7 @@ theorem generatedContract_multiA_valid
     supplies Tapscript key/context and arity facts; the executable arithmetic
     guard is handled separately, with its invalid branch supporting no usable
     witness on either side. -/
-theorem generatedContract_multiA_of_wellFormed
+theorem generatedContract_multiA_of_wellFormed [PrimitiveModel]
     {scriptCtx : ScriptContext} {threshold : Nat} {keys : List PubKey}
     {env : SatEnv} {flags : ScriptFlags}
     (wellFormed : CoreFragment.WellFormed scriptCtx (.multi_a threshold keys))
@@ -584,6 +584,10 @@ theorem CandidatePair.ChoiceTrace.toOrderedMultiSignatures
           · simpa [Witness.combine] using priorOrdered.prependSkippedKey key
           · simpa [Witness.combine] using priorLength
 
+section
+
+variable [PrimitiveModel]
+
 private theorem selectedCheckSig_witnessV0
     {env : SatEnv} {key : PubKey} {signature : StackElement}
     (version : env.txCtx.sigVersion = .witnessV0)
@@ -704,9 +708,13 @@ theorem CandidatePair.legacySelected_checkMultiSigFor
     version sound encodings
   simpa using checked
 
+end
+
 private theorem exceptOkSeqGenerated {ε α : Type} (next : Except ε α) :
     (do Except.ok (); next) = next := by
   rfl
+
+variable [PrimitiveModel]
 
 /-- Empty signatures are rejected at every P2WSH key. CHECKMULTISIG eventually
     returns false either recursively or as soon as too few keys remain. -/

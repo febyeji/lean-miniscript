@@ -51,6 +51,8 @@ end CandidatePair.SupportsGenerated
 
 namespace GeneratedContract
 
+variable [PrimitiveModel]
+
 theorem c
     {fragment : CoreFragment} {witness : Witness} {expected : Bool}
     {mods : CorrectnessModifiers} {flags : ScriptFlags} {txCtx : TxContext}
@@ -124,6 +126,8 @@ theorem n
 end GeneratedContract
 
 namespace CandidatePair.SupportsGeneratedContract
+
+variable [PrimitiveModel]
 
 /-- Strong K-to-B wrapper composition. -/
 theorem c

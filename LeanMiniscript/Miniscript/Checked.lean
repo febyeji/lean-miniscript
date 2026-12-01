@@ -40,7 +40,7 @@ def compileCheckedWithKeyHash {ctx : ScriptContext}
   compileWithKeyHash keyHash checked.fragment
 
 /-- Compile a checked core fragment with the formal HASH160 boundary. -/
-def compileChecked {ctx : ScriptContext} (checked : CheckedFragment ctx) : Script :=
+def compileChecked [PrimitiveModel] {ctx : ScriptContext} (checked : CheckedFragment ctx) : Script :=
   compile checked.fragment
 
 /-- A surface fragment whose desugared core is well-formed and typed. -/

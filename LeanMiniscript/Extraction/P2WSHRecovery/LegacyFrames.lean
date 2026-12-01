@@ -9,7 +9,7 @@ namespace LeanMiniscript.Extraction.P2WSHRecovery
 
 open LeanMiniscript.Script LeanMiniscript.Miniscript TapscriptWitness P2WSHNonMalleabilityInversion
 
-private theorem encoded_match_of_versioned {flags : ScriptFlags} {ctx : TxContext}
+private theorem encoded_match_of_versioned [PrimitiveModel] {flags : ScriptFlags} {ctx : TxContext}
     (version : ctx.sigVersion = .witnessV0) (keys sigs : Stack)
     (matched : checkMultiSigFor checkSig flags ctx sigs keys = .ok true) :
     checkMultiSigWithEncoding checkSig flags ctx.sigHash sigs keys = .ok true := by
@@ -94,6 +94,8 @@ theorem sublist_of_common {α : Type} {a b keys : List α}
       apply List.Sublist.cons_cons _ (ih ha hnd.2 _)
       intro x hx
       exact (List.mem_cons.mp (incl (.tail _ hx))).resolve_left (fun eq => hnd.1 (eq ▸ ha.subset hx))
+
+variable [PrimitiveModel]
 
 /-- On either truth value the input is exactly the threshold signatures and
     the canonical NULLDUMMY item. NULLFAIL fixes all signatures on false. -/

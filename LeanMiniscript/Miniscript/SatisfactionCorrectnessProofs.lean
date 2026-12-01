@@ -77,7 +77,7 @@ theorem satisfactionCorrectnessSurface : SatisfactionCorrectnessSurface := by
 
 /-- Every item in an ordinary generated satisfaction obeys the Script element
 size limit under the existing validity and environment contracts. -/
-theorem satisfy_itemsBounded
+theorem satisfy_itemsBounded [PrimitiveModel]
     {ctx : ScriptContext} {fragment : CoreFragment} {env : SatEnv}
     {witness : Witness} {flags : ScriptFlags}
     (valid : ValidMiniscript ctx fragment)
@@ -93,7 +93,7 @@ theorem satisfy_itemsBounded
 
 /-- Every item in a final generated satisfaction obeys the Script element
 size limit under the existing validity and environment contracts. -/
-theorem satisfyFinal_itemsBounded
+theorem satisfyFinal_itemsBounded [PrimitiveModel]
     {ctx : ScriptContext} {fragment : CoreFragment} {env : SatEnv}
     {witness : Witness} {flags : ScriptFlags}
     (valid : ValidMiniscript ctx fragment)
@@ -109,7 +109,7 @@ theorem satisfyFinal_itemsBounded
 
 /-- Every item in a generated dissatisfaction obeys the Script element
 size limit under the existing validity and environment contracts. -/
-theorem dissatisfy_itemsBounded
+theorem dissatisfy_itemsBounded [PrimitiveModel]
     {ctx : ScriptContext} {fragment : CoreFragment} {env : SatEnv}
     {witness : Witness} {flags : ScriptFlags}
     (valid : ValidMiniscript ctx fragment)

@@ -6,7 +6,7 @@ namespace LeanMiniscript.Extraction.P2WSHRecovery
 
 open LeanMiniscript.Script LeanMiniscript.Miniscript P2WSHNonMalleabilityInversion
 
-private theorem matched_frame {P : StackElement → PubKey → Prop} {flags : ScriptFlags}
+private theorem matched_frame [PrimitiveModel] {P : StackElement → PubKey → Prop} {flags : ScriptFlags}
     {hash : ByteArray} (keys : List PubKey) (sigs : Stack)
     (pair : ∀ sig ∈ sigs, ∀ key ∈ keys, checkECDSAEncoding flags sig key.bytes = .ok () →
       checkSig sig key.bytes hash = true → P sig key)
@@ -47,7 +47,7 @@ private theorem matched_frame {P : StackElement → PubKey → Prop} {flags : Sc
 
 /-- Each consumed signature is the selected lookup for its matched key. The keys form
     a subsequence of the CHECKMULTISIG input; skipped keys consume no signature. -/
-theorem multisig_lookup_frame_of_satisfy (sane : SaneFragment .p2wsh)
+theorem multisig_lookup_frame_of_satisfy [PrimitiveModel] (sane : SaneFragment .p2wsh)
     {env : SatEnv} {flags : ScriptFlags} {arguments other : Witness} {sigs : Stack}
     {keys : List PubKey} (sound : env.Sound) (version : env.txCtx.sigVersion = .witnessV0)
     (modeled : ModeledContextFlags .p2wsh flags)

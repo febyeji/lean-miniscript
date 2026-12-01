@@ -32,6 +32,8 @@ private theorem supports_combine_map
 
 namespace CandidatePair.SupportsGeneratedContract
 
+variable [PrimitiveModel]
+
 /-- Generated candidate support for `and_v`, including the usable
     non-canonical dissatisfaction row. -/
 theorem and_v
@@ -433,7 +435,7 @@ end CandidatePair.SupportsGeneratedContract
 /-- Recursive-facing threshold theorem for the executable candidate row. Child
     support is supplied in source order; typing and candidate validity follow
     from the same premises. -/
-theorem generatedContract_thresh
+theorem generatedContract_thresh [PrimitiveModel]
     {scriptCtx : ScriptContext} {env : SatEnv} {first : CoreFragment}
     {fragments : List CoreFragment} {threshold : Nat}
     {firstMods : CorrectnessModifiers} {restTypes : List MiniType}

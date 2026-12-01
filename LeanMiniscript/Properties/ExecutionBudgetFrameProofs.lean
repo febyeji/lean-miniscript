@@ -1,6 +1,8 @@
 import LeanMiniscript.Properties.ExecutionResourceFrameProofs
 import LeanMiniscript.Script.RuntimeCompletenessProofs
 
+variable [LeanMiniscript.Script.PrimitiveModel]
+
 namespace LeanMiniscript.Properties
 
 open LeanMiniscript.Miniscript LeanMiniscript.Script

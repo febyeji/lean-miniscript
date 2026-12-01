@@ -124,12 +124,12 @@ theorem threshold_witness_agreement {count : Nat} {children : List CandidatePair
   rw [blocksEq, ← stacked] at wire
   simpa [Witness.toInitialStack] using congrArg List.reverse wire
 
-private theorem ExecutedRows.lengths {env flags bases children bits blocks}
+private theorem ExecutedRows.lengths [PrimitiveModel] {env flags bases children bits blocks}
     (rows : ExecutedRows env flags bases children bits blocks) :
     bits.length = children.length ∧ blocks.length = children.length := by
   induction rows <;> simp_all
 
-private theorem ExecutedRows.agree {env flags bases children bits blocks}
+private theorem ExecutedRows.agree [PrimitiveModel] {env flags bases children bits blocks}
     (rows : ExecutedRows env flags bases children bits blocks) {expected : List Witness}
     (projection : List.zipWith (fun child bit =>
         (if bit then (satisfactionCandidates child env).sat else (satisfactionCandidates child env).dsat).usableWitness?)
@@ -188,7 +188,7 @@ theorem threshold_key_position_unique {children : List CoreFragment} {i j : Nat}
 /-- A checked signature disclosed by a usable threshold witness occurs in the
     canonical frame for its own key's position, including when that position
     was dissatisfied. This tracks the source through both wire-order reversals. -/
-theorem checked_threshold_source {root env flags args other consumed k children canonical positions}
+theorem checked_threshold_source [PrimitiveModel] {root env flags args other consumed k children canonical positions}
     (ctx : ExecutionContextIn sc root (.thresh k children) env flags args other consumed)
     (nodup : (CoreFragment.keysList children).Nodup)
     (selected : (thresholdSatisfaction k (satisfactionCandidatesList children env)).usableWitness? = some canonical)
@@ -295,7 +295,7 @@ theorem threshold_type_at {k children cm first tail child base} {i : Nat}
       subst base
       exact threshold_rest_member_type rest types child (List.mem_of_getElem? childAt)
 
-theorem threshold_frame_of_rows {k children root env flags args other consumed canonical cm rest top}
+theorem threshold_frame_of_rows [PrimitiveModel] {k children root env flags args other consumed canonical cm rest top}
     (typed : HasType sc (.thresh k children) ⟨.B, cm⟩)
     (wf : (CoreFragment.thresh k children).WellFormed sc)
     (ctx : ExecutionContextIn sc root (.thresh k children) env flags args other consumed)

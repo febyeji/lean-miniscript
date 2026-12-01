@@ -9,7 +9,7 @@ open LeanMiniscript.Script
 /-- Wrapper `d` duplicates its canonical true selector, consumes one copy in
     `OP_IF`, and runs a zero-argument V child while retaining the other copy as
     its B result. Balanced child compilation identifies the exact IF body. -/
-theorem VExecution.d
+theorem VExecution.d [PrimitiveModel]
     {fragment : CoreFragment} {flags : ScriptFlags} {ctx : TxContext}
     (executed : VExecution fragment [] flags ctx) :
     BExecution (.d fragment) [trueElement] trueElement flags ctx := by
@@ -33,7 +33,7 @@ theorem VExecution.d
 
 /-- The canonical false selector skips the `d` child and remains as the exact
     false B result on every surrounding stack. -/
-theorem d_dissatisfaction_execution
+theorem d_dissatisfaction_execution [PrimitiveModel]
     (fragment : CoreFragment) (flags : ScriptFlags) (ctx : TxContext) :
     BExecution (.d fragment) [falseElement] falseElement flags ctx := by
   intro rest altStack
@@ -55,7 +55,7 @@ theorem d_dissatisfaction_execution
 /-- A nonempty first runtime item makes `j` execute its B child. The explicit
     decode premise exposes the four-byte Script-number boundary of the
     `OP_SIZE OP_0NOTEQUAL` guard. -/
-theorem BExecution.j
+theorem BExecution.j [PrimitiveModel]
     {fragment : CoreFragment} {top result : StackElement} {args : Stack}
     {flags : ScriptFlags} {ctx : TxContext}
     (executed : BExecution fragment (top :: args) result flags ctx)
@@ -114,7 +114,7 @@ theorem BExecutionOutcome.j
 
 /-- The canonical empty item takes `j`'s skipped branch and remains as the
     exact false B result without requiring any child execution premise. -/
-theorem j_dissatisfaction_execution
+theorem j_dissatisfaction_execution [PrimitiveModel]
     (fragment : CoreFragment) (flags : ScriptFlags) (ctx : TxContext) :
     BExecution (.j fragment) [falseElement] falseElement flags ctx := by
   intro rest altStack

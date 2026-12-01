@@ -13,6 +13,8 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   LeanMiniscript.Extraction Frames Active OrI BWrappers ThresholdRun
   OriginCounts
 
+variable [PrimitiveModel]
+
 theorem context_signature_selected {parent child : CoreFragment} {env : SatEnv}
     {flags : ScriptFlags} {pa po own : Witness} {sig : StackElement} {key : PubKey}
     (context : ExecutionContextIn sc parent child env flags pa po own)
@@ -112,12 +114,12 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
 
 export _root_.LeanMiniscript.Extraction.TapscriptWitness (LocalSlot)
 
-theorem localSlot_short {target : CoreFragment} {env : SatEnv} {own expected : Witness}
+theorem localSlot_short [PrimitiveModel] {target : CoreFragment} {env : SatEnv} {own expected : Witness}
     {item : StackElement} (short : item.size < 64) : LocalSlot target env own expected item := by
   intro _ _ _ _ size
   omega
 
-theorem foreign_pair {root target other : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
+theorem foreign_pair [PrimitiveModel] {root target other : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po own expected : Witness} (context : ExecutionContext root target env flags pa po own)
     (keysIn : ∀ key ∈ other.keys, key ∈ root.keys)
     (distinct : ∀ key ∈ target.keys, ∀ otherKey ∈ other.keys, key ≠ otherKey) :
@@ -134,7 +136,7 @@ theorem foreign_pair {root target other : CoreFragment} {env : SatEnv} {flags : 
   · intro lock _member preimage selected
     exact localSlot_short (by rw [(context.sound.preimageMatches selected).1]; decide)
 
-theorem multi_a_pair {k : Nat} {keys : List PubKey} {env : SatEnv} {own expected : Witness}
+theorem multi_a_pair [PrimitiveModel] {k : Nat} {keys : List PubKey} {env : SatEnv} {own expected : Witness}
     (canonical : satisfy (.multi_a k keys) env = some expected) :
     PairItems (LocalSlot (.multi_a k keys) env own expected)
       (satisfactionCandidates (.multi_a k keys) env) := by
@@ -241,6 +243,10 @@ theorem SlotPath.wellFormed {target parent : CoreFragment} (path : SlotPath targ
 theorem SlotPath.noDup {target parent : CoreFragment} (path : SlotPath target parent) :
     parent.keys.Nodup → target.keys.Nodup := by
   exact TapscriptWitness.FragmentPath.noDup path
+
+section
+
+variable [PrimitiveModel]
 
 theorem path_pair {target parent root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po own expected : Witness} (path : SlotPath target parent)
@@ -364,10 +370,14 @@ theorem checkedTrue_multi_a_from_path {k : Nat} {keys : List PubKey} {parent : C
   intro own expected top rest context _childNoDup canonical bounded run truth _checked
   exact multi_a_agreement_from_path path wf context nodup canonical bounded run truth
 
+end
+
 theorem SlotPath.of_threshold_member {target child : CoreFragment} {children : List CoreFragment}
     (k : Nat) (member : child ∈ children) (path : SlotPath target child) :
     SlotPath target (.thresh k children) := by
   exact TapscriptWitness.FragmentPath.of_threshold_member k member path
+
+variable [PrimitiveModel]
 
 /-- In these rows a checked witness item belongs to the selected frame.
     Tapscript uses the encoded size to track the same slot through candidates. -/

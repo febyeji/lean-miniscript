@@ -2,6 +2,8 @@ import LeanMiniscript.Properties.SatisfactionBudgetConnectorProofs
 import LeanMiniscript.Properties.SatisfactionResourceConnectorProofs
 import LeanMiniscript.Properties.SatisfactionResourceGuardProofs
 
+variable [LeanMiniscript.Script.PrimitiveModel]
+
 namespace LeanMiniscript.Properties
 
 open LeanMiniscript.Miniscript LeanMiniscript.Script

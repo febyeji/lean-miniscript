@@ -16,15 +16,19 @@ def signatureBudget (signatures : Stack) : Nat :=
 
 namespace ExecutesBudgetFrame
 
-theorem pushData (value : StackElement) (flags : ScriptFlags) (ctx : TxContext) :
+theorem pushData [PrimitiveModel] (value : StackElement) (flags : ScriptFlags) (ctx : TxContext) :
     ExecutesBudgetFrame [.pushData value] [] [value] flags ctx 0 :=
   of_resource_zero (ExecutesResourceFrame.pushData value flags ctx)
 
-theorem pushNum (value : Int) (flags : ScriptFlags) (ctx : TxContext) :
+theorem pushNum [PrimitiveModel] (value : Int) (flags : ScriptFlags) (ctx : TxContext) :
     ExecutesBudgetFrame [.pushNum value] [] [scriptNum value] flags ctx 0 :=
   of_resource_zero (ExecutesResourceFrame.pushNum value flags ctx)
 
 end ExecutesBudgetFrame
+
+section
+
+variable [PrimitiveModel]
 
 private theorem checkSigFrame
     {key signature : StackElement} {truth : Bool}
@@ -150,9 +154,11 @@ private theorem multiABudgetFrame
   have complete := children.append (pushed.append compared)
   simpa [compile, compileWithKeyHash] using complete
 
+end
+
 namespace MultiASlots
 
-theorem budgetFrame
+theorem budgetFrame [PrimitiveModel]
     {flags : ScriptFlags} {txCtx : TxContext} {threshold : Nat}
     {firstKey : PubKey} {keys : List PubKey} {truths : List Bool}
     {frames : List Witness} {signatures : Stack}
@@ -177,7 +183,7 @@ theorem budgetFrame
       have bounded := multiABudgetFrame firstSlot.checked tailExec decoded
       simpa [boolToElement] using bounded
 
-theorem signatureBudget_le_payload
+theorem signatureBudget_le_payload [PrimitiveModel]
     {flags : ScriptFlags} {txCtx : TxContext} {keys : List PubKey}
     {truths : List Bool} {frames : List Witness} {signatures : Stack}
     (slots : MultiASlots flags txCtx keys truths frames signatures)
@@ -215,7 +221,7 @@ private theorem allKeysValid_of_mem
       · exact valid.1
       · exact ih valid.2 member
 
-theorem generatedBudgets_multiA_valid
+theorem generatedBudgets_multiA_valid [PrimitiveModel]
     {threshold : Nat} {firstKey : PubKey} {keys : List PubKey}
     {env : SatEnv} {flags : ScriptFlags}
     (valid : candidateThresholdValid threshold (firstKey :: keys).length)
@@ -308,7 +314,7 @@ theorem generatedBudgets_multiA_valid
         show signatureValidationWeight falseElement = 0 from rfl] using bounded
     · exact Nat.zero_le _
 
-theorem generatedBudgets_multiA
+theorem generatedBudgets_multiA [PrimitiveModel]
     {scriptCtx : ScriptContext} {threshold : Nat} {keys : List PubKey}
     {env : SatEnv} {flags : ScriptFlags}
     (wellFormed : CoreFragment.WellFormed scriptCtx (.multi_a threshold keys))

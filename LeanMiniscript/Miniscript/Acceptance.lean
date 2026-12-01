@@ -44,7 +44,7 @@ def ModeledContextVersion (ctx : ScriptContext) (txCtx : TxContext) : Prop :=
 
 /-- Execute a serialized-order witness against a script. The operational
     semantics receives a top-first main stack and an initially empty alt stack. -/
-def Executes (script : Script) (witness : Witness) (flags : ScriptFlags)
+def Executes [PrimitiveModel] (script : Script) (witness : Witness) (flags : ScriptFlags)
     (txCtx : TxContext) (result : ExecResult) : Prop :=
   Eval script witness.toInitialStack [] flags txCtx result
 
@@ -52,7 +52,7 @@ def Executes (script : Script) (witness : Witness) (flags : ScriptFlags)
     requested truth value. The alternate stack is internal execution state and
     is not part of the final clean-stack check. Instruction failure is distinct
     from a successful false top. -/
-def CleanStackResult (script : Script) (witness : Witness)
+def CleanStackResult [PrimitiveModel] (script : Script) (witness : Witness)
     (flags : ScriptFlags) (txCtx : TxContext) (expected : Bool) : Prop :=
   ∃ top finalAltStack,
     Executes script witness flags txCtx (.success [top] finalAltStack) ∧
@@ -60,7 +60,7 @@ def CleanStackResult (script : Script) (witness : Witness)
 
 /-- Final acceptance for the currently modeled context checks: execution
     succeeds and leaves exactly one truthy main-stack item. -/
-def Accepts (ctx : ScriptContext) (script : Script) (witness : Witness)
+def Accepts [PrimitiveModel] (ctx : ScriptContext) (script : Script) (witness : Witness)
     (flags : ScriptFlags) (txCtx : TxContext) : Prop :=
   ModeledContextFlags ctx flags ∧
   ModeledContextVersion ctx txCtx ∧

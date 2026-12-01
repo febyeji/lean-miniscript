@@ -17,6 +17,10 @@ Some helper lemmas here were `private` in the former single-file
 submodules can use them; treat them as internal proof helpers, not stable API.
 -/
 
+section
+
+variable [PrimitiveModel]
+
 /-- A successful run cannot share its input state with a failing run. -/
 private theorem Eval.success_failure_absurd
     {script : Script} {stack altStack out outAlt : Stack}
@@ -371,6 +375,8 @@ theorem Eval.compileVerify_success_inverse
       rw [compileVerify_append_singleton] at run
       simpa [verifyReplacement?, List.append_assoc] using run
 
+end
+
 /-- CHECKSIGADD helper compilation contains no control-flow delimiters. -/
 private theorem compileCheckSigAddTail_balancedControlFlow
     (keys : List PubKey) :
@@ -396,7 +402,7 @@ theorem compileCheckSigAdd_balancedControlFlow
 
 /-- A successful CHECKSIGADD tail consumes a prefix of signatures below its
     incoming accumulator and leaves one accumulator. -/
-private theorem Eval.compileCheckSigAddTail_success_shape
+private theorem Eval.compileCheckSigAddTail_success_shape [PrimitiveModel]
     (keys : List PubKey) {accumulator : StackElement}
     {stack altStack finalStack finalAlt : Stack}
     {flags : ScriptFlags} {ctx : TxContext}
@@ -446,7 +452,7 @@ private theorem Eval.compileCheckSigAddTail_success_shape
 
 /-- A successful nonempty CHECKSIGADD multisig body consumes a prefix of
     signatures and leaves one accumulator. -/
-theorem Eval.compileCheckSigAdd_success_shape
+theorem Eval.compileCheckSigAdd_success_shape [PrimitiveModel]
     (firstKey : PubKey) (keys : List PubKey)
     {stack altStack finalStack finalAlt : Stack}
     {flags : ScriptFlags} {ctx : TxContext}
@@ -548,7 +554,7 @@ private theorem compileKeyPushes_balancedControlFlow (keys : List PubKey) :
 
 /-- Invert a successful compiled CHECKMULTISIG, retaining the matched keys,
     signature count, dummy check, and NULLFAIL condition. -/
-theorem Eval.legacyMulti_checked_frame
+theorem Eval.legacyMulti_checked_frame [PrimitiveModel]
     {threshold : Nat} {keys : List PubKey}
     {stack altStack finalStack finalAlt : Stack}
     {flags : ScriptFlags} {ctx : TxContext}
@@ -624,7 +630,7 @@ theorem Eval.legacyMulti_checked_frame
 
 /-- Successful legacy multisignature compilation consumes an input prefix and
     replaces it with one boolean result. -/
-theorem Eval.legacyMulti_success_shape
+theorem Eval.legacyMulti_success_shape [PrimitiveModel]
     {threshold : Nat} {keys : List PubKey}
     {stack altStack finalStack finalAlt : Stack}
     {flags : ScriptFlags} {ctx : TxContext}

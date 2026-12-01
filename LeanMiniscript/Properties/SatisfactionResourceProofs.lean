@@ -27,6 +27,10 @@ def selectedOpSummary (fragment : CoreFragment) (expected : Bool) :
   if expected then (opPathBounds fragment).sat
   else (opPathBounds fragment).dsat
 
+section
+
+variable [PrimitiveModel]
+
 private theorem verifyResourceFrame
     (operand : StackElement) (flags : ScriptFlags) (ctx : TxContext)
     (truth : castToBool operand = true) :
@@ -184,10 +188,12 @@ inductive GeneratedResourceContract (fragment : CoreFragment)
       GeneratedResourceContract fragment witness expected flags txCtx
         ⟨.W, mods⟩
 
+end
+
 namespace GeneratedResourceContract
 
 /-- Erasing resource evidence recovers the existing generated contract. -/
-theorem toGeneratedContract
+theorem toGeneratedContract [PrimitiveModel]
     {fragment : CoreFragment} {witness : Witness} {expected : Bool}
     {flags : ScriptFlags} {txCtx : TxContext} {ty : MiniType}
     (contract : GeneratedResourceContract fragment witness expected flags txCtx ty) :
@@ -200,6 +206,10 @@ theorem toGeneratedContract
   | w input order facts executed => exact .w input order facts executed
 
 end GeneratedResourceContract
+
+section
+
+variable [PrimitiveModel]
 
 private theorem generatedResourceB_of_contract
     {fragment : CoreFragment} {witness : Witness} {expected : Bool}
@@ -275,7 +285,11 @@ private theorem generatedResourceW_of_contract
         (fun saved => (resources saved).alignOutputs (executed saved))
         stackSelected opSelected
 
+end
+
 namespace GeneratedResourceContract
+
+variable [PrimitiveModel]
 
 /-- Resource-aware sequential composition for `and_v`. -/
 theorem andV
@@ -511,7 +525,7 @@ theorem s
 end GeneratedResourceContract
 
 /-- Candidate-wide support for jointly selected generated resource paths. -/
-structure CandidatePair.SupportsGeneratedResources (pair : CandidatePair)
+structure CandidatePair.SupportsGeneratedResources [PrimitiveModel] (pair : CandidatePair)
     (scriptCtx : ScriptContext) (fragment : CoreFragment) (ty : MiniType)
     (flags : ScriptFlags) (txCtx : TxContext) : Prop where
   typed : HasType scriptCtx fragment ty
@@ -522,7 +536,7 @@ structure CandidatePair.SupportsGeneratedResources (pair : CandidatePair)
 
 /-- Resource-aware generated support aligned with source-order threshold
     children. -/
-inductive SupportsGeneratedResourcesList (scriptCtx : ScriptContext)
+inductive SupportsGeneratedResourcesList [PrimitiveModel] (scriptCtx : ScriptContext)
     (flags : ScriptFlags) (txCtx : TxContext) :
     List CandidatePair → List CoreFragment → List MiniType → Prop where
   | nil : SupportsGeneratedResourcesList scriptCtx flags txCtx [] [] []
@@ -537,6 +551,8 @@ inductive SupportsGeneratedResourcesList (scriptCtx : ScriptContext)
         (pairs ++ [pair]) (fragments ++ [fragment]) (types ++ [ty])
 
 namespace SupportsGeneratedResourcesList
+
+variable [PrimitiveModel]
 
 /-- Empty candidate support has empty aligned fragment and type rows. -/
 theorem nil_inv
@@ -619,6 +635,8 @@ theorem toSupportsGeneratedContract
   ⟨supported.typed,
     fun witness selected => (supported.sat witness selected).toGeneratedContract,
     fun witness selected => (supported.dsat witness selected).toGeneratedContract⟩
+
+variable [PrimitiveModel]
 
 /-- Project a resource-aware satisfaction contract through `satisfy`. -/
 theorem satisfyContract
@@ -743,7 +761,7 @@ theorem s
 
 end CandidatePair.SupportsGeneratedResources
 
-theorem generatedResources_zero (scriptCtx : ScriptContext)
+theorem generatedResources_zero [PrimitiveModel] (scriptCtx : ScriptContext)
     (env : SatEnv) (flags : ScriptFlags) :
     CandidatePair.SupportsGeneratedResources (satisfactionCandidates .zero env)
       scriptCtx .zero ⟨.B, { z := true, d := true, u := true }⟩ flags
@@ -763,7 +781,7 @@ theorem generatedResources_zero (scriptCtx : ScriptContext)
       · rfl
       · rfl
 
-theorem generatedResources_one (scriptCtx : ScriptContext)
+theorem generatedResources_one [PrimitiveModel] (scriptCtx : ScriptContext)
     (env : SatEnv) (flags : ScriptFlags) :
     CandidatePair.SupportsGeneratedResources (satisfactionCandidates .one env)
       scriptCtx .one ⟨.B, { z := true, u := true }⟩ flags env.txCtx := by
@@ -782,7 +800,7 @@ theorem generatedResources_one (scriptCtx : ScriptContext)
       · rfl
       · rfl
 
-theorem generatedResources_pk_k
+theorem generatedResources_pk_k [PrimitiveModel]
     {scriptCtx : ScriptContext} {key : PubKey} {env : SatEnv}
     {flags : ScriptFlags}
     (wellFormed : CoreFragment.WellFormed scriptCtx (.pk_k key))

@@ -9,6 +9,10 @@ namespace LeanMiniscript.Miniscript
 
 open LeanMiniscript.Script
 
+section
+
+variable [PrimitiveModel]
+
 /-- Balanced compilation identifies the exact `OP_IF` body when a fragment is
     closed by `OP_ENDIF`. -/
 theorem splitConditional_compile_ifThen (fragment : CoreFragment) :
@@ -32,6 +36,8 @@ def VExecution (fragment : CoreFragment) (args : Stack)
 def KExecution (fragment : CoreFragment) (args : Stack) (key : StackElement)
     (flags : ScriptFlags) (ctx : TxContext) : Prop :=
   ExecutesStackFrame (compile fragment) args [key] flags ctx
+
+end
 
 /-- The two exact output orders used by W wrappers. Wrapper `a` restores the
     protected element above its B result; wrapper `s` will leave the B result
@@ -72,6 +78,10 @@ end WStackOrder
 The resource and budget proof layers lift the same one-opcode execution steps
 into their respective frame contracts. These shared exact frames keep the
 duplicated step proofs in one place. -/
+
+section
+
+variable [PrimitiveModel]
 
 /-- `OP_BOOLAND` combines two decoded W-ordered operands into their logical
     conjunction, in either physical output order. -/
@@ -151,6 +161,8 @@ def WExecution (fragment : CoreFragment) (args : Stack) (result : StackElement)
     ExecutesStackFrame (compile fragment) (saved :: args)
       (order.outputs saved result) flags ctx
 
+end
+
 /-- A W-type execution together with the truth value of its B child result.
     The protected stack element is kept separate from that truth value. -/
 def WExecutionOutcome (fragment : CoreFragment) (args : Stack)
@@ -163,7 +175,7 @@ def WExecutionOutcome (fragment : CoreFragment) (args : Stack)
     result. Both W output orders produce the same source-order sum; the
     `BinaryDecoded` premise records the physical top-first operand order seen
     by `OP_ADD`. -/
-theorem WExecution.addToSaved
+theorem WExecution.addToSaved [PrimitiveModel]
     {fragment : CoreFragment} {args : Stack} {saved result : StackElement}
     {savedValue resultValue : Int} {order : WStackOrder}
     {flags : ScriptFlags} {ctx : TxContext}
@@ -217,7 +229,7 @@ theorem BExecutionOutcome.cleanStackResult
 
 /-- Wrapper `c` places a signature below the K fragment's own arguments, then
     converts its exact key output into a boolean B result. -/
-theorem KExecution.c
+theorem KExecution.c [PrimitiveModel]
     {fragment : CoreFragment} {args : Stack} {key signature : StackElement}
     {valid : Bool} {flags : ScriptFlags} {ctx : TxContext}
     (executed : KExecution fragment args key flags ctx)
@@ -244,7 +256,7 @@ theorem KExecution.c
 
 /-- Wrapper `v` consumes a truthy B result and turns successful execution into
     the silent V stack shape. -/
-theorem BExecution.v
+theorem BExecution.v [PrimitiveModel]
     {fragment : CoreFragment} {args : Stack} {result : StackElement}
     {flags : ScriptFlags} {ctx : TxContext}
     (executed : BExecution fragment args result flags ctx)
@@ -275,7 +287,7 @@ theorem BExecutionOutcome.v
 
 /-- Wrapper `a` protects one main-stack item on the alternate stack while its
     B child executes, then restores that item above the child's result. -/
-theorem BExecution.a
+theorem BExecution.a [PrimitiveModel]
     {fragment : CoreFragment} {args : Stack} {result : StackElement}
     {flags : ScriptFlags} {ctx : TxContext}
     (executed : BExecution fragment args result flags ctx) :
@@ -304,7 +316,7 @@ theorem BExecutionOutcome.a
 /-- Wrapper `s` swaps one protected element with its child's single argument.
     The singleton input is the semantic content of the wrapper's `o` typing
     premise; raw candidate propagation alone does not establish this shape. -/
-theorem BExecution.s
+theorem BExecution.s [PrimitiveModel]
     {fragment : CoreFragment} {argument result : StackElement}
     {flags : ScriptFlags} {ctx : TxContext}
     (executed : BExecution fragment [argument] result flags ctx) :
@@ -334,7 +346,7 @@ theorem BExecutionOutcome.s
 /-- Wrapper `n` executes `OP_0NOTEQUAL` on the child's exact result. The
     explicit four-byte decode premise is required because B truthiness alone
     does not imply that Script-number decoding succeeds. -/
-theorem BExecution.n
+theorem BExecution.n [PrimitiveModel]
     {fragment : CoreFragment} {args : Stack} {operand : StackElement}
     {value : Int} {flags : ScriptFlags} {ctx : TxContext}
     (executed : BExecution fragment args operand flags ctx)

@@ -25,7 +25,7 @@ theorem path_trans {target middle root : CoreFragment}
   | elseBranch _ ih => exact .elseBranch ih
   | threshold k before after _ ih => exact .threshold k before after ih
 
-def CheckedTrueRowAgreementVIn (sc : ScriptContext) (child root : CoreFragment) (env : SatEnv)
+def CheckedTrueRowAgreementVIn [PrimitiveModel] (sc : ScriptContext) (child root : CoreFragment) (env : SatEnv)
     (flags : ScriptFlags) (pa po : Witness) : Prop :=
   ∀ own expected rest, ExecutionContextIn sc root child env flags pa po own → child.keys.Nodup →
     satisfy child env = some expected →
@@ -34,6 +34,10 @@ def CheckedTrueRowAgreementVIn (sc : ScriptContext) (child root : CoreFragment) 
     CheckedSignature child env flags own → own = expected
 
 abbrev CheckedTrueRowAgreementV := CheckedTrueRowAgreementVIn .tapscript
+
+section
+
+variable [PrimitiveModel]
 
 theorem agree_B {child root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po own expected : Witness} {top : StackElement} {rest : Stack}
@@ -127,7 +131,13 @@ def CheckedMaterialIn (sc : ScriptContext) (child root : CoreFragment) (env : Sa
     ∀ sig ∈ own, ∀ key ∈ child.keys,
       checkSigWithEncoding checkSig checkSchnorrSig flags env.txCtx sig key.bytes = .ok true → sig ∈ expected
 
+end
+
 abbrev CheckedMaterial := CheckedMaterialIn .tapscript
+
+section
+
+variable [PrimitiveModel]
 
 theorem checkedMaterial_self (child : CoreFragment) (env : SatEnv) (flags : ScriptFlags) (pa po : Witness) :
     CheckedMaterialIn sc child child env flags pa po := by
@@ -297,9 +307,11 @@ def SmallerCheckedBIn (sc : ScriptContext) (parent root : CoreFragment) (env : S
     HasMalleability sc sub mx → mx.nonMalleable = true → SlotPath sub root →
     CheckedTrueRowAgreementBIn sc sub root env flags pa po
 
+end
+
 abbrev SmallerCheckedB := SmallerCheckedBIn .tapscript
 
-def SmallerCheckedVIn (sc : ScriptContext) (parent root : CoreFragment) (env : SatEnv) (flags : ScriptFlags)
+def SmallerCheckedVIn [PrimitiveModel] (sc : ScriptContext) (parent root : CoreFragment) (env : SatEnv) (flags : ScriptFlags)
     (pa po : Witness) : Prop :=
   ∀ sub, sizeOf sub < sizeOf parent → ∀ cx mx,
     HasType sc sub ⟨.V, cx⟩ → sub.WellFormed sc →
@@ -308,7 +320,7 @@ def SmallerCheckedVIn (sc : ScriptContext) (parent root : CoreFragment) (env : S
 
 abbrev SmallerCheckedV := SmallerCheckedVIn .tapscript
 
-theorem checked_or_i_self {X Y : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
+theorem checked_or_i_self [PrimitiveModel] {X Y : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po : Witness} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc (.or_i X Y) ⟨.B, cm⟩)
     (wf : (CoreFragment.or_i X Y).WellFormed sc)
@@ -318,7 +330,7 @@ theorem checked_or_i_self {X Y : CoreFragment} {env : SatEnv} {flags : ScriptFla
   checked_or_i_of_material typed wf mal nm .here
     (checkedMaterial_self _ env flags pa po) ih
 
-theorem checked_or_i_expressive {X Y root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
+theorem checked_or_i_expressive [PrimitiveModel] {X Y root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po : Witness} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc (.or_i X Y) ⟨.B, cm⟩)
     (wf : (CoreFragment.or_i X Y).WellFormed sc)
@@ -329,7 +341,7 @@ theorem checked_or_i_expressive {X Y root : CoreFragment} {env : SatEnv} {flags 
   checked_or_i_of_material typed wf mal nm path
     (checkedMaterial_expressive typed wf mal nm e path nodup) ih
 
-theorem checkedV_and_v_step {X Y root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
+theorem checkedV_and_v_step [PrimitiveModel] {X Y root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po : Witness} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc (.and_v X Y) ⟨.V, cm⟩)
     (wf : (CoreFragment.and_v X Y).WellFormed sc)
@@ -377,7 +389,7 @@ theorem typedV_dsat_impossible {child : CoreFragment} {cm : CorrectnessModifiers
     cases (satisfactionCandidates _ env).sat <;> cases (satisfactionCandidates _ env).dsat <;> rfl
 termination_by sizeOf child
 
-theorem V_pair {child : CoreFragment} {env : SatEnv} {own expected : Witness}
+theorem V_pair [PrimitiveModel] {child : CoreFragment} {env : SatEnv} {own expected : Witness}
     {cm : CorrectnessModifiers} (typed : HasType sc child ⟨.V, cm⟩)
     (canonical : satisfy child env = some expected) :
     PairItems (LocalSlot child env own expected) (satisfactionCandidates child env) := by
@@ -389,7 +401,7 @@ theorem V_pair {child : CoreFragment} {env : SatEnv} {own expected : Witness}
     intro witness projection
     cases projection
 
-theorem checkedMaterial_V {child root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
+theorem checkedMaterial_V [PrimitiveModel] {child root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po : Witness} {cm : CorrectnessModifiers}
     (typed : HasType sc child ⟨.V, cm⟩)
     (path : SlotPath child root) (nodup : root.keys.Nodup) :
@@ -407,7 +419,7 @@ theorem checkedMaterial_V {child root : CoreFragment} {env : SatEnv} {flags : Sc
     exact supported.1 pa context.canonical sig disclosed member key keyMem valid
       (successful_slot_size context.version (context.keySizes key (context.childKeys key keyMem)) checked)
 
-theorem checkedV_or_i_step {X Y root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
+theorem checkedV_or_i_step [PrimitiveModel] {X Y root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po : Witness} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc (.or_i X Y) ⟨.V, cm⟩)
     (wf : (CoreFragment.or_i X Y).WellFormed sc)
@@ -451,14 +463,14 @@ def BPending (root fragment : CoreFragment) (mm : MalleabilityModifiers) : Prop 
     | .or_i _ _ => fragment ≠ root ∧ mm.e = false
     | _ => True
 
-theorem checkedB_no_keys {fragment root : CoreFragment} (env : SatEnv) (flags : ScriptFlags)
+theorem checkedB_no_keys [PrimitiveModel] {fragment root : CoreFragment} (env : SatEnv) (flags : ScriptFlags)
     (pa po : Witness) (keys : fragment.keys = []) :
     CheckedTrueRowAgreementBIn sc fragment root env flags pa po := by
   intro own expected top rest context nodup canonical bounded run truth checked
   obtain ⟨sig, member, key, keyMem, valid⟩ := checked
   simp [keys] at keyMem
 
-theorem checkedB_step {fragment root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
+theorem checkedB_step [PrimitiveModel] {fragment root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po : Witness} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.B, cm⟩) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment mm) (nm : mm.nonMalleable = true)
@@ -511,7 +523,7 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   LeanMiniscript.Extraction Transport OrI OrDC SignedV ThresholdUnit
   DsatMaterial FalseUniform SlotLocal CompositeRows VRows
 
-theorem free_of_sources {choice active root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
+theorem free_of_sources [PrimitiveModel] {choice active root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po own expected consumed : Witness}
     (material : CheckedMaterialIn sc choice root env flags pa po)
     (context : ExecutionContextIn sc root choice env flags pa po own)
@@ -535,6 +547,10 @@ theorem dsat_sources {condition target : CoreFragment} {env : SatEnv} {actual ds
   intro item member
   have small := expressive_dsat_items_small typed wf mal nm e sound sizes canonical item member
   exact localSlot_short (by omega)
+
+section
+
+variable [PrimitiveModel]
 
 theorem split_contexts {choice X Y root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po left right : Witness} {rest : Stack}
@@ -643,6 +659,8 @@ theorem checkedV_or_c_step {X Y root : CoreFragment} {env : SatEnv} {flags : Scr
         have eqY := agree_V ty wf.2 hy ny iy ccy ndy satY byBound runY
         rw [expectedEq, eqX, eqY]
 
+end
+
 theorem andor_candidate_rows {X Y Z : CoreFragment} {env : SatEnv} {expected : Witness}
     (canonical : satisfy (.andor X Y Z) env = some expected) :
     (∃ sx sy, expected = sy ++ sx ∧ satisfy X env = some sx ∧ satisfy Y env = some sy ∧
@@ -655,7 +673,7 @@ theorem andor_candidate_rows {X Y Z : CoreFragment} {env : SatEnv} {expected : W
   · obtain ⟨dx, sz, cx, cz, eq⟩ := CandidateResult.combine_usableWitness_iff.mp right
     exact Or.inr ⟨dx, sz, eq, cx, cz, excluded⟩
 
-theorem checkedV_andor_step {X Y Z root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
+theorem checkedV_andor_step [PrimitiveModel] {X Y Z root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po : Witness} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc (.andor X Y Z) ⟨.V, cm⟩)
     (wf : (CoreFragment.andor X Y Z).WellFormed sc)
@@ -743,7 +761,7 @@ theorem checkedV_andor_step {X Y Z root : CoreFragment} {env : SatEnv} {flags : 
           · exact (freeY sigY).elim
         · exact (freeX sigX).elim
 
-theorem checkedV_from_smaller_B {fragment root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
+theorem checkedV_from_smaller_B [PrimitiveModel] {fragment root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po : Witness} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.V, cm⟩) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment mm) (nm : mm.nonMalleable = true)

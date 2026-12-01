@@ -129,7 +129,7 @@ the fragment's compiled script runs the witness to a truthy singleton under
 the transaction context Core assigns to the leaf. Every premise is one the
 `TapscriptNonMalleability` proof already has; this is the inversion of
 `verifyCoreScripts_of_taproot_runtime` for an arbitrary accepted witness. -/
-theorem tapscript_bounded_accepts_of_coreVerifyScript
+theorem tapscript_bounded_accepts_of_coreVerifyScript [PrimitiveModel]
     (sane : SaneFragment .tapscript) (bytes scriptPubKey : ByteArray)
     (suffix : List ByteArray) (env : SatEnv) (flags : CoreVerificationFlags)
     (ctx : TxContext) (oracles : SignatureVersion → ByteArray → CryptoOracle)

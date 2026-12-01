@@ -62,6 +62,8 @@ private theorem splitConditional_ifElse_closed
   simpa using
     splitConditional_balanced_ifElse thenBalanced elseBalanced (suffix := [])
 
+variable [PrimitiveModel]
+
 /-- A successful execution across a balanced prefix decomposes at the exact
     prefix boundary. Balanced control flow ensures that a conditional opened
     in the prefix cannot consume delimiters from the suffix. -/

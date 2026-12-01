@@ -14,14 +14,14 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   WBoolean ThresholdAlt ThresholdUnit AndorForced AndBForced
   OrDFalseFamily ForcedK
 
-def SignedDsatBIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def SignedDsatBIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ cm mm, HasType sc fragment ⟨.B, cm⟩ → fragment.WellFormed sc →
     HasMalleability sc fragment mm → mm.nonMalleable = true →
     cm.d = true → mm.e = true → mm.s = true → AmbientDsatCompleteIn sc fragment
 
 abbrev SignedDsatB := SignedDsatBIn .tapscript
 
-def AmbientDsatCompleteWIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def AmbientDsatCompleteWIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ (parent : CoreFragment) (env : SatEnv) (flags : ScriptFlags)
     (pa po own : Witness) (saved top : StackElement) (rest : Stack) (order : BaseWOutputOrder),
     ExecutionContextIn sc parent fragment env flags pa po own → fragment.keys.Nodup →
@@ -31,6 +31,10 @@ def AmbientDsatCompleteWIn (sc : ScriptContext) (fragment : CoreFragment) : Prop
     ¬ CheckedSignature fragment env flags own → dissatisfy fragment env = some own
 
 abbrev AmbientDsatCompleteW := AmbientDsatCompleteWIn .tapscript
+
+section
+
+variable [PrimitiveModel]
 
 theorem dsatCompleteW_a {X : CoreFragment} {cx : CorrectnessModifiers}
     (tx : HasType sc X ⟨.B, cx⟩) (wx : X.WellFormed sc)
@@ -102,6 +106,8 @@ theorem signedDsatB_or_d_step {X Y : CoreFragment}
         (ih _ (by simp; omega) _ _ tx wf.1 hx nx dx ex sx)
         (ih _ (by simp; omega) _ _ ty wf.2 hy ny d e sy)
 
+end
+
 theorem andor_Bd_children {X Y Z : CoreFragment} {cm : CorrectnessModifiers}
     (typed : HasType sc (.andor X Y Z) ⟨.B, cm⟩) (d : cm.d = true) :
     ∃ cx cy cz, HasType sc X ⟨.B, cx⟩ ∧ cx.d = true ∧ cx.u = true ∧
@@ -120,6 +126,10 @@ theorem andor_Bd_children {X Y Z : CoreFragment} {cm : CorrectnessModifiers}
         subst baseZ
         exact ⟨cx, cy, cz, tx, dx, ux, ty, tz,
           (congrArg (fun t : MiniType => t.mods.d) eq).symm.trans d⟩
+
+section
+
+variable [PrimitiveModel]
 
 theorem signedDsatB_andor_step {X Y Z : CoreFragment}
     (ihSigned : ∀ child, sizeOf child < sizeOf (CoreFragment.andor X Y Z) → SignedDsatBIn sc child)
@@ -266,6 +276,8 @@ theorem boolean_run_frame_any {isOr : Bool} {X Y : CoreFragment} {cx cy : Correc
   · rw [tailEq] at runY
     simpa [Witness.toInitialStack] using runY
 
+end
+
 theorem boolean_dsat_selector_signed {isOr : Bool} {X Y : CoreFragment}
     {cx cy : CorrectnessModifiers} {mx my : MalleabilityModifiers}
     (tx : HasType sc X ⟨.B, cx⟩) (ty : HasType sc Y ⟨.W, cy⟩)
@@ -288,6 +300,10 @@ theorem boolean_dsat_selector_signed {isOr : Bool} {X Y : CoreFragment}
     rw [sel]
     exact rawUnsigned_select_signed_eq raw
       ((malleabilityCandidateSound env wx tx hx).signedSat sx).combine_left.markOvercomplete
+
+section
+
+variable [PrimitiveModel]
 
 theorem dsatComplete_boolean_signed {isOr : Bool} {X Y : CoreFragment}
     {cx cy : CorrectnessModifiers} {mx my : MalleabilityModifiers}
@@ -466,11 +482,13 @@ theorem signedDsat_or_i_right {X Y : CoreFragment} {cx cy : CorrectnessModifiers
     (ih Y (by simp; omega) cy my ty wy hy ny dy ey sy)
     (uniform_signedForcedB X cx mx tx wx hx nx sx fx)
 
+end
+
 def RemainingSignedDsat : CoreFragment → Prop
   | .or_i _ _ | .c (.or_i _ _) | .c (.andor _ _ _) | .thresh _ _ | .multi_a _ _ => True
   | _ => False
 
-theorem signedDsatB_c_step (X : CoreFragment)
+theorem signedDsatB_c_step [PrimitiveModel] (X : CoreFragment)
     (residual : RemainingSignedDsat (.c X) → SignedDsatBIn sc (.c X)) : SignedDsatBIn sc (.c X) := by
   intro cm mm typed wf mal nm d e s
   have original := typed
@@ -485,7 +503,7 @@ theorem signedDsatB_c_step (X : CoreFragment)
     | or_i _tx _ty => exact residual trivial _ mm original wf mal nm d e s
     | andor _tx _dx _ux _ty _tz => exact residual trivial _ mm original wf mal nm d e s
 
-theorem signedDsatB_constructor_step (fragment : CoreFragment)
+theorem signedDsatB_constructor_step [PrimitiveModel] (fragment : CoreFragment)
     (ih : ∀ child, sizeOf child < sizeOf fragment → SignedDsatBIn sc child)
     (unsigned : ∀ child, sizeOf child < sizeOf fragment → UnsignedFalseIn sc child)
     (residual : RemainingSignedDsat fragment → SignedDsatBIn sc fragment) : SignedDsatBIn sc fragment := by
@@ -568,6 +586,10 @@ theorem multiA_tail_balanced (keys : List PubKey) :
   | cons key keys ih =>
     exact .append (.append (.atom (by simp [NonConditional]))
       (.atom (by simp [NonConditional]))) ih
+
+section
+
+variable [PrimitiveModel]
 
 theorem multiA_finish_comparison
     {k : Nat} {firstKey : PubKey} {keys : List PubKey}
@@ -732,6 +754,8 @@ theorem multiA_unsigned_witness {k : Nat} {keys : List PubKey}
   have positive : k ≠ 0 := by have := threshold.1; omega
   simpa [positive, boolToElement] using comparison
 
+end
+
 theorem multiA_candidate_guard {k : Nat} {keys : List PubKey}
     (wf : (CoreFragment.multi_a k keys).WellFormed sc) :
     candidateThresholdValid k keys.length := by
@@ -745,7 +769,7 @@ theorem multiA_dsat_projection {k : Nat} {keys : List PubKey} {env : SatEnv}
     dissatisfy (.multi_a k keys) env = some (List.replicate keys.length falseElement) := by
   simp [dissatisfy, multiACandidates, valid, CandidateResult.usableWitness?, CandidateResult.usable]
 
-theorem ambientDsatComplete_multi_a {k : Nat} {keys : List PubKey}
+theorem ambientDsatComplete_multi_a [PrimitiveModel] {k : Nat} {keys : List PubKey}
     (wf : (CoreFragment.multi_a k keys).WellFormed sc) :
     AmbientDsatCompleteIn sc (.multi_a k keys) := by
   intro parent env flags pa po own top rest context _nodup _bounded run _falsehood free
@@ -754,7 +778,7 @@ theorem ambientDsatComplete_multi_a {k : Nat} {keys : List PubKey}
   rw [actual.1]
   exact multiA_dsat_projection (multiA_candidate_guard wf)
 
-theorem signedDsatB_multi_a (k : Nat) (keys : List PubKey) : SignedDsatBIn sc (.multi_a k keys) := by
+theorem signedDsatB_multi_a [PrimitiveModel] (k : Nat) (keys : List PubKey) : SignedDsatBIn sc (.multi_a k keys) := by
   intro _cm _mm _typed wf _mal _nm _d _e _s
   exact ambientDsatComplete_multi_a wf
 
@@ -762,7 +786,7 @@ def RemainingSignedDsatAfterMultiA : CoreFragment → Prop
   | .or_i _ _ | .c (.or_i _ _) | .c (.andor _ _ _) | .thresh _ _ => True
   | _ => False
 
-theorem signedDsatB_constructor_step_after_multi_a (fragment : CoreFragment)
+theorem signedDsatB_constructor_step_after_multi_a [PrimitiveModel] (fragment : CoreFragment)
     (ih : ∀ child, sizeOf child < sizeOf fragment → SignedDsatBIn sc child)
     (unsigned : ∀ child, sizeOf child < sizeOf fragment → UnsignedFalseIn sc child)
     (residual : RemainingSignedDsatAfterMultiA fragment → SignedDsatBIn sc fragment) :

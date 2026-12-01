@@ -7,7 +7,7 @@ open LeanMiniscript.Script
 
 /-- A successful suffix after a balanced prefix can be replaced whenever the
 replacement preserves every successful execution of that suffix. -/
-theorem Eval.replaceSuccessfulSuffix
+theorem Eval.replaceSuccessfulSuffix [PrimitiveModel]
     {prefixScript suffix replacement : Script}
     {stack altStack out outAlt : Stack}
     {flags : ScriptFlags} {ctx : TxContext}
@@ -262,6 +262,8 @@ theorem Eval.replaceSuccessfulSuffix
 @[simp] private theorem castToBool_boolToElement (value : Bool) :
     castToBool (boolToElement value) = value := by
   cases value <;> simp [boolToElement]
+
+variable [PrimitiveModel]
 
 /-- A successful `EQUAL VERIFY` execution is preserved by `EQUALVERIFY`. -/
 theorem Eval.fuseEqualVerify

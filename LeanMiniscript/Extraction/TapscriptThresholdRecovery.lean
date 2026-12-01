@@ -52,7 +52,7 @@ theorem threshold_children_static {k : Nat} {children : List CoreFragment}
 
 /-- The retained source row for a checked key is selected, even when the
     threshold is nested inside another branch. -/
-theorem checked_threshold_position_of_path {k children root env flags args other consumed canonical cm mm positions}
+theorem checked_threshold_position_of_path [PrimitiveModel] {k children root env flags args other consumed canonical cm mm positions}
     (typed : HasType sc (.thresh k children) ⟨.B, cm⟩)
     (wf : (CoreFragment.thresh k children).WellFormed sc)
     (mal : HasMalleability sc (.thresh k children) mm) (nm : mm.nonMalleable = true)
@@ -86,7 +86,7 @@ theorem checked_threshold_position_of_path {k children root env flags args other
     exact P2WSHRecovery.expressive_dsat_excludes_checked ctx ct cw ch cn ce
       (fun k hk => ctx.keys k (threshold_keys_member childMem k hk)) dsat checked contains
 
-private theorem ExecutedRows.true_at {env flags bases children bits blocks}
+private theorem ExecutedRows.true_at [PrimitiveModel] {env flags bases children bits blocks}
     (rows : ExecutedRows env flags bases children bits blocks) {i : Nat} {child : CoreFragment}
     (childAt : children[i]? = some child) (positive : bits[i]? = some true) :
     ∃ base block rest top, bases[i]? = some base ∧ block ∈ blocks ∧ ExecutedRow env flags child block rest top base ∧
@@ -105,7 +105,7 @@ private theorem ExecutedRows.true_at {env flags bases children bits blocks}
 
 /-- The child induction hypotheses concern only the execution of the child
     itself. Selection, disjointness, and disclosure are discharged at the parent. -/
-theorem threshold_frame_of_children {k children root env flags args other consumed canonical cm mm rest top}
+theorem threshold_frame_of_children [PrimitiveModel] {k children root env flags args other consumed canonical cm mm rest top}
     (typed : HasType sc (.thresh k children) ⟨.B, cm⟩)
     (wf : (CoreFragment.thresh k children).WellFormed sc)
     (mal : HasMalleability sc (.thresh k children) mm) (nm : mm.nonMalleable = true)

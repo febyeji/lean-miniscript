@@ -24,7 +24,7 @@ theorem nonunit_shape {fragment : CoreFragment} {cm : CorrectnessModifiers} {mm 
   · cases typed; cases u
   · cases typed; cases u
 
-theorem decodedZero_or_d {X Y : CoreFragment} {cx cy : CorrectnessModifiers}
+theorem decodedZero_or_d [PrimitiveModel] {X Y : CoreFragment} {cx cy : CorrectnessModifiers}
     (tx : HasType sc X ⟨.B, cx⟩) (ty : HasType sc Y ⟨.B, cy⟩)
     (wx : X.WellFormed sc) (wy : Y.WellFormed sc)
     (completeX : AmbientDsatCompleteIn sc X) (completeY : DecodedZeroDsatCompleteIn sc Y) :
@@ -72,7 +72,7 @@ theorem or_d_nonunit_guards {X Y : CoreFragment} {cm : CorrectnessModifiers} {mm
         cases a <;> cases b <;> simp
       exact split _ _ signed s
 
-theorem nonunit_or_d (X Y : CoreFragment)
+theorem nonunit_or_d [PrimitiveModel] (X Y : CoreFragment)
     (unit : ∀ sub, sizeOf sub < sizeOf (CoreFragment.or_d X Y) → UnsignedFalseIn sc sub)
     (nonunit : ∀ sub, sizeOf sub < sizeOf (CoreFragment.or_d X Y) → UnsignedNonunitZeroIn sc sub)
     (signed : ∀ sub, sizeOf sub < sizeOf (CoreFragment.or_d X Y) → SignedDsatCompleteBIn sc sub) :
@@ -87,7 +87,7 @@ theorem nonunit_or_d (X Y : CoreFragment)
     · exact nonunit Y (by simp; omega) cy my ty wf.2 hy ny dy uy ey sy
     · exact decodedZero_of_ambient (signed Y (by simp; omega) cy my ty wf.2 hy ny dy ey sy)
 
-theorem nonunit_j (X : CoreFragment) : UnsignedNonunitZeroIn sc (.j X) := by
+theorem nonunit_j [PrimitiveModel] (X : CoreFragment) : UnsignedNonunitZeroIn sc (.j X) := by
   intro cm mm typed wf mal nm _d _u e _s
   cases typed with
   | j_wrap tx _nonzero =>
@@ -119,7 +119,7 @@ theorem andor_d_guards {X Y Z : CoreFragment} {cm : CorrectnessModifiers}
         subst bzz
         exact ⟨_, cy, cz, tx, dx, ux, ty, tz, pd, pu⟩
 
-theorem decodedZero_andor {X Y Z : CoreFragment} {cx cy cz : CorrectnessModifiers}
+theorem decodedZero_andor [PrimitiveModel] {X Y Z : CoreFragment} {cx cy cz : CorrectnessModifiers}
     {mx : MalleabilityModifiers}
     (tx : HasType sc X ⟨.B, cx⟩) (ty : HasType sc Y ⟨.B, cy⟩)
     (tz : HasType sc Z ⟨.B, cz⟩)
@@ -156,7 +156,7 @@ theorem decodedZero_andor {X Y Z : CoreFragment} {cx cy cz : CorrectnessModifier
   rw [selector env]
   exact CandidateResult.combine_usableWitness_iff.mpr ⟨left, right, dx, dz, rfl⟩
 
-theorem nonunit_andor (X Y Z : CoreFragment)
+theorem nonunit_andor [PrimitiveModel] (X Y Z : CoreFragment)
     (unit : ∀ sub, sizeOf sub < sizeOf (CoreFragment.andor X Y Z) → UnsignedFalseIn sc sub)
     (nonunit : ∀ sub, sizeOf sub < sizeOf (CoreFragment.andor X Y Z) → UnsignedNonunitZeroIn sc sub)
     (signed : ∀ sub, sizeOf sub < sizeOf (CoreFragment.andor X Y Z) → SignedDsatCompleteBIn sc sub) :
@@ -216,6 +216,8 @@ theorem or_i_nonunit_guards {X Y : CoreFragment} {cm : CorrectnessModifiers}
             exact Or.inl ⟨OrIDsat.expressive_implies_d tx hx ex, ex, fy⟩
           · obtain ⟨ey, fx⟩ := Bool.and_eq_true_iff.mp right
             exact Or.inr ⟨OrIDsat.expressive_implies_d ty hy ey, ey, fx⟩
+
+variable [PrimitiveModel]
 
 theorem or_i_decoded_children {X Y parent : CoreFragment} {cx cy : CorrectnessModifiers}
     {env : SatEnv} {flags : ScriptFlags} {pa po own : Witness} {value : StackElement} {rest : Stack}
@@ -362,6 +364,8 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   LeanMiniscript.Extraction OrI SignedExchange VRestComplete ThreshComplete
   FalseUniform
 
+variable [PrimitiveModel]
+
 theorem uniform_BSuccessComplete (fragment : CoreFragment) : BSuccessCompleteIn sc fragment :=
   completeB_from_false_families fragment
     (fun child _smaller => uniform_conditionFalseComplete child)
@@ -417,7 +421,7 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   LeanMiniscript.Extraction OrI ThresholdRun ThresholdCanonical FalseUniform
   SuccessUniform
 
-theorem row_agreement_noChecked {child parent : CoreFragment} {cm : CorrectnessModifiers}
+theorem row_agreement_noChecked [PrimitiveModel] {child parent : CoreFragment} {cm : CorrectnessModifiers}
     {mm : MalleabilityModifiers} {env : SatEnv} {flags : ScriptFlags} {pa po own expected : Witness}
     {top : StackElement} {rest : Stack}
     (typed : HasType sc child ⟨.B, cm⟩) (wf : child.WellFormed sc)
@@ -439,13 +443,13 @@ theorem row_agreement_noChecked {child parent : CoreFragment} {cm : CorrectnessM
     have selected : dissatisfy child env = some expected := by simpa [rowResult, truth, dissatisfy] using projection
     exact Option.some.inj (actual.symm.trans selected)
 
-def CheckedTrueRowAgreementBIn (sc : ScriptContext) (child parent : CoreFragment) (env : SatEnv) (flags : ScriptFlags) (pa po : Witness) : Prop :=
+def CheckedTrueRowAgreementBIn [PrimitiveModel] (sc : ScriptContext) (child parent : CoreFragment) (env : SatEnv) (flags : ScriptFlags) (pa po : Witness) : Prop :=
   ∀ own expected top rest, ExecutionContextIn sc parent child env flags pa po own → child.keys.Nodup →
     satisfy child env = some expected →
     (∀ item ∈ own.toInitialStack ++ rest, item.size ≤ maxScriptElementSize) →
     Eval (compile child) (own.toInitialStack ++ rest) [] flags env.txCtx (.success (top :: rest) []) →
     castToBool top = true → CheckedSignature child env flags own → own = expected
 
-abbrev CheckedTrueRowAgreementB := CheckedTrueRowAgreementBIn .tapscript
+abbrev CheckedTrueRowAgreementB [PrimitiveModel] := CheckedTrueRowAgreementBIn .tapscript
 
 end LeanMiniscript.Extraction.TapscriptRecovery.OriginCounts

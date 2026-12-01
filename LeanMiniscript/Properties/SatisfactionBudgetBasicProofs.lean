@@ -6,6 +6,8 @@ open LeanMiniscript.Miniscript LeanMiniscript.Script
 
 namespace GeneratedBudgetContract
 
+variable [PrimitiveModel]
+
 theorem andV
     {first second : CoreFragment} {firstWitness secondWitness : Witness}
     {expected : Bool} {firstMods : CorrectnessModifiers} {secondType : MiniType}
@@ -141,7 +143,7 @@ theorem s {fragment : CoreFragment} {witness : Witness} {expected : Bool}
 
 end GeneratedBudgetContract
 
-structure CandidatePair.SupportsGeneratedBudgets (pair : CandidatePair)
+structure CandidatePair.SupportsGeneratedBudgets [PrimitiveModel] (pair : CandidatePair)
     (scriptCtx : ScriptContext) (fragment : CoreFragment) (ty : MiniType)
     (flags : ScriptFlags) (txCtx : TxContext) : Prop where
   typed : HasType scriptCtx fragment ty
@@ -152,7 +154,7 @@ structure CandidatePair.SupportsGeneratedBudgets (pair : CandidatePair)
 
 /-- Budget-aware generated support aligned with source-order threshold
     children. -/
-inductive SupportsGeneratedBudgetsList (scriptCtx : ScriptContext)
+inductive SupportsGeneratedBudgetsList [PrimitiveModel] (scriptCtx : ScriptContext)
     (flags : ScriptFlags) (txCtx : TxContext) :
     List CandidatePair → List CoreFragment → List MiniType → Prop where
   | nil : SupportsGeneratedBudgetsList scriptCtx flags txCtx [] [] []
@@ -167,6 +169,8 @@ inductive SupportsGeneratedBudgetsList (scriptCtx : ScriptContext)
         (pairs ++ [pair]) (fragments ++ [fragment]) (types ++ [ty])
 
 namespace SupportsGeneratedBudgetsList
+
+variable [PrimitiveModel]
 
 /-- Empty candidate support has empty aligned fragment and type rows. -/
 theorem nil_inv
@@ -249,6 +253,8 @@ theorem toSupportsGeneratedContract
   ⟨supported.typed,
     fun witness selected => (supported.sat witness selected).toGeneratedContract,
     fun witness selected => (supported.dsat witness selected).toGeneratedContract⟩
+
+variable [PrimitiveModel]
 
 /-- Project a budget-aware satisfaction contract through `satisfy`. -/
 theorem satisfyContract

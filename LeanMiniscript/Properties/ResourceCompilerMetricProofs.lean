@@ -200,7 +200,7 @@ theorem nonPushOpCount_compileWithKeyHash_eq
 
 /-- Static opcode accounting on the formal compiler equals the executable
     resource-analysis compiler's accounting. -/
-theorem nonPushOpCount_compileForResourceAnalysis (fragment : CoreFragment) :
+theorem nonPushOpCount_compileForResourceAnalysis [PrimitiveModel] (fragment : CoreFragment) :
     nonPushOpCount (compile fragment) =
       nonPushOpCount (compileForResourceAnalysis fragment) := by
   unfold compile compileForResourceAnalysis
@@ -224,7 +224,7 @@ theorem resourceUsage_staticOps_eq_compile (fragment : CoreFragment) :
 
 /-- Satisfaction opcode summaries can be stated directly using the formal
     compiled script's static opcode count. -/
-theorem maxSatisfactionOpCount_eq_compile (fragment : CoreFragment) :
+theorem maxSatisfactionOpCount_eq_compile [PrimitiveModel] (fragment : CoreFragment) :
     maxSatisfactionOpCount fragment =
       (opPathBounds fragment).sat.map fun dynamic =>
         nonPushOpCount (compile fragment) + dynamic := by

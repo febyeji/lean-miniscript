@@ -230,7 +230,7 @@ theorem compileWithKeyHash_scriptAllowed
 
 /-- The model compiler emits only opcodes allowed by the fragment's validated
 Script context. -/
-theorem compile_scriptAllowed {ctx : ScriptContext} {fragment : CoreFragment}
+theorem compile_scriptAllowed [PrimitiveModel] {ctx : ScriptContext} {fragment : CoreFragment}
     (wellFormed : fragment.WellFormed ctx) :
     ScriptAllowed ctx (compile fragment) :=
   compileWithKeyHash_scriptAllowed modelKeyHash wellFormed
@@ -258,7 +258,7 @@ theorem compileCheckedWithKeyHash_scriptAllowed
   compileWithKeyHash_scriptAllowed keyHash checked.wellFormed
 
 /-- Checked core compilation with the model HASH160 boundary is context-safe. -/
-theorem compileChecked_scriptAllowed {ctx : ScriptContext}
+theorem compileChecked_scriptAllowed [PrimitiveModel] {ctx : ScriptContext}
     (checked : CheckedFragment ctx) :
     ScriptAllowed ctx (compileChecked checked) :=
   compile_scriptAllowed checked.wellFormed
@@ -556,7 +556,7 @@ theorem compileWithKeyHash_balancedControlFlow
   (compileWithKeyHash_conforms keyHash fragment).balancedControlFlow
 
 /-- The model's abstract-HASH160 compiler always emits balanced control flow. -/
-theorem compile_balancedControlFlow (fragment : CoreFragment) :
+theorem compile_balancedControlFlow [PrimitiveModel] (fragment : CoreFragment) :
     BalancedControlFlow (compile fragment) :=
   compileWithKeyHash_balancedControlFlow modelKeyHash fragment
 

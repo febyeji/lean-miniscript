@@ -818,31 +818,33 @@ the same provider and oracle. These material and compilation theorems apply
 before the compiled-spend execution and recovery inductions.
 [Native transaction material](../LeanMiniscript/Extraction/NativeTransactionMaterialProofs.lean).
 
+## Round 9
+
+For native P2WSH and committed, annex-free Tapscript, `NativeTransaction.Spend.satisfaction`
+proves that the generated final witness passes `verifyTransactionInput`.
+`dissatisfaction` gives the exact EVAL_FALSE error for a generated
+dissatisfaction, and `resources` rules out a resource-limit error for
+either generated projection. `unique` recovers the original arguments
+from a successful competing witness on the same input and suffix. It
+takes the named third-party knowledge assumptions and the finite slot
+and P2WSH signature-role checks. All four take the concrete compiled
+bytes, transaction setup, flags, signing context and checked provider.
+[Native spend theorems](../LeanMiniscript/Extraction/NativeTransactionSpendProofs.lean).
+
+The existing execution, resource and recovery inductions quantify over the
+hash and signature callbacks. The native theorems instantiate them with the
+transaction oracle for the actual input, amount, version and scriptCode.
+`family_eq_spec` identifies that oracle with the independent ECDSA, BIP340
+and digest specifications. `eval_iff` and `runtimeEval_iff` relate their
+execution judgments at a fixed scriptCode. CI checks the eight generic
+obligation types and traverses the four native proof dependencies for use
+of the default abstract primitives.
+[Transaction primitive proofs](../LeanMiniscript/Extraction/TransactionOracleTrace.lean),
+[dependency audit](../scripts/proof_axioms.lean).
+
 ## Next proof steps
 
-1. **Reached transaction primitives (rank 8).** Each ECDSA, Schnorr and
-   digest query of the transaction oracle agrees with its mathematical
-   specification. At a fixed signing scriptCode, `TransactionOracleTrace.eval_iff`
-   and `runtimeEval_iff` characterize every transaction evaluator result by
-   the big-step and source-order runtime relations instantiated with those
-   specifications. Neither statement requires an oracle-agreement premise.
-   [Transaction primitive proofs](../LeanMiniscript/Extraction/TransactionOracleTrace.lean).
-   The runtime trace follows actual control flow, signature
-   parsing, ordered multisig checks and first errors. For native P2WSH and
-   Tapscript the four compiled obligations now admit an interpretation of
-   the opaque symbols on that witness's trace. Compilation needs the
-   HASH160 width at the fragment's PKH leaves. Concrete serialization gives
-   the same bytes when those specific key hashes agree. With no PKH leaf
-   the compilation check is unconditional. The scoped generator construction
-   above reduces the environment premises to a transaction check and named
-   model assumptions. Parameterizing the existing native execution and
-   recovery proofs over the concrete primitives would remove the transport
-   through opaque symbols. Signature reuse, key binding, preimage secrecy
-   and second-preimage resistance concern third-party knowledge.
-   [Compiler input proofs](../LeanMiniscript/Extraction/CompilerKeyHashProofs.lean),
-   [Runtime trace](../LeanMiniscript/Script/ReachedOracleProofs.lean),
-   [transaction obligations](../LeanMiniscript/Extraction/CompiledOracleTraceProofs.lean).
-2. **Legacy run and upstream profile (rank 9).** All eight registered
+1. **Legacy run and upstream profile (rank 9).** All eight registered
    legacy spend obligations hold. Extending `Run` to allow signature
    deletion would cover additional BASE scriptCodes. Under the current
    contract, an OP_0 at an opcode boundary can rule out a run even with

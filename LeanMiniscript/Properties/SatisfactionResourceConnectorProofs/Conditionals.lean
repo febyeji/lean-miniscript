@@ -1,6 +1,8 @@
 import LeanMiniscript.Properties.SatisfactionResourceProofs
 import LeanMiniscript.Properties.SatisfactionResourceConnectorProofs.Frames
 
+variable [LeanMiniscript.Script.PrimitiveModel]
+
 namespace LeanMiniscript.Properties
 
 open LeanMiniscript.Miniscript

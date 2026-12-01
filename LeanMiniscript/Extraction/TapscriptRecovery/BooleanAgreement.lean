@@ -12,7 +12,7 @@ namespace LeanMiniscript.Extraction.TapscriptRecovery.BChoiceMaterial
 open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   LeanMiniscript.Extraction OriginCounts SlotLocal CompositeRows
 
-theorem checkedMaterial_canonical_root {child root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
+theorem checkedMaterial_canonical_root [PrimitiveModel] {child root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po : Witness} (path : SlotPath child root) (nodup : root.keys.Nodup)
     (rootCanonical : (satisfactionCandidates root env).sat.CanonicalWhenUsable) :
     CheckedMaterialIn sc child root env flags pa po := by
@@ -27,7 +27,7 @@ theorem checkedMaterial_canonical_root {child root : CoreFragment} {env : SatEnv
     exact scope.signature_in_satisfaction context.version path nodup rootCanonical context.canonical canonical
       (context.consumedIn sig member) keyMem checked
 
-theorem checked_or_i_canonical_root {X Y root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
+theorem checked_or_i_canonical_root [PrimitiveModel] {X Y root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po : Witness} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc (.or_i X Y) ⟨.B, cm⟩)
     (wf : (CoreFragment.or_i X Y).WellFormed sc)
@@ -48,7 +48,7 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   BChoiceMaterial DsatMaterial OrBFalse OrBComplete FalseUniform
   BWrappers
 
-def TrueRowAgreementWIn (sc : ScriptContext) (child root : CoreFragment) (env : SatEnv) (flags : ScriptFlags)
+def TrueRowAgreementWIn [PrimitiveModel] (sc : ScriptContext) (child root : CoreFragment) (env : SatEnv) (flags : ScriptFlags)
     (pa po : Witness) : Prop :=
   ∀ own expected saved top rest (order : BaseWOutputOrder),
     ExecutionContextIn sc root child env flags pa po own → child.keys.Nodup →
@@ -59,6 +59,10 @@ def TrueRowAgreementWIn (sc : ScriptContext) (child root : CoreFragment) (env : 
     castToBool top = true → own = expected
 
 abbrev TrueRowAgreementW := TrueRowAgreementWIn .tapscript
+
+section
+
+variable [PrimitiveModel]
 
 theorem agree_W_from_smaller_B {child root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po : Witness} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
@@ -195,6 +199,8 @@ theorem boolean_run_frame_decoded {isOr : Bool} {X Y : CoreFragment} {mx my : Co
   · rw [tailEq] at runY
     simpa [Witness.toInitialStack] using runY
 
+end
+
 theorem or_b_candidate_rows {X Y : CoreFragment} {env : SatEnv} {expected : Witness}
     (canonical : satisfy (.or_b X Y) env = some expected) :
     (∃ sx dy, expected = dy ++ sx ∧ satisfy X env = some sx ∧ dissatisfy Y env = some dy ∧
@@ -220,7 +226,7 @@ theorem dsat_sources_any {condition target : CoreFragment} {env : SatEnv} {actua
   have small := expressive_dsat_items_small typed wf mal nm e sound sizes canonical item member
   exact localSlot_short (by omega)
 
-theorem checked_or_b_step {X Y root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
+theorem checked_or_b_step [PrimitiveModel] {X Y root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po : Witness} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc (.or_b X Y) ⟨.B, cm⟩)
     (wf : (CoreFragment.or_b X Y).WellFormed sc)
@@ -302,7 +308,7 @@ def BPendingWithoutBoolean (fragment : CoreFragment) : Prop :=
     | .c (.pk_k _) | .c (.pk_h _) | .multi _ _ | .multi_a _ _ | .and_v _ _ | .or_i _ _ | .and_b _ _ | .or_b _ _ | .j _ | .n _ => False
     | _ => True
 
-theorem checkedB_without_boolean_step {fragment root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
+theorem checkedB_without_boolean_step [PrimitiveModel] {fragment root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po : Witness} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.B, cm⟩) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment mm) (nm : mm.nonMalleable = true)
@@ -336,7 +342,7 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   ThresholdUnit OriginCounts SlotLocal CompositeRows VConditions
   BChoiceMaterial BooleanRows
 
-theorem checkedB_or_d_step {X Y root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
+theorem checkedB_or_d_step [PrimitiveModel] {X Y root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po : Witness} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc (.or_d X Y) ⟨.B, cm⟩)
     (wf : (CoreFragment.or_d X Y).WellFormed sc)
@@ -391,7 +397,7 @@ theorem checkedB_or_d_step {X Y root : CoreFragment} {env : SatEnv} {flags : Scr
         rw [expectedEq, eqX, eqY]
   | remaining impossible => cases impossible
 
-theorem checkedB_andor_step {X Y Z root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
+theorem checkedB_andor_step [PrimitiveModel] {X Y Z root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po : Witness} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc (.andor X Y Z) ⟨.B, cm⟩)
     (wf : (CoreFragment.andor X Y Z).WellFormed sc)
@@ -485,7 +491,7 @@ def BPendingWithoutConditions (fragment : CoreFragment) : Prop :=
     | .c (.pk_k _) | .c (.pk_h _) | .multi _ _ | .multi_a _ _ | .and_v _ _ | .or_i _ _ | .and_b _ _ | .or_b _ _ | .j _ | .n _ | .or_d _ _ | .andor _ _ _ => False
     | _ => True
 
-theorem checkedB_without_conditions_step {fragment root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
+theorem checkedB_without_conditions_step [PrimitiveModel] {fragment root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po : Witness} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.B, cm⟩) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment mm) (nm : mm.nonMalleable = true)
@@ -516,6 +522,10 @@ namespace LeanMiniscript.Extraction.TapscriptRecovery.DAgreement
 open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   LeanMiniscript.Extraction OrI BWrappers ThresholdUnit UnsignedComplete
   ZeroComplete OriginCounts SlotLocal CompositeRows VRows BConditions
+
+section
+
+variable [PrimitiveModel]
 
 theorem d_true_zero_frame {child : CoreFragment} {cm : CorrectnessModifiers}
     {env : SatEnv} {flags : ScriptFlags} {own : Witness} {top : StackElement} {rest : Stack}
@@ -594,12 +604,14 @@ theorem checked_d_step {child root : CoreFragment} {cm : CorrectnessModifiers}
   intro own expected top rest context _nodup canonical bounded run truth _checked
   exact d_true_agreement typed wf mal nm context canonical bounded run truth
 
+end
+
 def BPendingWithoutD (fragment : CoreFragment) : Prop :=
   fragment.keys ≠ [] ∧ match fragment with
     | .c (.pk_k _) | .c (.pk_h _) | .multi _ _ | .multi_a _ _ | .and_v _ _ | .or_i _ _ | .and_b _ _ | .or_b _ _ | .j _ | .n _ | .or_d _ _ | .andor _ _ _ | .d _ => False
     | _ => True
 
-theorem checkedB_without_d_step {fragment root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
+theorem checkedB_without_d_step [PrimitiveModel] {fragment root : CoreFragment} {env : SatEnv} {flags : ScriptFlags}
     {pa po : Witness} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.B, cm⟩) (wf : fragment.WellFormed sc)
     (mal : HasMalleability sc fragment mm) (nm : mm.nonMalleable = true)

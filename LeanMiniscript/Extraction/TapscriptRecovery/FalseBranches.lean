@@ -73,6 +73,10 @@ theorem decoded_zero_false {operand : StackElement} {minimal : Bool}
     rcases dz with dz | dz <;> subst a <;> subst b <;> subst c <;> subst d <;> decide
   simp at bound
 
+section
+
+variable [PrimitiveModel]
+
 theorem boolor_single_false {input alt rest : Stack} {top : StackElement}
     {flags : ScriptFlags} {ctx : TxContext}
     (run : Eval [.op .OP_BOOLOR] input alt flags ctx (.success (top :: rest) []))
@@ -156,14 +160,16 @@ def DecodedZeroDsatCompleteWIn (sc : ScriptContext) (fragment : CoreFragment) : 
     decodeScriptNum value flags.minimalData maxArithmeticScriptNumBytes = .ok (0 : Int) →
     ¬ CheckedSignature fragment env flags own → dissatisfy fragment env = some own
 
+end
+
 abbrev DecodedZeroDsatCompleteW := DecodedZeroDsatCompleteWIn .tapscript
 
-theorem decodedZero_of_ambient {fragment : CoreFragment} (complete : AmbientDsatCompleteIn sc fragment) :
+theorem decodedZero_of_ambient [PrimitiveModel] {fragment : CoreFragment} (complete : AmbientDsatCompleteIn sc fragment) :
     DecodedZeroDsatCompleteIn sc fragment := by
   intro parent env flags pa po own value rest context nodup bounds run zero free
   exact complete parent env flags pa po own value rest context nodup bounds run (decoded_zero_false zero) free
 
-theorem ambientDsatComplete_or_b_decoded {X Y : CoreFragment} {cx cy : CorrectnessModifiers}
+theorem ambientDsatComplete_or_b_decoded [PrimitiveModel] {X Y : CoreFragment} {cx cy : CorrectnessModifiers}
     (tx : HasType sc X ⟨.B, cx⟩) (ty : HasType sc Y ⟨.W, cy⟩)
     (wx : X.WellFormed sc) (wy : Y.WellFormed sc)
     (completeX : DecodedZeroDsatCompleteIn sc X) (completeY : DecodedZeroDsatCompleteWIn sc Y) :
@@ -219,12 +225,14 @@ theorem or_b_unsigned_guards {X Y : CoreFragment} {cm : CorrectnessModifiers} {m
         cases a <;> cases b <;> simp
       exact split _ _ signed s
 
-def UnsignedNonunitZeroIn (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
+def UnsignedNonunitZeroIn [PrimitiveModel] (sc : ScriptContext) (fragment : CoreFragment) : Prop :=
   ∀ cm mm, HasType sc fragment ⟨.B, cm⟩ → fragment.WellFormed sc →
     HasMalleability sc fragment mm → mm.nonMalleable = true →
     cm.d = true → cm.u = false → mm.e = true → mm.s = false → DecodedZeroDsatCompleteIn sc fragment
 
 abbrev UnsignedNonunitZero := UnsignedNonunitZeroIn .tapscript
+
+variable [PrimitiveModel]
 
 theorem decodedZeroB_of_families {fragment : CoreFragment} {cm : CorrectnessModifiers} {mm : MalleabilityModifiers}
     (typed : HasType sc fragment ⟨.B, cm⟩) (wf : fragment.WellFormed sc)
@@ -396,7 +404,7 @@ theorem andor_dsat_selector_expressive {X Y Z : CoreFragment} {cm : CorrectnessM
   obtain ⟨mx, my, mz, hx, hy, hz, nx, _ny, nz, ex, ez, guard⟩ := andor_expressive_guards mal nm e
   exact andor_dsat_selector tx ty tz wf.1 wf.2.1 wf.2.2.1 hx hy hz nx nz ex ez guard env
 
-theorem andor_false_active {X Y Z parent : CoreFragment} {cx cy cz : CorrectnessModifiers}
+theorem andor_false_active [PrimitiveModel] {X Y Z parent : CoreFragment} {cx cy cz : CorrectnessModifiers}
     {mx : MalleabilityModifiers} {env : SatEnv} {flags : ScriptFlags} {pa po own : Witness}
     {resultTop : StackElement} {rest : Stack}
     (tx : HasType sc X ⟨.B, cx⟩) (ty : HasType sc Y ⟨.B, cy⟩)
@@ -439,7 +447,7 @@ theorem andor_false_active {X Y Z parent : CoreFragment} {cx cy cz : Correctness
       exact (free (checkedSignature_mono keysY inY
         (forcedY parent env flags pa po right resultTop rest ccY ndY boundY runY resultFalse))).elim
 
-theorem ambientDsatComplete_andor {X Y Z : CoreFragment} {cx cy cz : CorrectnessModifiers}
+theorem ambientDsatComplete_andor [PrimitiveModel] {X Y Z : CoreFragment} {cx cy cz : CorrectnessModifiers}
     {mx : MalleabilityModifiers}
     (tx : HasType sc X ⟨.B, cx⟩) (ty : HasType sc Y ⟨.B, cy⟩)
     (tz : HasType sc Z ⟨.B, cz⟩)
@@ -476,19 +484,19 @@ theorem ambientDsatComplete_andor {X Y Z : CoreFragment} {cx cy cz : Correctness
   rw [selector env]
   exact CandidateResult.combine_usableWitness_iff.mpr ⟨left, right, dx, dz, rfl⟩
 
-def ForcedUnitBIn (sc : ScriptContext) (signed : Bool) (fragment : CoreFragment) : Prop :=
+def ForcedUnitBIn [PrimitiveModel] (sc : ScriptContext) (signed : Bool) (fragment : CoreFragment) : Prop :=
   ∀ cm mm, HasType sc fragment ⟨.B, cm⟩ → fragment.WellFormed sc →
     HasMalleability sc fragment mm → mm.nonMalleable = true →
     cm.u = true → mm.f = true → mm.s = signed → AmbientForcedFalseIn sc fragment
 
 abbrev ForcedUnitB := ForcedUnitBIn .tapscript
 
-theorem unsignedForcedNu_of_unit {fragment : CoreFragment} (forced : ForcedUnitBIn sc false fragment) :
+theorem unsignedForcedNu_of_unit [PrimitiveModel] {fragment : CoreFragment} (forced : ForcedUnitBIn sc false fragment) :
     UnsignedForcedNuIn sc fragment := by
   intro cm mm typed wf mal nm _n u f s
   exact forced cm mm typed wf mal nm u f s
 
-theorem unsignedFalse_andor (X Y Z : CoreFragment)
+theorem unsignedFalse_andor [PrimitiveModel] (X Y Z : CoreFragment)
     (unit : ∀ sub, sizeOf sub < sizeOf (CoreFragment.andor X Y Z) → UnsignedFalseIn sc sub)
     (signed : ∀ sub, sizeOf sub < sizeOf (CoreFragment.andor X Y Z) → SignedDsatCompleteBIn sc sub)
     (forcedSigned : ∀ sub, sizeOf sub < sizeOf (CoreFragment.andor X Y Z) → ForcedUnitBIn sc true sub)
@@ -518,7 +526,7 @@ open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript
   LeanMiniscript.Extraction OrI OrDC Dsat ForcedK SignedDsat OrIDsat
   CompoundKDsat OrBComplete UnsignedFalse OrBFalse AndorUnsignedFalse
 
-theorem forcedSignedUnit (fragment : CoreFragment) : ForcedUnitBIn sc true fragment := by
+theorem forcedSignedUnit [PrimitiveModel] (fragment : CoreFragment) : ForcedUnitBIn sc true fragment := by
   intro cm mm typed wf mal nm _u f s
   exact uniform_signedForcedB fragment cm mm typed wf mal nm s f
 
@@ -558,7 +566,7 @@ theorem or_i_unsigned_guards {X Y : CoreFragment} {cm : CorrectnessModifiers}
           · obtain ⟨ey, fx⟩ := Bool.and_eq_true_iff.mp right
             exact Or.inr ⟨expressive_implies_d ty hy ey, ey, fx⟩
 
-theorem or_i_false_children {X Y parent : CoreFragment} {cx cy : CorrectnessModifiers}
+theorem or_i_false_children [PrimitiveModel] {X Y parent : CoreFragment} {cx cy : CorrectnessModifiers}
     {env : SatEnv} {flags : ScriptFlags} {pa po own : Witness} {top : StackElement} {rest : Stack}
     (tx : HasType sc X ⟨.B, cx⟩) (ty : HasType sc Y ⟨.B, cy⟩)
     (wx : X.WellFormed sc) (wy : Y.WellFormed sc)
@@ -616,6 +624,8 @@ theorem or_i_right_usable_iff {X Y : CoreFragment} {env : SatEnv} {own : Witness
   change (satisfactionCandidates (.or_i X Y) env).dsat.usableWitness? = _ ↔ _
   rw [dsat_or_i_right_eq forced raw]
   exact CandidateResult.withSelector_usableWitness_iff
+
+variable [PrimitiveModel]
 
 theorem or_i_left_false_complete {X Y : CoreFragment} {cx cy : CorrectnessModifiers}
     (tx : HasType sc X ⟨.B, cx⟩) (ty : HasType sc Y ⟨.B, cy⟩)

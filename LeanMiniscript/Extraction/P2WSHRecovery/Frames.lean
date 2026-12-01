@@ -3,6 +3,8 @@ import LeanMiniscript.Extraction.TapscriptSignatureDisclosure
 /-! Recover material in a descendant's generated row and lift frame recovery
 through the native witness-v0 VerifyScript boundary. -/
 
+variable [LeanMiniscript.Script.PrimitiveModel]
+
 namespace LeanMiniscript.Extraction.P2WSHRecovery
 
 open LeanMiniscript.Script LeanMiniscript.Bitcoin LeanMiniscript.Miniscript TapscriptWitness
