@@ -121,4 +121,19 @@ def StaticRows {t root} (s : Spend t root) (f : CoreFragment) (returnsBool : Boo
     w.length ≤ ops ∧ BaseFrame s (compileConcrete f) w.reverse
       (if returnsBool then [boolToElement sat] else []) ops (2 * ops)
 
+abbrev generatedRow (env : SatEnv) (f : CoreFragment) (sat : Bool) :=
+  if sat then satisfy f env else dissatisfy f env
+abbrev branchOutput (returns sat : Bool) : Stack := if returns then [boolToElement sat] else []
+
+abbrev projectedDynamicOps (f : CoreFragment) (sat : Bool) :=
+  if sat then (opPathBounds f).sat else (opPathBounds f).dsat
+
+/-- A generated B or V row pays the static cost plus the keys of the active
+multisig checks. Its projected compiler path bounds this extra charge. -/
+def DynamicRows {t root} (s : Spend t root) (f : CoreFragment) (returns : Bool) : Prop :=
+  ∀ sat : Bool, ∀ w, generatedRow s.env f sat = some w →
+    ∃ extra, dynamicChargeBound (projectedDynamicOps f sat) extra ∧
+      let ops := staticOpCount f + extra
+      w.length ≤ ops ∧ BaseFrame s (compileConcrete f) w.reverse (branchOutput returns sat) ops (3 * ops + 1)
+
 end LeanMiniscript.Miniscript.Legacy

@@ -4,10 +4,6 @@ namespace LeanMiniscript.Miniscript.Legacy
 
 open LeanMiniscript.Bitcoin LeanMiniscript.Script LeanMiniscript.Extraction LeanMiniscript.Properties
 
-abbrev generatedRow (env : SatEnv) (f : CoreFragment) (sat : Bool) :=
-  if sat then satisfy f env else dissatisfy f env
-abbrev branchOutput (returns sat : Bool) : Stack := if returns then [boolToElement sat] else []
-
 private theorem resultLength (returns sat : Bool) : (branchOutput returns sat).length ≤ 1 := by
   cases returns <;> simp [branchOutput]
 
@@ -136,7 +132,7 @@ inductive KeyBranchProgram : CoreFragment → Bool → Prop where
       (tail : ∀ w (m : w ∈ xs), KeyBranchProgram ((keyThresholdBody w).get (wrapped w m)) true) :
       KeyBranchProgram (.thresh k (x :: xs)) true
 
-private theorem thresholdChildMem {k xs x child} (m : child ∈ x :: xs) :
+theorem thresholdChildMem {k xs x child} (m : child ∈ x :: xs) :
     ∀ e ∈ compileConcrete child, e ∈ compileConcrete (.thresh k (x :: xs)) := by
   intro e he
   change e ∈ (compileConcrete x ++ compileThreshTailWithKeyHash concreteKeyHash xs) ++ _
