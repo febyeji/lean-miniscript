@@ -540,6 +540,13 @@ At a threshold the same selected child advances the OP_ADD total and
 the compiler's count-indexed maximum key charge.
 [Dynamic branch costs](../LeanMiniscript/Extraction/LegacyDynamicBranchProofs.lean).
 
+Across the checked legacy profile, every usable generated row consumes
+zero arguments when its type has the `z` modifier and exactly one when
+it has `o`. The result holds for both projections and every environment.
+For a permitted `s:X`, the Bo typing rule supplies the single argument
+needed to execute the child above the saved stack value.
+[Generated argument counts](../LeanMiniscript/Extraction/LegacyGeneratedArityProofs.lean).
+
 ## Native generator model assumptions
 
 For the transaction oracle, `concreteEnv_sound` constructs an environment
@@ -602,8 +609,8 @@ the slot and role checks used by `transaction_unique`.
    to arbitrary children requires frames for all leaves and wrappers,
    including non-unit B results. The dynamic branch proof covers multisig
    costs through the B/V branches, Boolean operators and thresholds.
-   Type-directed execution still needs the other leaves and wrappers,
-   and the typing rule for a general swap must supply its one-argument proof.
+   Type-directed execution still needs the other leaves and wrappers.
+   Swap children can now derive their argument count directly from typing.
 3. **Whole legacy profiles (rank 9, large).** Extend the BASE execution
    proof through P2SH combinators and consensus-valid bare compositions.
    Check both dynamic opcode paths and derive the missing three bare and

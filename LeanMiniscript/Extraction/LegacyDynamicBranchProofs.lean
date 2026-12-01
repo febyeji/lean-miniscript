@@ -1,4 +1,4 @@
-import LeanMiniscript.Extraction.LegacyGeneratedBranchProofs
+import LeanMiniscript.Extraction.LegacyGeneratedArityProofs
 import LeanMiniscript.Extraction.LegacyMultiObligationProofs
 import LeanMiniscript.Properties.ResourcePathBoundsProofs
 
@@ -64,11 +64,7 @@ theorem DynamicRows.pk {t root} (s : Spend t root) (run : Run s) (k : PubKey)
 theorem DynamicRows.andV {t root x y r} {s : Spend t root} (left : DynamicRows s x false)
     (right : DynamicRows s y r) : DynamicRows s (.and_v x y) r := by
   intro sat w gen
-  have rows : ∃ u v, satisfy x s.env = some u ∧ generatedRow s.env y sat = some v ∧ w = Witness.combine u v := by
-    cases sat
-    · exact CandidateResult.combine_usableWitness_iff.mp (CandidateResult.markNonCanonical_usableWitness_iff.mp gen)
-    · exact CandidateResult.combine_usableWitness_iff.mp gen
-  obtain ⟨u, v, hu, hv, rfl⟩ := rows
+  obtain ⟨u, v, hu, hv, rfl⟩ := andVRows sat gen
   obtain ⟨dx, bx, lu, hx⟩ := left true u hu
   obtain ⟨dy, by', lv, hy⟩ := right sat v hv
   refine ⟨dx + dy, ?_, ?_⟩
@@ -230,6 +226,12 @@ theorem SignatureWBranch.swapPk (k : PubKey) : SignatureWBranch (.s (.c (.pk_k k
   apply SignatureWBranch.swap (.pk k)
   intro env sat w gen
   cases sat <;> cases h : env.signatureFor k <;> simp_all [generatedRow, List.singleton] <;> subst w <;> rfl
+
+theorem SignatureWBranch.swapOfType {x ty} (child : SignatureBranch x true)
+    (typed : HasType .p2wsh (.s x) ty) (allowed : fragmentAllowed x = true) : SignatureWBranch (.s x) := by
+  cases typed with
+  | s_wrap tx one =>
+    exact .swap child (fun env sat _ gen => (generated_arity tx allowed env sat gen).2 one)
 
 mutual
 theorem signatureBranch_rows {t root f r} (s : Spend t root) (run : Run s) (tree : SignatureBranch f r)
