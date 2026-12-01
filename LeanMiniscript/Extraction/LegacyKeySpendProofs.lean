@@ -45,7 +45,7 @@ theorem pk_output_shape {k : PubKey} {t} (c : Compiled t (.c (.pk_k k))) :
     simp only [decodeCoreWitnessProgram?, coreScriptIsP2SH, first, ByteArray.size_append, width] <;>
     exact ⟨rfl, rfl⟩
 
-private theorem short_push (b : ByteArray) (bound : b.size ≤ 73) (unit : b.size ≠ 1) :
+theorem short_push (b : ByteArray) (bound : b.size ≤ 73) (unit : b.size ≠ 1) :
     (Psbt.pushData b).size = 1 + b.size ∧
     coreLegacyMinimalPush (LegacyScriptSig.pushOpcode b.size).toNat b = true := by
   have short : b.size < 76 := by omega
