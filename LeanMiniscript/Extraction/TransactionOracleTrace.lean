@@ -33,6 +33,24 @@ theorem implements (tx : Transaction) (i : Nat) (amount : UInt64) (v : Signature
   | _ => simp [Agrees, transactionSignatureOracle, CryptoOracle.pureLeanHashes, spec,
       Sha256.hash_eq, Ripemd160.hash_eq, Ripemd160.hash160_eq]
 
+/-- Agreement for every possible scriptCode, including the script returned by
+legacy signature deletion. -/
+theorem family_eq_spec (tx : Transaction) (i : Nat) (amount : UInt64) :
+    transactionSignatureOracle tx i amount = spec tx i amount := by
+  funext v code
+  have h := implements tx i amount v code
+  generalize transactionSignatureOracle tx i amount v code = impl at h ⊢
+  generalize spec tx i amount v code = reference at h ⊢
+  cases impl
+  cases reference
+  congr 1
+  · exact funext fun b => h (.sha256 b)
+  · exact funext fun b => h (.hash256 b)
+  · exact funext fun b => h (.ripemd160 b)
+  · exact funext fun b => h (.hash160 b)
+  · exact funext fun s => funext fun k => funext fun d => h (.ecdsa s k d)
+  · exact funext fun s => funext fun k => funext fun d => h (.schnorr s k d)
+
 /-- The concrete runtime and the independent mathematical primitives agree
 on successes, failures, both stacks and remaining validation weight. -/
 theorem runtime_spec (tx : Transaction) (i : Nat) (amount : UInt64) (v : SignatureVersion)

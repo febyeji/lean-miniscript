@@ -412,6 +412,16 @@ through the competitor policy, so that theorem also counts for the consensus
 compiler. The other three bare obligations quantify over its wider domain.
 [Standard bare proofs](../LeanMiniscript/Extraction/LegacyBareProfileProofs.lean).
 
+Across both checked legacy profiles a compiled fragment cannot match the
+P2SH or witness-program byte patterns. P2SH requires OP_HASH160 at the head.
+A witness program requires two literal pushes and no opcode, which the type
+and compiler induction rule out. The canonical spend therefore runs the
+entire BASE program on its arguments. Child execution composes with the
+parent scriptCode, both stacks, open conditions and operation count, and
+preserves the first error. The transaction oracle agrees with the independent
+ECDSA and hash functions for every scriptCode selected by FindAndDelete.
+[Compiled BASE spend](../LeanMiniscript/Extraction/LegacyOrdinaryScriptProofs.lean).
+
 ## Next proof steps
 
 1. **Reached transaction primitives (rank 8).** Each ECDSA, Schnorr and
@@ -433,8 +443,8 @@ compiler. The other three bare obligations quantify over its wider domain.
    optimized VERIFY opcodes. PK, PKH and multisig have complete proofs.
 3. **Whole legacy profiles (rank 9, large).** Extend the BASE execution
    proof through P2SH combinators and consensus-valid bare compositions.
-   Resolve ordinary script classification, check both dynamic opcode paths,
-   and derive the missing three bare and four P2SH obligations from
+   Check both dynamic opcode paths and derive the missing three bare and
+   four P2SH obligations from
    generated execution, witness recovery and resource path bounds.
    Upstream maximum satisfaction-size and sanity acceptance remain separate
    comparisons.
