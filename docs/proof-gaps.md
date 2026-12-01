@@ -347,6 +347,7 @@ These differences matter when comparing accepted inputs with Rust.
 | All checked fragment families | 0/4 | 0/4 |
 | Pay-to-public-key, `c:pk_k`, compressed and uncompressed SEC | 4/4 | 4/4 |
 | Pay-to-public-key-hash, `c:pk_h`, compressed and uncompressed SEC | 4/4 | 4/4 |
+| `multi(k, keys)`, 1 ≤ k ≤ key count ≤ 20 | 4/4 | 4/4 |
 
 Each row counts satisfaction, dissatisfaction, standard canonical scriptSig
 uniqueness and resource limits. The existing P2WSH and Tapscript suite
@@ -383,6 +384,16 @@ use the transaction's BASE scriptCode and flag-dependent ECDSA parser.
 Standard-sized generated scriptSigs fit in 166 bytes, including a P2SH redeem
 push. [PKH obligations](../LeanMiniscript/Extraction/LegacyKeyHashObligationProofs.lean).
 
+For `multi`, the BASE executor pushes both counts and the SEC keys, removes
+every supplied signature from the original scriptCode, and checks signatures
+in top-first order. The generator's exact-count trace supplies an ordered
+subsequence of keys. Under NULLDUMMY and CLEANSTACK an accepted competitor
+has exactly the empty dummy and the threshold number of signatures. Disclosure,
+single-key validity and distinct script keys fix their order and bytes.
+Consensus satisfaction and dissatisfaction also cover the lax DER checker.
+[Multisig execution](../LeanMiniscript/Extraction/LegacyMultiSpendProofs.lean),
+[obligations](../LeanMiniscript/Extraction/LegacyMultiObligationProofs.lean).
+
 ## Next proof steps
 
 1. **Reached transaction primitives (rank 8).** Each ECDSA, Schnorr and
@@ -397,11 +408,10 @@ push. [PKH obligations](../LeanMiniscript/Extraction/LegacyKeyHashObligationProo
    concrete functions. The original abstract-model theorems remain available.
    [Runtime trace](../LeanMiniscript/Script/ReachedOracleProofs.lean),
    [transaction obligations](../LeanMiniscript/Extraction/CompiledOracleTraceProofs.lean).
-2. **Legacy multisig (rank 9, medium to large).** Prove all four
-   spend properties for CHECKMULTISIG, including ordered signature
-   matching and NULLDUMMY. This completes the represented
-   standard bare templates. Extend resource reasoning to the actual generated
-   scriptSig length for each family. [BIP379 scope](https://bips.dev/379/#specification).
+2. **Legacy standard templates (rank 9, proved per family).** PK, PKH and
+   multisig cover every represented standard bare template. Compose their
+   standard canonical uniqueness results over the complete bare profile.
+   [BIP379 scope](https://bips.dev/379/#specification).
 3. **Whole legacy profiles (rank 9, large).** Extend the BASE execution
    proof through P2SH combinators and consensus-valid bare compositions.
    Resolve ordinary script classification, check both dynamic opcode paths,

@@ -73,6 +73,7 @@ import LeanMiniscript.Psbt.LegacyScriptSigProofs
 import LeanMiniscript.Miniscript.LegacyContextProofs
 import LeanMiniscript.Extraction.LegacySpendObligationProofs
 import LeanMiniscript.Extraction.LegacyKeyHashObligationProofs
+import LeanMiniscript.Extraction.LegacyMultiObligationProofs
 import LeanMiniscript.Extraction.CompiledOracleTraceProofs
 import LeanMiniscript.Extraction.LegacySignatureDeletionProofs
 import LeanMiniscript.Extraction.Bip340TransactionProofs
