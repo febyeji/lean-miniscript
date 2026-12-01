@@ -1191,7 +1191,7 @@ theorem runtimeStep_pushBound
   · simp [runtimeInstruction, executeRuntimeElement, exceeded, bind, Except.bind] at instruction
   · exact Nat.le_of_not_gt exceeded
 
-theorem runtimeInstruction_eq_model
+theorem runtimeInstruction_eq_model [PrimitiveModel]
     {oracle : CryptoOracle} (agreement : oracle.RefinesModel)
     (element : ScriptElement) (state : RuntimeState) (flags : ScriptFlags) (ctx : TxContext) :
     runtimeInstruction oracle element state flags ctx =
@@ -1202,7 +1202,7 @@ theorem runtimeInstruction_eq_model
   simp only [runtimeInstruction, executeRuntimeElement, opcode]
 
 /-- Resource and control checks do not weaken the existing crypto boundary. -/
-theorem runtimeStep_eq_model
+theorem runtimeStep_eq_model [PrimitiveModel]
     {oracle : CryptoOracle} (agreement : oracle.RefinesModel)
     (element : ScriptElement) (state : RuntimeState) (flags : ScriptFlags) (ctx : TxContext) :
     runtimeStep oracle element state flags ctx =
@@ -1556,7 +1556,7 @@ theorem evaluateRuntime_raise {oracle : CryptoOracle} {script : Script}
             (by rcases fits with fits | fits; exact .inl fits; exact .inr (by omega))
 
 
-theorem evaluateRuntime_eq_of_eval
+theorem evaluateRuntime_eq_of_eval [PrimitiveModel]
     {oracle : CryptoOracle} (agreement : oracle.RefinesModel)
     {script : Script} {state : RuntimeState} {flags : ScriptFlags} {ctx : TxContext}
     {result : WeightedResult} (evaluated : RuntimeEval script state flags ctx result) :
@@ -1566,7 +1566,7 @@ theorem evaluateRuntime_eq_of_eval
   | error failed => simp [evaluateRuntime, runtimeStep_eq_model agreement, failed]
   | step stepped tail ih => simp [evaluateRuntime, runtimeStep_eq_model agreement, stepped, ih]
 
-theorem evaluateRuntime_sound
+theorem evaluateRuntime_sound [PrimitiveModel]
     {oracle : CryptoOracle} (agreement : oracle.RefinesModel)
     (script : Script) (state : RuntimeState) (flags : ScriptFlags) (ctx : TxContext) :
     RuntimeEval script state flags ctx (evaluateRuntime oracle script state flags ctx) := by
@@ -1578,7 +1578,7 @@ theorem evaluateRuntime_sound
       | error error => exact .error stepped
       | ok next => exact .step stepped (ih next)
 
-theorem runtime_model_iff {script : Script} {state : RuntimeState}
+theorem runtime_model_iff [PrimitiveModel] {script : Script} {state : RuntimeState}
     {flags : ScriptFlags} {ctx : TxContext} {result : WeightedResult} :
     RuntimeEval script state flags ctx result ↔
       evaluateRuntime CryptoOracle.model script state flags ctx = result := by
@@ -1588,7 +1588,7 @@ theorem runtime_model_iff {script : Script} {state : RuntimeState}
     rw [← computed]
     exact evaluateRuntime_sound CryptoOracle.model_refines script state flags ctx
 
-theorem RuntimeEval.deterministic {script : Script} {state : RuntimeState}
+theorem RuntimeEval.deterministic [PrimitiveModel] {script : Script} {state : RuntimeState}
     {flags : ScriptFlags} {ctx : TxContext} {first second : WeightedResult}
     (a : RuntimeEval script state flags ctx first) (b : RuntimeEval script state flags ctx second) :
     first = second := by
@@ -1596,7 +1596,7 @@ theorem RuntimeEval.deterministic {script : Script} {state : RuntimeState}
 
 /-- A bounded initial state and successful execution imply a bounded final
     state; `runtimeStep_stackBound` covers every intermediate transition. -/
-theorem RuntimeEval.stackBound {script : Script} {state : RuntimeState}
+theorem RuntimeEval.stackBound [PrimitiveModel] {script : Script} {state : RuntimeState}
     {flags : ScriptFlags} {ctx : TxContext} {stack alt : Stack} {weight : Nat}
     (evaluated : RuntimeEval script state flags ctx (.success stack alt weight))
     (initial : state.stack.length + state.altStack.length ≤ maxStackSize) :
@@ -1612,7 +1612,7 @@ theorem RuntimeEval.stackBound {script : Script} {state : RuntimeState}
   | step stepped tail ih => exact ih (runtimeStep_stackBound stepped) resultEq
 
 
-theorem evaluateWithRuntimeLimits_eq_model
+theorem evaluateWithRuntimeLimits_eq_model [PrimitiveModel]
     {oracle : CryptoOracle} (agreement : oracle.RefinesModel)
     (script : Script) (stack alt : Stack) (flags : ScriptFlags) (ctx : TxContext) (weight : Nat) :
     evaluateWithRuntimeLimits oracle script stack alt flags ctx weight =

@@ -5,6 +5,8 @@ import LeanMiniscript.Bitcoin.SHA1
 /-! Big-step evaluation relation for the modeled Script opcodes.
 Composition, determinism and opcode lemmas are in BigStepProofs. -/
 
+variable [LeanMiniscript.Script.PrimitiveModel]
+
 namespace LeanMiniscript.Script
 
 /-- Big-step evaluation relation.

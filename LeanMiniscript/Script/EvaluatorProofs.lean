@@ -906,6 +906,8 @@ theorem evaluate_opReturn (oracle : CryptoOracle) (script : Script)
     evaluate oracle (.op .OP_RETURN :: script) stack altStack flags ctx = .failure .opReturn := by
   simp [evaluate]
 
+variable [PrimitiveModel]
+
 /-- An oracle agreeing with the abstract model computes the result of every
     relational `Eval` derivation. -/
 theorem evaluate_eq_of_eval

@@ -693,6 +693,22 @@ theorem nonMinimalTruthyElement_not_minimalIfArg :
     minimalIfArg nonMinimalTruthyElement = false := by
   decide
 
+/-- Digest and signature callbacks for Script. The evaluator supplies the
+operands after parsing and preserves multisig matching order. -/
+structure CryptoOracle where
+  sha256 : StackElement → StackElement
+  hash256 : StackElement → StackElement
+  ripemd160 : StackElement → StackElement
+  hash160 : StackElement → StackElement
+  checkSig : StackElement → StackElement → ByteArray → Bool
+  checkSchnorrSig : StackElement → StackElement → ByteArray → Bool
+
+/-- Cryptographic operations used by the relational semantics. A native
+spend selects the oracle of its transaction, input, amount and scriptCode. -/
+class PrimitiveModel where
+  oracle : CryptoOracle
+
+namespace Abstract
 /-- Abstract SHA256 function.
     Opaque in the formal model — we only reason about its properties. -/
 opaque sha256 (x : StackElement) : StackElement
@@ -718,5 +734,24 @@ opaque checkSig (sig : StackElement) (pubkey : StackElement) (sigHash : ByteArra
     signature-version rules are executable in `SignatureChecks`. -/
 opaque checkSchnorrSig (sig : StackElement) (pubkey : StackElement)
     (sigHash : ByteArray) : Bool
+
+end Abstract
+
+/-- Default interpretation for callers using the abstract Script model. -/
+instance (priority := low) abstractPrimitives : PrimitiveModel where
+  oracle := {
+    sha256 := Abstract.sha256
+    hash256 := Abstract.hash256
+    ripemd160 := Abstract.ripemd160
+    hash160 := Abstract.hash160
+    checkSig := Abstract.checkSig
+    checkSchnorrSig := Abstract.checkSchnorrSig }
+
+abbrev sha256 [m : PrimitiveModel] := m.oracle.sha256
+abbrev hash256 [m : PrimitiveModel] := m.oracle.hash256
+abbrev ripemd160 [m : PrimitiveModel] := m.oracle.ripemd160
+abbrev hash160 [m : PrimitiveModel] := m.oracle.hash160
+abbrev checkSig [m : PrimitiveModel] := m.oracle.checkSig
+abbrev checkSchnorrSig [m : PrimitiveModel] := m.oracle.checkSchnorrSig
 
 end LeanMiniscript.Script

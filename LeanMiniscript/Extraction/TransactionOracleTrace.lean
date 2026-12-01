@@ -51,6 +51,26 @@ theorem family_eq_spec (tx : Transaction) (i : Nat) (amount : UInt64) :
   · exact funext fun s => funext fun k => funext fun d => h (.ecdsa s k d)
   · exact funext fun s => funext fun k => funext fun d => h (.schnorr s k d)
 
+/-- At a fixed signing scriptCode the transaction evaluator has exactly the
+big-step derivations obtained with the independent primitive specifications. -/
+theorem eval_iff (tx : Transaction) (i : Nat) (amount : UInt64) (v : SignatureVersion)
+    (code : ByteArray) (script : Script) (stack alt : Stack) (flags : ScriptFlags)
+    (ctx : TxContext) (result : ExecResult) :
+    @Eval ⟨spec tx i amount v code⟩ script stack alt flags ctx result ↔
+      evaluate (transactionSignatureOracle tx i amount v code) script stack alt flags ctx = result := by
+  rw [family_eq_spec]
+  exact @evaluate_model_iff ⟨spec tx i amount v code⟩ script stack alt flags ctx result
+
+/-- The source-order runtime relation with the same primitives includes
+skipped branches, first failures, both stacks and validation weight. -/
+theorem runtimeEval_iff (tx : Transaction) (i : Nat) (amount : UInt64) (v : SignatureVersion)
+    (code : ByteArray) (script : Script) (state : RuntimeState) (flags : ScriptFlags)
+    (ctx : TxContext) (result : WeightedResult) :
+    @RuntimeEval ⟨spec tx i amount v code⟩ script state flags ctx result ↔
+      evaluateRuntime (transactionSignatureOracle tx i amount v code) script state flags ctx = result := by
+  rw [family_eq_spec]
+  exact @runtime_model_iff ⟨spec tx i amount v code⟩ script state flags ctx result
+
 /-- The concrete runtime and the independent mathematical primitives agree
 on successes, failures, both stacks and remaining validation weight. -/
 theorem runtime_spec (tx : Transaction) (i : Nat) (amount : UInt64) (v : SignatureVersion)

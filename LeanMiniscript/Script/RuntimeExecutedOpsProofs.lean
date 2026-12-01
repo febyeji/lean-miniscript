@@ -445,7 +445,7 @@ theorem chargeOperations_executed_ok {element : ScriptElement} {state : RuntimeS
 
 /-- On an active successful step the observed multisignature key charge is
     exactly the runtime's decoded key charge. -/
-theorem executedMultiSigKeyCharge_eq_stepChargedKeys {element : ScriptElement}
+theorem executedMultiSigKeyCharge_eq_stepChargedKeys [PrimitiveModel] {element : ScriptElement}
     {state : RuntimeState} {nextStack nextAlt : Stack}
     {flags : ScriptFlags} {ctx : TxContext}
     (nontap : ctx.sigVersion ≠ .tapscript)
@@ -482,7 +482,7 @@ theorem executedMultiSigKeyCharge_eq_stepChargedKeys {element : ScriptElement}
 
 /-- Outside Tapscript no instruction debits validation weight, so an observed
     execution has zero signature weight. -/
-theorem EvalResources.signatureWeight_eq_zero_of_nontap
+theorem EvalResources.signatureWeight_eq_zero_of_nontap [PrimitiveModel]
     {script : Script} {stack alt finalStack finalAlt : Stack}
     {flags : ScriptFlags} {ctx : TxContext} {resources : ExecutionResources}
     (observed : EvalResources script stack alt flags ctx finalStack finalAlt resources)
@@ -577,7 +577,7 @@ private theorem absurd_splitConditional_nil {frame : ConditionalFrame}
 
 /-- One successfully executed instruction drops at most three combined stack
     items plus twice the executed multisignature key charge. -/
-theorem Eval.singleton_drop_le {element : ScriptElement}
+theorem Eval.singleton_drop_le [PrimitiveModel] {element : ScriptElement}
     {stack alt nextStack nextAlt : Stack} {flags : ScriptFlags} {ctx : TxContext}
     (evaluated : Eval [element] stack alt flags ctx (.success nextStack nextAlt)) :
     stack.length + alt.length ≤ nextStack.length + nextAlt.length +
@@ -608,7 +608,7 @@ theorem Eval.singleton_drop_le {element : ScriptElement}
 
 /-- Bound the peak backwards from the final stacks by the maximum number of
     items that the remaining opcodes and multisignatures can remove. -/
-theorem EvalResources.peakStackItems_le_final_add_operations
+theorem EvalResources.peakStackItems_le_final_add_operations [PrimitiveModel]
     {script : Script} {stack alt finalStack finalAlt : Stack}
     {flags : ScriptFlags} {ctx : TxContext} {resources : ExecutionResources}
     (observed : EvalResources script stack alt flags ctx finalStack finalAlt resources) :
@@ -1576,7 +1576,7 @@ theorem runtime_restore_conditional_executed
 executed-op count plus the observed executed multisignature keys must fit.
 The observation drives one runtime walk whose charged keys are exactly the
 observed executed multisignature keys. -/
-theorem EvalResources.runtime_complete_executed_general
+theorem EvalResources.runtime_complete_executed_general [PrimitiveModel]
     {script : Script} {stack alt finalStack finalAlt : Stack}
     {flags : ScriptFlags} {ctx : TxContext} {resources : ExecutionResources}
     {oracle : CryptoOracle} (agreement : oracle.RefinesModel)
@@ -1824,7 +1824,7 @@ active path. Outside Tapscript the runtime charges one operation per visited
 opcode plus the decoded key count of each active multisignature, so the source
 executed-op count plus the observed executed keys suffices. The final weight
 plus the observed debit equals the initial budget. -/
-theorem EvalResources.runtime_complete_executed
+theorem EvalResources.runtime_complete_executed [PrimitiveModel]
     {script : Script} {stack alt finalStack finalAlt : Stack}
     {flags : ScriptFlags} {ctx : TxContext} {resources : ExecutionResources}
     {oracle : CryptoOracle} (agreement : oracle.RefinesModel)
