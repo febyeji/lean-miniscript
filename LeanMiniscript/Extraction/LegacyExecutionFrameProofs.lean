@@ -128,10 +128,35 @@ abbrev branchOutput (returns sat : Bool) : Stack := if returns then [boolToEleme
 abbrev projectedDynamicOps (f : CoreFragment) (sat : Bool) :=
   if sat then (opPathBounds f).sat else (opPathBounds f).dsat
 
+/-- Restrict a generator projection to the item sizes supplied by the
+enclosing scriptSig. Unrestricted segment proofs use the raw projection. -/
+def RowSelection (framed : Bool) (w : Witness) (generated : Prop) : Prop :=
+  if framed then generated ∧ w.ItemsBounded else generated
+
+@[simp] theorem rowSelection_false {w p} : RowSelection false w p ↔ p := Iff.rfl
+
+theorem rowSelection_iff {framed w p} :
+    RowSelection framed w p ↔ p ∧ (framed = true → Witness.ItemsBounded w) := by
+  cases framed <;> simp [RowSelection]
+
+theorem RowSelection.generated {framed w p} (h : RowSelection framed w p) : p :=
+  (rowSelection_iff.mp h).1
+
+theorem RowSelection.reuse {framed w p q} (h : RowSelection framed w p) (hit : q) :
+    RowSelection framed w q := rowSelection_iff.mpr ⟨hit, (rowSelection_iff.mp h).2⟩
+
+theorem RowSelection.first {framed u v p q} (h : RowSelection framed (Witness.combine u v) p) (hit : q) :
+    RowSelection framed u q :=
+  rowSelection_iff.mpr ⟨hit, fun b => (Witness.ItemsBounded.append.mp ((rowSelection_iff.mp h).2 b)).2⟩
+
+theorem RowSelection.second {framed u v p q} (h : RowSelection framed (Witness.combine u v) p) (hit : q) :
+    RowSelection framed v q :=
+  rowSelection_iff.mpr ⟨hit, fun b => (Witness.ItemsBounded.append.mp ((rowSelection_iff.mp h).2 b)).1⟩
+
 /-- A generated B or V row pays the static cost plus the keys of the active
 multisig checks. Its projected compiler path bounds this extra charge. -/
-def DynamicRows {t root} (s : Spend t root) (f : CoreFragment) (returns : Bool) : Prop :=
-  ∀ sat : Bool, ∀ w, generatedRow s.env f sat = some w →
+def DynamicRows {t root} (s : Spend t root) (f : CoreFragment) (returns : Bool) (framed : Bool := false) : Prop :=
+  ∀ sat : Bool, ∀ w, RowSelection framed w (generatedRow s.env f sat = some w) →
     ∃ extra, dynamicChargeBound (projectedDynamicOps f sat) extra ∧
       let ops := staticOpCount f + extra
       w.length ≤ ops ∧ BaseFrame s (compileConcrete f) w.reverse (branchOutput returns sat) ops (3 * ops + 1)

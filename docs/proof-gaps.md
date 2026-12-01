@@ -344,7 +344,7 @@ These differences matter when comparing accepted inputs with Rust.
 
 | Outside BIP379, rust-miniscript adf262b | Bare | P2SH |
 | --- | ---: | ---: |
-| All checked fragment families | 1/4 | 0/4 |
+| All checked fragment families | 4/4 | 3/4 |
 | Pay-to-public-key, `c:pk_k`, compressed and uncompressed SEC | 4/4 | 4/4 |
 | Pay-to-public-key-hash, `c:pk_h`, compressed and uncompressed SEC | 4/4 | 4/4 |
 | `multi(k, keys)`, 1 ≤ k ≤ key count ≤ 20 | 4/4 | 4/4 |
@@ -561,29 +561,27 @@ keys, and the BASE signature-deletion input.
 [Numeric B results](../LeanMiniscript/Extraction/LegacyNumericRowProofs.lean),
 [VERIFY frame](../LeanMiniscript/Extraction/LegacyVerifyFrameProofs.lean).
 
-The size-decreasing induction in `typed_claims_without_if` proves generated
-satisfaction, dissatisfaction and resource bounds for either target when
-the compiled program contains no OP_IF. It handles B, V, K and W children
-at their inferred types. A compound K leaves its selected public key above
-the signature consumed by `c:`. A W can return a non-unit number in
-either stack order to BOOLAND or BOOLOR. The threshold typing rule supplies
-unit numbers for OP_ADD. The legacy profile already excludes `d:` and
-`or_i`, so the OP_IF condition leaves `j:` as the remaining constructor.
+The size-decreasing induction in `typed_claims` proves generated satisfaction,
+dissatisfaction and resource limits for both targets across all checked
+fragment families. It handles B, V, K and W children at their inferred
+types. A compound K leaves its selected public key above the signature
+consumed by `c:`. A W can return a non-unit number in either stack order
+to BOOLAND or BOOLOR. The threshold typing rule supplies unit numbers
+for OP_ADD.
 [Typed BASE induction](../LeanMiniscript/Extraction/LegacyTypedRowProofs.lean),
 [compound key frames](../LeanMiniscript/Extraction/LegacyKeyRowProofs.lean),
 [numeric W frames](../LeanMiniscript/Extraction/LegacyNumericBooleanProofs.lean).
 
-For arbitrary typed programs, `typed_claims_of_bounded_signatures`
-includes nested `j:` when every signature selected at a key in the fragment
-is at most 520 bytes. DERSIG, LOW_S or STRICTENC supplies this bound
-through the run's encoding check. The `n` modifier gives a nonempty
-top argument on satisfaction. The size guard either enters its child or
-skips the balanced body with the canonical empty dissatisfaction. A
-skipped multisig incurs its static opcode charge. The whole obligations
-also quantify over runs with all three DER flags off and only bound the
-arguments of the selected, framed row.
-[Size guard](../LeanMiniscript/Extraction/LegacySizeGuardProofs.lean),
-[typed claims](../LeanMiniscript/Extraction/LegacyTypedRowProofs.lean).
+`Spend.Framed` bounds each item of the actual scriptSig at 520 bytes.
+For P2SH its argument vector ends with the fixed redeem script.
+`RowSelection` carries the item bound to the children that produced the
+selected row, including the reversed sequence of witnesses consumed by
+a threshold. At `j:`, the child's `n` modifier supplies a nonempty top
+argument on satisfaction. Its size fits the Script number read by the
+guard under every flag set admitted by `Run`. The empty dissatisfaction
+skips the child and pays its static opcode charge.
+[Row selection](../LeanMiniscript/Extraction/LegacyExecutionFrameProofs.lean),
+[size guard](../LeanMiniscript/Extraction/LegacySizeGuardProofs.lean).
 
 Across the checked legacy profile, every usable generated row consumes
 zero arguments when its type has the `z` modifier and exactly one when
@@ -644,15 +642,12 @@ the slot and role checks used by `transaction_unique`.
    [Compiler input proofs](../LeanMiniscript/Extraction/CompilerKeyHashProofs.lean),
    [Runtime trace](../LeanMiniscript/Script/ReachedOracleProofs.lean),
    [transaction obligations](../LeanMiniscript/Extraction/CompiledOracleTraceProofs.lean).
-2. **Generated BASE execution (rank 9).** Carry the 520-byte per-item
-   bound of the selected framed row through each generator split to
-   `j:`. This would remove the global signature-size premise in runs
-   with DERSIG, LOW_S and STRICTENC all disabled.
-3. **Whole legacy profiles (rank 9, large).** Extend the BASE execution
-   proof through P2SH combinators and consensus-valid bare compositions.
-   Check both dynamic opcode paths and derive the missing three bare and
-   four P2SH obligations from generated execution, witness recovery and
-   resource path bounds.
+2. **P2SH canonical scriptSig uniqueness (rank 9).** Prove the recovery
+   direction of `p2sh_recovery_iff` for arbitrary typed fragments. Given
+   the fixed redeem script and an independently supplied competing argument
+   vector, decompose its successful clean BASE execution at each child.
+   Use the standard policy and disclosed-material premises to identify
+   the consumed arguments with the generator's selected row.
    The current run also requires zero signature deletions for the empty
    vector and every supplied signature. In particular an OP_0 at an opcode
    boundary can rule out such a run even when CONST_SCRIPTCODE is off.

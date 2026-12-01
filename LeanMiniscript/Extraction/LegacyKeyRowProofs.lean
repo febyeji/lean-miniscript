@@ -8,8 +8,8 @@ variable {t : Target} {root : CoreFragment}
 
 /-- A K child leaves the reached key above its pending signature. The
 signature is part of the generated input even before c: consumes it. -/
-def KeyRows (s : Spend t root) (f : CoreFragment) : Prop :=
-  ∀ sat : Bool, ∀ w, generatedRow s.env f sat = some w →
+def KeyRows (s : Spend t root) (f : CoreFragment) (framed : Bool := false) : Prop :=
+  ∀ sat : Bool, ∀ w, RowSelection framed w (generatedRow s.env f sat = some w) →
     ∃ k sig extra, k ∈ root.keys ∧ (if sat then s.env.signatureFor k = some sig else sig = falseElement) ∧
       dynamicChargeBound (projectedDynamicOps f sat) extra ∧
       let ops := staticOpCount f + extra
@@ -32,10 +32,10 @@ theorem KeyRows.atom (s : Spend t root) (hash : Bool) (k : PubKey) (mem : k ∈ 
 
 /-- CHECKSIG consumes the key actually selected by the child, under the
 whole spend's BASE signature-deletion and encoding checks. -/
-theorem KeyRows.check {s : Spend t root} {x} (run : Run s) (child : KeyRows s x) : DynamicRows s (.c x) true := by
+theorem KeyRows.check {framed : Bool} {s : Spend t root} {x} (run : Run s) (child : KeyRows s x framed) : DynamicRows s (.c x) true framed := by
   intro sat w gen
-  have row : generatedRow s.env x sat = some w := by cases sat <;> exact gen
-  obtain ⟨k, sig, d, mem, selected, charge, len, frame⟩ := child sat w row
+  have row : generatedRow s.env x sat = some w := by cases sat <;> exact gen.generated
+  obtain ⟨k, sig, d, mem, selected, charge, len, frame⟩ := child sat w (gen.reuse row)
   have result := frame.append (BaseFrame.checkSig s run k mem sig sat selected false (by simp))
   have cost : staticOpCount (.c x) = staticOpCount x + 1 := nonPushOpCount_append _ [.op .OP_CHECKSIG]
   refine ⟨d, charge, ?_⟩
@@ -43,12 +43,12 @@ theorem KeyRows.check {s : Spend t root} {x} (run : Run s) (child : KeyRows s x)
   rw [cost, Nat.add_right_comm]
   exact ⟨len, result.weakenPeak (by omega)⟩
 
-theorem KeyRows.andV {s : Spend t root} {x y} (left : DynamicRows s x false) (right : KeyRows s y) :
-    KeyRows s (.and_v x y) := by
+theorem KeyRows.andV {framed : Bool} {s : Spend t root} {x y} (left : DynamicRows s x false framed) (right : KeyRows s y framed) :
+    KeyRows s (.and_v x y) framed := by
   intro sat w gen
-  obtain ⟨u, v, hu, hv, rfl⟩ := andVRows sat gen
-  obtain ⟨dx, bx, lu, hx⟩ := left true u hu
-  obtain ⟨k, sig, dy, mem, selected, by', lv, hy⟩ := right sat v hv
+  obtain ⟨u, v, hu, hv, rfl⟩ := andVRows sat gen.generated
+  obtain ⟨dx, bx, lu, hx⟩ := left true u (gen.first hu)
+  obtain ⟨k, sig, dy, mem, selected, by', lv, hy⟩ := right sat v (gen.second hv)
   refine ⟨k, sig, dx + dy, mem, selected, ?_, ?_⟩
   · cases sat <;> exact dynamicChargeBound_sequential bx by'
   · dsimp only
@@ -57,15 +57,15 @@ theorem KeyRows.andV {s : Spend t root} {x y} (left : DynamicRows s x false) (ri
     simp only [Witness.combine, List.reverse_append, List.length_append]
     exact ⟨by omega, (hx.andV hy).weakenPeak (by simp; omega)⟩
 
-theorem KeyRows.andor {s : Spend t root} {x y z}
+theorem KeyRows.andor {framed : Bool} {s : Spend t root} {x y z}
     (members : ∀ e ∈ compileConcrete (.andor x y z), e ∈ compileConcrete root)
-    (guard : DynamicRows s x true) (left : KeyRows s y) (right : KeyRows s z) :
-    KeyRows s (.andor x y z) := by
+    (guard : DynamicRows s x true framed) (left : KeyRows s y framed) (right : KeyRows s z framed) :
+    KeyRows s (.andor x y z) framed := by
   intro sat w gen
-  obtain ⟨bit, u, v, hu, hv, rfl⟩ := andorRows sat gen
-  obtain ⟨dx, bx, lu, hx⟩ := guard bit u hu
-  have child : KeyRows s (if bit then y else z) := by cases bit <;> assumption
-  obtain ⟨k, sig, dy, mem, selected, by', lv, hy⟩ := child sat v hv
+  obtain ⟨bit, u, v, hu, hv, rfl⟩ := andorRows sat gen.generated
+  obtain ⟨dx, bx, lu, hx⟩ := guard bit u (gen.first hu)
+  have child : KeyRows s (if bit then y else z) framed := by cases bit <;> assumption
+  obtain ⟨k, sig, dy, mem, selected, by', lv, hy⟩ := child sat v (gen.second hv)
   have step := BaseFrame.andor bit members (show castToBool (boolToElement bit) = bit by cases bit <;> rfl) hx hy
   refine ⟨k, sig, dx + dy, mem, selected, ?_, ?_⟩
   · cases bit <;> cases sat <;>

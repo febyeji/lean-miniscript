@@ -132,21 +132,21 @@ theorem generated_nonempty_top {f ty} (s : Spend t root) (run : Run s) (typed : 
       (top.size ≤ 65 ∨ ∃ k ∈ root.keys, s.env.signatureFor k = some top) :=
   nonemptyOfType s run typed allowed keys locks nonzero gen
 
-theorem NumericRows.sizeGuard {s : Spend t root} {x m n} (child : NumericRows s x m)
+theorem NumericRows.sizeGuard {framed : Bool} {s : Spend t root} {x m n} (child : NumericRows s x m framed)
     (unit : n.u = true → m.u = true) (member : ∀ e ∈ compileConcrete x, e ∈ compileConcrete root)
-    (topBound : ∀ w, satisfy x s.env = some w → ∃ top rest, w.reverse = top :: rest ∧ top.size ≠ 0 ∧ top.size ≤ 520) :
-    NumericRows s (.j x) n := by
+    (topBound : ∀ w, RowSelection framed w (satisfy x s.env = some w) → ∃ top rest, w.reverse = top :: rest ∧ top.size ≠ 0 ∧ top.size ≤ 520) :
+    NumericRows s (.j x) n framed := by
   intro sat w gen
   cases sat with
   | false =>
-    obtain rfl := CandidateResult.usable_false_select_witness gen
+    obtain rfl := CandidateResult.usable_false_select_witness gen.generated
     refine ⟨_, _, 0, BooleanResultFacts.canonical false n _, ⟨0, rfl, Nat.le_refl _⟩, ?_⟩
     dsimp only
     rw [guardCount]
     exact ⟨by change 1 ≤ _; omega, (BaseFrame.jEmpty (s := s) member).weakenPeak (by omega)⟩
   | true =>
-    obtain ⟨top, rest, eq, ne, small⟩ := topBound w gen
-    obtain ⟨out, value, d, facts, charge, len, frame⟩ := child true w gen
+    obtain ⟨top, rest, eq, ne, small⟩ := topBound w (gen.reuse gen.generated)
+    obtain ⟨out, value, d, facts, charge, len, frame⟩ := child true w (gen.reuse gen.generated)
     rw [eq] at frame
     have step := BaseFrame.jNonempty ne small frame
     have length : w.length = rest.length + 1 := by simpa using congrArg List.length eq
