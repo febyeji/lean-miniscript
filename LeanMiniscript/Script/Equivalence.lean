@@ -45,14 +45,14 @@ theorem finishPending_unclosed (pending : Bool) (result : ExecResult) :
 theorem evaluate_cons_of_not_branch
     (element : ScriptElement) (rest : Script) (stack altStack : Stack)
     (flags : ScriptFlags) (ctx : TxContext)
-    (ordinary : element.isBranch = false) :
-    evaluate CryptoOracle.model (element :: rest) stack altStack flags ctx =
-      match evaluate CryptoOracle.model [element] stack altStack flags ctx with
+    (ordinary : element.isBranch = false) (oracle : CryptoOracle := CryptoOracle.model) :
+    evaluate oracle (element :: rest) stack altStack flags ctx =
+      match evaluate oracle [element] stack altStack flags ctx with
       | .failure error => .failure error
       | .success nextStack nextAltStack =>
-          evaluate CryptoOracle.model rest nextStack nextAltStack flags ctx := by
-  rw [evaluate.eq_def CryptoOracle.model (element :: rest) stack altStack flags ctx,
-    evaluate.eq_def CryptoOracle.model [element] stack altStack flags ctx]
+          evaluate oracle rest nextStack nextAltStack flags ctx := by
+  rw [evaluate.eq_def oracle (element :: rest) stack altStack flags ctx,
+    evaluate.eq_def oracle [element] stack altStack flags ctx]
   cases element with
   | pushData data => simp only [evaluate.eq_1]
   | pushNum value => simp only [evaluate.eq_1]
@@ -79,23 +79,23 @@ theorem evaluate_cons_of_not_branch
 theorem evaluate_cons_of_branch
     (element : ScriptElement) (rest : Script) (stack altStack : Stack)
     (flags : ScriptFlags) (ctx : TxContext)
-    (branch : element.isBranch = true) :
-    evaluate CryptoOracle.model (element :: rest) stack altStack flags ctx =
+    (branch : element.isBranch = true) (oracle : CryptoOracle := CryptoOracle.model) :
+    evaluate oracle (element :: rest) stack altStack flags ctx =
       match stack with
       | [] => .failure .stackUnderflow
       | top :: stackRest =>
           if minimalIfSatisfied flags ctx.sigVersion top then
             match splitConditional rest with
             | none => finishUnclosedConditional
-                (evaluate CryptoOracle.model
+                (evaluate oracle
                   (selectUnclosedConditional rest (element.branchChoice top))
                   stackRest altStack flags ctx)
             | some frame =>
-                evaluate CryptoOracle.model
+                evaluate oracle
                   (frame.select (element.branchChoice top))
                   stackRest altStack flags ctx
           else .failure (minimalIfError ctx.sigVersion) := by
-  rw [evaluate.eq_def CryptoOracle.model (element :: rest) stack altStack flags ctx]
+  rw [evaluate.eq_def oracle (element :: rest) stack altStack flags ctx]
   cases element with
   | pushData => simp [ScriptElement.isBranch] at branch
   | pushNum => simp [ScriptElement.isBranch] at branch

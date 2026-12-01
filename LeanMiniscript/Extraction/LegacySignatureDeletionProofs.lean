@@ -109,6 +109,18 @@ theorem removeSignatures_eq (bytes : ByteArray) (signatures : Stack) :
     simp only [coreFindAndDelete_eq] at ih
     simp only [List.foldl_cons, deletePushes, coreFindAndDelete_eq, ih, Nat.add_assoc]
 
+/-- Zero total removals preserve the original scriptCode across all signatures. -/
+theorem removeSignatures_unchanged {sigs : Stack} {b : ByteArray} (zero : (removeSignatures b sigs).2 = 0) :
+    (removeSignatures b sigs).1 = b := by
+  rw [LegacyDeletion.removeSignatures_eq] at zero ⊢
+  induction sigs generalizing b with
+  | nil => rfl
+  | cons sig sigs ih =>
+    simp only [LegacyDeletion.deletePushes] at zero ⊢
+    obtain ⟨head, tail⟩ := Nat.add_eq_zero_iff.mp zero
+    rw [ih tail, ← LegacyDeletion.coreFindAndDelete_eq]
+    exact LegacyDeletion.unchanged_of_zero _ _ (by simpa only [LegacyDeletion.coreFindAndDelete_eq] using head)
+
 /-- The signature below the top key for CHECKSIG, or the signature list
 visited by CHECKMULTISIG. Malformed frames supply no deletion candidates. -/
 inductive Operands (state : RuntimeState) (flags : ScriptFlags) : Opcode → Stack → Prop where
