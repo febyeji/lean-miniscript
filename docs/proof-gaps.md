@@ -516,6 +516,16 @@ result, `Recovers.multisig` identifies every consumed byte in its original
 order, even if the environment supplies more than k usable signatures.
 [Child disclosure and multisig recovery](../LeanMiniscript/Extraction/LegacyChildMultisigProofs.lean).
 
+`conjunction_p2sh_unique` proves full canonical scriptSig equality for
+arbitrarily nested `and_v(X,Y)` and `and_b(X,a:Y)` with the guarded leaves
+above and multisig leaves. The BOOLAND result forces both children to
+succeed. The compiler brackets every alternate-stack access, so evaluating
+`a:Y` with the transaction oracle restores X's operand above Y's result.
+The two child recoveries then identify the competing argument rows in wire
+order. Disjunctions, threshold child selection and the protected main-stack
+operand of a general `s:` child still need competing-row proofs.
+[Conjunction recovery](../LeanMiniscript/Extraction/LegacyBooleanRecoveryProofs.lean).
+
 For `andor`, `or_c` and `or_d`, the BASE segment proofs route a guard
 result through the actual NOTIF, IFDUP, ELSE and ENDIF instructions. Both
 arms of `andor` have exact operation counts. A skipped compiled child

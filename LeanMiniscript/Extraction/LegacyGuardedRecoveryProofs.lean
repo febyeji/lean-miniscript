@@ -129,16 +129,22 @@ theorem Recovers.hashLock {t root other} {s : Spend t root} (mat : CompetingMate
   cases lock <;> simp [HashLock.fragment, picked, List.singleton] at gen <;> simpa [← gen] using shape
 
 /-- A root B frame with a true singleton output consumes the entire competitor. -/
-theorem p2sh_unique_of_recovers {f} (s : Spend .p2sh f) (run : Run s) (key : CoreKeyPathChecker)
-    (recover : ∀ other, CompetingMaterial s other → Recovers s other f false) :
+theorem p2sh_unique_of_competing_recovery {f} (s : Spend .p2sh f) (run : Run s) (key : CoreKeyPathChecker)
+    (recover : ∀ {args other}, satisfyFinal f s.env = some args → Reuse s args other →
+      StandardCanonical s other → CompetingMaterial s other → Recovers s other f false) :
     Claim s key .standardCanonicalNonMalleability := by
   intro args other _ fo _ policy gen reuse accepted
   obtain ⟨top, alt, ev, truth⟩ := p2sh_competing_evaluate s key fo (run.p2sh rfl) policy
     run.locktime.1 run.locktime.2 accepted
   have m := CompetingMaterial.of_reuse run gen reuse policy.strictEnc fo
-  obtain ⟨shape, _⟩ := recover other m (satisfyFinal_some_satisfy gen)
+  obtain ⟨shape, _⟩ := recover gen reuse policy m (satisfyFinal_some_satisfy gen)
     (fun _ h => List.mem_reverse.mp h) ev [] ⟨top, rfl, truth⟩
   exact congrArg s.scriptSig (by simpa using congrArg List.reverse shape)
+
+theorem p2sh_unique_of_recovers {f} (s : Spend .p2sh f) (run : Run s) (key : CoreKeyPathChecker)
+    (recover : ∀ other, CompetingMaterial s other → Recovers s other f false) :
+    Claim s key .standardCanonicalNonMalleability :=
+  p2sh_unique_of_competing_recovery s run key fun _ _ _ m => recover _ m
 
 private theorem verifyAppend (left right : Script) (nonempty : right ≠ []) :
     compileVerify (left ++ right) = left ++ compileVerify right := by
