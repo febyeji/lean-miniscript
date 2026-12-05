@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled]
   workflow_dispatch:
 
 permissions:
@@ -16,6 +17,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: leanprover/lean-action@v1
         with:
           auto-config: false
@@ -49,6 +52,21 @@ jobs:
             printf '%s: %s\n' "$audit" "$count"
             test "$count" = 0
           done
+      - name: Determine change range
+        id: changes
+        run: python3 scripts/ci/checks.py range >> "$GITHUB_OUTPUT"
+      - name: Check added Lean lines for placeholders
+        run: bash scripts/ci/added_placeholders.sh "${{ steps.changes.outputs.base }}" "${{ steps.changes.outputs.head }}"
+      - name: Audit declarations in changed project modules
+        run: python3 scripts/ci/checks.py declarations "${{ steps.changes.outputs.base }}" "${{ steps.changes.outputs.head }}"
+      - name: Check documented Core revision
+        run: python3 scripts/ci/checks.py core-revision
+      - name: Check PR commit subjects
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/ci/checks.py subjects "${{ steps.changes.outputs.base }}" "${{ steps.changes.outputs.head }}"
+      - name: Check PR pin changes
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/ci/checks.py pins "${{ steps.changes.outputs.base }}" "${{ steps.changes.outputs.head }}"
       - name: Check legacy Miniscript extension obligations
         run: lake env lean --run scripts/legacy_miniscript_obligations.lean --list
       - name: Check PSBT CLI against pinned BIP vectors
