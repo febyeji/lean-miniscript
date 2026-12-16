@@ -101,16 +101,16 @@ def CompiledScriptSpend (context : ScriptContext) (bytes scriptPubKey : ByteArra
 /-- The transaction context of the signature and timelock checks of `bytes`
 when Core runs them as the witness script of `context`: witness v0 without
 Taproot data for P2WSH, and for Tapscript the script path of `bytes` with leaf
-version 0xc0, no annex, and no executed OP_CODESEPARATOR. -/
-def compiledScriptContext (context : ScriptContext) (ctx : TxContext) (bytes : ByteArray) :
-    TxContext :=
+version 0xc0, the supplied annex and no executed OP_CODESEPARATOR. -/
+def compiledScriptContext (context : ScriptContext) (ctx : TxContext) (bytes : ByteArray)
+    (annex : Option ByteArray := none) : TxContext :=
   match context with
   | .p2wsh => { ctx with sigVersion := .witnessV0, taproot := none }
   | .tapscript =>
       { ctx with
         sigVersion := .tapscript
         taproot := ctx.taproot.map fun taproot =>
-          { taproot with annex := none, spendPath := .scriptPath bytes 0xc0 0xffffffff } }
+          { taproot with annex, spendPath := .scriptPath bytes 0xc0 0xffffffff } }
 
 /-- The run premises for compiled script bytes `bytes` of `context`:
 
