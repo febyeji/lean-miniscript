@@ -996,6 +996,33 @@ change the second sequence from 8 to 9 while signing input zero. They check
 distinct Taproot digests for this pair. The proofs assume no hash injectivity
 and make no claim about general digest inequality or transaction acceptance.
 
+## PSBT witness observation
+
+[WitnessObservation.finalizeInput_same_witness](../LeanMiniscript/Psbt/WitnessObservation.lean)
+compares two calls to `Psbt.finalizeInput {}` on input zero of a one-input
+v0 PSBT spending `wsh(multi(2,A,B,C))`. The input map contains a witness
+UTXO and partial signatures X and Y for A and B. The second run adds Z
+for C. The unsigned transaction, output maps, prevout, descriptor and
+common signatures stay fixed.
+
+`Checks` requires successful field decoding, distinct keys, a sane fragment,
+a matching compiled output, and default BIP143/ECDSA acceptance of all
+three signatures. The explicit stack `[empty, X, Y, witnessScript]` must fit
+CompactSize bounds and pass the modeled script verifier. If Z costs at
+least as much as each of X and Y, both runs succeed and publish the same
+PSBT with that stack. An observer of the final witness alone cannot tell
+these runs apart. The input maps and the work spent verifying signatures
+can differ. Prevout provenance remains the caller's responsibility.
+
+The exact-count selector processes descriptor keys in order. Each signature
+costs its bytes including the sighash byte plus its CompactSize length
+prefix. Ties keep the earlier pair. The dummy and script are common.
+[Fixed examples](../LeanMiniscript/Psbt/WitnessObservationExamples.lean)
+check lengths 71, 72, 72 and 71, 72, 71. In the second case adding Z
+changes the published pair from X,Y to X,Z. These outputs distinguish
+the two inputs when the observer knows the possible signature sets and
+selection rule. The witness alone does not reveal every available signature.
+
 ## Next proof steps
 
 The general per-input equality compares two Lean programs. The independent

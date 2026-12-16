@@ -100,6 +100,7 @@ import LeanMiniscript.Psbt.CodecExamples
 import LeanMiniscript.Psbt.CliExamples
 import LeanMiniscript.Psbt.FieldsExamples
 import LeanMiniscript.Psbt.RoleExamples
+import LeanMiniscript.Psbt.WitnessObservationExamples
 import LeanMiniscript.Conformance
 
 /-! Build-checked external conformance, executable boundary, and semantic
