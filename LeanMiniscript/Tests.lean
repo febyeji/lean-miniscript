@@ -97,6 +97,7 @@ import LeanMiniscript.Extraction.TaprootBytesExamples
 import LeanMiniscript.Extraction.TaprootCompetitorExamples
 import LeanMiniscript.Extraction.TaprootExamples
 import LeanMiniscript.Extraction.TaprootTransactionExamples
+import LeanMiniscript.Extraction.UtxoOrderExamples
 import LeanMiniscript.Psbt.CodecExamples
 import LeanMiniscript.Psbt.CliExamples
 import LeanMiniscript.Psbt.FieldsExamples
