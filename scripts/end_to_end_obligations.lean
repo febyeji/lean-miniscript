@@ -1,5 +1,5 @@
 import Lean
-import LeanMiniscript.Bitcoin.Bip143Proofs
+import LeanMiniscript.Bitcoin.SighashInvariance
 import LeanMiniscript.Extraction.PolicyCoreProofs
 import LeanMiniscript.Extraction.TransactionVerificationProofs
 import LeanMiniscript.Psbt.FinalizeAndExtractProofs
@@ -51,6 +51,44 @@ private def obligations : List Name := [
     ∀ (tx : Transaction) (index : Nat) (scriptCode : ByteArray) (amount : UInt64) (hashType : UInt32),
       witnessV0SignatureHash tx index scriptCode amount hashType =
         (Bip143.signatureMessage tx index scriptCode amount hashType).map doubleSHA256),
+  (contract% LeanMiniscript.Bitcoin.Sighash.witnessV0_invariant :
+    ∀ (m : Sighash.Mode) (a b : Transaction) (i j : Nat) (input : TxInput)
+      (scriptCode : ByteArray) (amount : UInt64),
+    Sighash.ValidOutpoints a → Sighash.ValidOutpoints b →
+    a.inputs[i]? = some input → b.inputs[j]? = some input →
+    a.version = b.version → a.locktime = b.locktime →
+    Sighash.V0Inputs a b i j m → Sighash.Outputs a b i j m →
+    ∃ d, witnessV0SignatureHash a i scriptCode amount m.byte.toUInt32 = .ok d ∧
+      witnessV0SignatureHash b j scriptCode amount m.byte.toUInt32 = .ok d),
+  (contract% LeanMiniscript.Bitcoin.Sighash.keyPath_invariant :
+    ∀ (m : Sighash.Mode) (a b : TaprootSigHashContext),
+    validateTaprootContext a = .ok () → validateTaprootContext b = .ok () →
+    a.spendPath = .keyPath → b.spendPath = .keyPath → a.annex = b.annex →
+    a.transaction.version = b.transaction.version → a.transaction.locktime = b.transaction.locktime →
+    Sighash.KeyInputs a b m → Sighash.Outputs a.transaction b.transaction a.inputIndex b.inputIndex m →
+    (taprootOutputType m.byte = 3 → a.inputIndex < a.transaction.outputs.size) →
+    ∃ msg, taprootSignatureMessage a m.byte = .ok msg ∧
+      taprootSignatureMessage b m.byte = .ok msg ∧
+      taprootSignatureHash a m.byte = .ok (taggedHash "TapSighash" msg) ∧
+      taprootSignatureHash b m.byte = .ok (taggedHash "TapSighash" msg)),
+  (contract% LeanMiniscript.Bitcoin.Sighash.witnessV0_single_other_sequence :
+    ∀ (tx : Transaction) (i k : Nat) (seq : UInt32) (code : ByteArray) (amount : UInt64)
+      (_valid : Sighash.ValidOutpoints tx) (_hi : i < tx.inputs.size) (hk : k < tx.inputs.size),
+    k ≠ i →
+    let other := { tx with inputs := tx.inputs.set k { tx.inputs[k] with sequence := seq } }
+    ∃ d, witnessV0SignatureHash tx i code amount 3 = .ok d ∧
+      witnessV0SignatureHash other i code amount 3 = .ok d),
+  (contract% LeanMiniscript.Bitcoin.Sighash.keyPath_single_message :
+    ∀ (ctx : TaprootSigHashContext) (out : TxOutput),
+    validateTaprootContext ctx = .ok () → ctx.spendPath = .keyPath →
+    ctx.transaction.outputs[ctx.inputIndex]? = some out →
+    let tx := ctx.transaction
+    taprootSignatureMessage ctx 3 = .ok (SighashFields.concat ([
+      ⟨#[0, 3]⟩, SighashFields.uintLE 4 tx.version.toNat, SighashFields.uintLE 4 tx.locktime.toNat,
+      hashPrevouts tx, hashAmounts ctx.spentOutputs, hashScriptPubKeys ctx.spentOutputs,
+      hashSequences tx, ⟨#[if ctx.annex.isSome then 1 else 0]⟩, SighashFields.uintLE 4 ctx.inputIndex] ++
+      ctx.annex.toList.map (fun a => LeanHash160.SHA256.hash (serializeByteVector a)) ++
+      [LeanHash160.SHA256.hash (serializeTxOutput out)]))),
   (contract% LeanMiniscript.Psbt.finalizeWitnessV0_verified :
     ∀ {config decoded index input descriptor fragment final}
       (_result : finalizeWitnessV0 config decoded index input descriptor fragment = .ok final),
@@ -276,7 +314,7 @@ def main (args : List String) : IO UInt32 := do
   unless obligations.Nodup do throw <| IO.userError "duplicate end-to-end obligation"
   initSearchPath (← findSysroot)
   let env ← importModules #[
-    { module := `LeanMiniscript.Bitcoin.Bip143Proofs },
+    { module := `LeanMiniscript.Bitcoin.SighashInvariance },
     { module := `LeanMiniscript.Extraction.TransactionVerificationProofs },
     { module := `LeanMiniscript.Extraction.PolicyCoreProofs },
     { module := `LeanMiniscript.Psbt.FinalizeAndExtractProofs },

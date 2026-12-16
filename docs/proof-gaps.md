@@ -948,6 +948,43 @@ on alternative openings of the same leaf.
 [BIP341](https://bips.dev/341/), [BIP342](https://bips.dev/342/),
 [BIP379 third-party assumptions](https://bips.dev/379/#malleability).
 
+## Sighash invariance across two transactions
+
+[Sighash proofs](../LeanMiniscript/Bitcoin/SighashInvariance.lean) apply the
+BIP143 and BIP341 field theorems to both transactions. In the Bitcoin
+`Sighash` namespace, `witnessV0_invariant` gives a shared successful digest.
+`keyPath_invariant` gives the same successful signing message and tagged
+digest on both sides. These are sufficient conditions for the signing APIs.
+
+Both transactions keep version, locktime and the signed input. Each input
+index must exist and every outpoint txid must have 32 bytes. Witness v0
+uses the same scriptCode and amount. Taproot uses key-path contexts with
+the same annex (absent or starting with 0x50), a uint32 signing index and
+one spent output per input even with ANYONECANPAY (ACP). The caller
+establishes prevout provenance and supplies the correct signing context.
+
+| Mode (hex) | Inputs and index | Outputs |
+| --- | --- | --- |
+| NONE (02) | Fixed index. Witness v0 keeps ordered outpoints. Taproot keeps all inputs and spent outputs. | Any |
+| SINGLE (03) | Same as NONE | Same output at that index |
+| ALL with ACP (81) | Signed input may move with its spent output. Other inputs may change. | Identical array |
+| NONE with ACP (82) | Same as 81 | Any |
+| SINGLE with ACP (83) | Same as 81 | Same output at the respective signing indices |
+
+In mode 83, a permutation can move a signed input from index `i` to `j`
+when its output moves from `i` to `j` too. The proofs also allow insertions
+and deletions elsewhere. In either SINGLE mode, both lookups may miss for
+witness v0, which uses a zero output component. Taproot requires a matching
+output and returns `missingSingleOutput` if it is absent in a valid context.
+
+For 03, `witnessV0_single_other_sequence` changes any one other input's
+nSequence. The digest stays fixed. `keyPath_single_message` locates
+`hashSequences` over all inputs in the Taproot message. The
+[paired checks](../LeanMiniscript/Bitcoin/SighashInvarianceExamples.lean)
+change the second sequence from 8 to 9 while signing input zero. They check
+distinct Taproot digests for this pair. The proofs assume no hash injectivity
+and make no claim about general digest inequality or transaction acceptance.
+
 ## Next proof steps
 
 The general per-input equality compares two Lean programs. The independent
