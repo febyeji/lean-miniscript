@@ -1053,6 +1053,30 @@ changes the published pair from X,Y to X,Z. These outputs distinguish
 the two inputs when the observer knows the possible signature sets and
 selection rule. The witness alone does not reveal every available signature.
 
+## Independent UTXO updates
+
+[Utxo.step_commute](../LeanMiniscript/Extraction/UtxoOrder.lean) proves that
+both orders succeed with the same lookup function on every outpoint.
+Each transaction starts from the same view with distinct, present inputs
+and fresh outputs. Both vectors are nonempty with uint32 indices. Input
+outpoints have 32-byte hashes and exclude the null outpoint. Output keys
+use the transaction's computed wire-order txid and output index. The two
+sets of consumed and created keys must be disjoint across transactions.
+This excludes shared spends, parent-child dependencies and colliding
+outputs without assuming hash injectivity.
+
+For either transaction, `prevouts_preserved` gives one array in input
+order before and after the other update. With flags, index and witness
+fixed, `verify_preserved` gives the same `verifyTransactionInput` result
+and `verify_ok_after` propagates success.
+[Examples](../LeanMiniscript/Extraction/UtxoOrderExamples.lean) check both
+orders, a double spend and a child spending its parent's second output.
+
+The initial view supplies prevout provenance. The step records every
+output and checks availability separately from scripts. It does not
+establish amounts in range, value conservation, maturity, finality,
+block limits or consensus acceptance.
+
 ## Next proof steps
 
 The general per-input equality compares two Lean programs. The independent

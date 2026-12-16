@@ -2,6 +2,7 @@ import Lean
 import LeanMiniscript.Bitcoin.SighashInvariance
 import LeanMiniscript.Extraction.PolicyCoreProofs
 import LeanMiniscript.Extraction.TransactionVerificationProofs
+import LeanMiniscript.Extraction.UtxoOrder
 import LeanMiniscript.Policy.WitnessObservation
 import LeanMiniscript.Psbt.FinalizeAndExtractProofs
 import LeanMiniscript.Psbt.TaprootTransactionProofs
@@ -50,6 +51,24 @@ private def obligations : List Name := [
         coreVerifyScript flags ctx (transactionSignatureOracle tx index prevout.amount)
           (checkNativeTaprootKeyPath CryptoOracle.pureLeanSchnorr signing)
           input.scriptSig prevout.scriptPubKey witness = .ok ()),
+  (contract% LeanMiniscript.Extraction.Utxo.step_commute :
+    ∀ {u : Utxo.View} {a b : Transaction},
+    Utxo.Ready u a → Utxo.Ready u b → Utxo.Independent a b →
+    ∃ final, (Utxo.step u a).bind (Utxo.step · b) = some final ∧
+      (Utxo.step u b).bind (Utxo.step · a) = some final),
+  (contract% LeanMiniscript.Extraction.Utxo.prevouts_preserved :
+    ∀ {u : Utxo.View} {a b : Transaction},
+    Utxo.Ready u a → Utxo.Independent a b →
+    ∃ spent, Utxo.prevouts u a = some spent ∧ Utxo.prevouts (Utxo.update u b) a = some spent ∧
+      spent.toList.map some = a.inputs.toList.map (fun i => u i.previousOutput)),
+  (contract% LeanMiniscript.Extraction.Utxo.verify_preserved :
+    ∀ {u : Utxo.View} {a b : Transaction}, Utxo.Ready u a → Utxo.Independent a b →
+    ∀ (flags : CoreVerificationFlags) (index : Fin a.inputs.size) (witness : List ByteArray),
+    ∃ spent, Utxo.prevouts u a = some spent ∧ Utxo.prevouts (Utxo.update u b) a = some spent ∧
+      Utxo.verifyAt u a flags index witness =
+        some (verifyTransactionInput flags a spent index.val witness) ∧
+      Utxo.verifyAt (Utxo.update u b) a flags index witness =
+        some (verifyTransactionInput flags a spent index.val witness)),
   (contract% LeanMiniscript.Bitcoin.Bip143.witnessV0SignatureHash_eq :
     ∀ (tx : Transaction) (index : Nat) (scriptCode : ByteArray) (amount : UInt64) (hashType : UInt32),
       witnessV0SignatureHash tx index scriptCode amount hashType =
@@ -352,6 +371,7 @@ def main (args : List String) : IO UInt32 := do
   let env ← importModules #[
     { module := `LeanMiniscript.Bitcoin.SighashInvariance },
     { module := `LeanMiniscript.Extraction.TransactionVerificationProofs },
+    { module := `LeanMiniscript.Extraction.UtxoOrder },
     { module := `LeanMiniscript.Extraction.PolicyCoreProofs },
     { module := `LeanMiniscript.Policy.WitnessObservation },
     { module := `LeanMiniscript.Psbt.FinalizeAndExtractProofs },
