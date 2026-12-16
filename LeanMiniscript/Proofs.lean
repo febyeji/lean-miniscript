@@ -42,6 +42,7 @@ import LeanMiniscript.Miniscript.TypeInferenceProofs
 import LeanMiniscript.Miniscript.TypeSoundnessProofs
 import LeanMiniscript.Policy.CompilerProofs
 import LeanMiniscript.Policy.TextProofs
+import LeanMiniscript.Policy.WitnessObservation
 import LeanMiniscript.Properties.NonMalleability
 import LeanMiniscript.Properties.ResourceBoundsProofs
 import LeanMiniscript.Properties.ResourceCompilerMetricProofs

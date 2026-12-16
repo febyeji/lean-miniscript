@@ -76,6 +76,14 @@ end SatisfactionCandidate
 
 namespace CandidateResult
 
+/-- Between two usable signed witnesses, the left one wins ties. -/
+theorem select_signed (xs ys : Witness) :
+    CandidateResult.select (.usable xs true) (.usable ys true) =
+      if xs.candidateCost ≤ ys.candidateCost then .usable xs true else .usable ys true := by
+  change CandidateResult.candidate (if xs.candidateCost ≤ ys.candidateCost then
+    { witness := xs, hasSig := true } else { witness := ys, hasSig := true }) = _
+  split <;> rfl
+
 /-- A raw candidate exists, independently of whether later BIP 379 selection
     marks it usable or `DONTUSE`. -/
 def Possible (result : CandidateResult) : Prop :=
