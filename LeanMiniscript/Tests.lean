@@ -10,6 +10,7 @@ import LeanMiniscript.Bitcoin.LegacySighashExamples
 import LeanMiniscript.Bitcoin.SHA1Examples
 import LeanMiniscript.Bitcoin.SHA512Examples
 import LeanMiniscript.Bitcoin.SchnorrExamples
+import LeanMiniscript.Bitcoin.SighashInvarianceExamples
 import LeanMiniscript.Bitcoin.TaprootControlBlockExamples
 import LeanMiniscript.Bitcoin.TaprootSighashExamples
 import LeanMiniscript.Script.BigStepFailureExamples
