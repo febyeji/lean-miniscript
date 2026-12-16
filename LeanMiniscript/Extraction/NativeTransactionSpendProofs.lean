@@ -5,9 +5,10 @@ namespace LeanMiniscript.Extraction.NativeTransaction
 open LeanMiniscript.Bitcoin LeanMiniscript.Script LeanMiniscript.Miniscript
 open WitnessMaterial GeneratorEnvironment
 
-/-- One native P2WSH or committed, annex-free Tapscript input. The provider
-is checked with this prevout's amount and the serialized witness script. -/
-structure Spend (sc : ScriptContext) where
+/-- One native P2WSH or committed Tapscript input. For Tapscript, `suffix`
+contains the script and control block. The optional annex follows them on
+the wire and enters the provider's signing context. -/
+structure Spend (sc : ScriptContext) (annex : Option ByteArray := none) where
   sane : SaneFragment sc
   tx : Transaction
   spent : Array TxOutput
@@ -26,13 +27,13 @@ structure Spend (sc : ScriptContext) where
   locktime : f.script.checkLockTimeVerify = true
   sequence : f.script.checkSequenceVerify = true
   flags : ModeledContextFlags sc f.script
-  context : env.txCtx = compiledScriptContext sc ctx bytes
+  context : env.txCtx = compiledScriptContext sc ctx bytes annex
   material : materialOK (transactionSignatureOracle tx i spent[i]!.amount env.txCtx.sigVersion bytes)
     f.script sane.checked.fragment env = true
 
 namespace Spend
 
-abbrev oracle {sc} (s : Spend sc) :=
+abbrev oracle {sc annex} (s : Spend sc annex) :=
   transactionSignatureOracle s.tx s.i s.spent[s.i]!.amount s.env.txCtx.sigVersion s.bytes
 
 private abbrev restricted {sc} (s : Spend sc) := concreteEnv s.sane.checked.fragment s.env

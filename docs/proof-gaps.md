@@ -22,7 +22,7 @@ implementations. [Build, generation and replay](../scripts/core_differential/REA
 | --- | --- |
 | Script bytes and flags | `coreVerifyScript_eq_typedVerifyScript` equates the full `Except` results for arbitrary scriptSig, scriptPubKey, witness, `CoreVerificationFlags`, `TxContext`, script oracle family and key-path checker. Both sides use `verifyScriptWith`. This includes bare and P2SH scripts, P2WPKH and P2WSH, both native and nested, and both native Taproot paths. `scriptExecutionAgreement` covers malformed bytes, error order and executed code separators in all three signature versions. |
 | Flag domain | The Lean boundary enables P2SH and WITNESS when CLEANSTACK is set. Pinned Core asserts that CLEANSTACK implies P2SH and WITNESS, and that WITNESS implies P2SH. Comparing to a C++ call requires its flag preconditions. |
-| Taproot dispatch | Both sides share annex removal, control-block verification, unknown-leaf policy and the OP_SUCCESS scan before stack checks. `verifyNativeTaprootTransaction_keyPath_iff` includes an optional tagged annex. The separate transaction script-path acceptance theorem assumes a committed 0xc0 leaf and an annex-free witness. |
+| Taproot dispatch | Both sides share annex removal, control-block verification, unknown-leaf policy and the OP_SUCCESS scan before stack checks. `verifyNativeTaprootTransaction_keyPath_iff` includes an optional tagged annex. At a committed 0xc0 Miniscript leaf, generated acceptance and argument recovery also cover a fixed optional tagged annex. |
 | Signature inputs | `legacySignatureHash`, `witnessV0SignatureHash` and `taprootSignatureHash` compute transaction digests. `taprootSignatureHash_of_message` relates the hash to the implementation's own message. Existing vectors cover concrete transactions. The general executor theorem lets callers supply ECDSA, Schnorr, hashes and the key-path verdict. `CryptoOracle.RefinesModel` is a premise of the compiled-spend theorems. |
 | Script resources | Script execution enforces the 1,000-element combined stack limit, 520-byte element limit, and BASE/v0 limits of 201 operations and 10,000 script bytes. Tapscript starts with serialized witness size plus 50, charging 50 per executed nonempty signature check. OP_SUCCESS bypasses normal execution on the permitted path. `CompiledResourceLimits` covers generated witnesses under the compiled-spend premises. Transaction and block sigop cost accounting is a separate layer. |
 | Policy and Miniscript | `compilePolicyChecked_isSome` covers well-formed policies. The checked result carries its type. Both compilers preserve policy evaluation, including thresholds. For sane outputs, `PolicyCoreSatisfaction` relates material to generated, bounded, accepted witnesses under `CompiledScriptRun`. Dissatisfaction needs a dissatisfiable fragment and a generated dissatisfaction. Uniqueness fixes the spend and assumes `ThirdPartyWitness`, local hash-slot recovery and, for P2WSH, preimage/signature disjointness. |
@@ -928,12 +928,22 @@ active opcode's stack result for any nonempty input stack and continuation.
 
 ## Round 10
 
-For a native Tapscript input, `Spend.uniqueAtLeaf` recovers the generated
-arguments from any accepted third-party witness with the same script bytes,
-leaf version 0xc0 and no annex. The verifier authenticates the competing
-control block against the indexed output key. Its Merkle path and serialized
-length can differ, including when the same leaf occurs twice in a tree.
-Argument recovery uses the round 9 disclosure, material and slot premises.
+For a native Tapscript input, `Spend.satisfactionAtLeaf` proves that the
+generated arguments, committed script, control block and optional annex
+pass `verifyTransactionInput`. The annex is absent or starts with 0x50.
+`Spend.uniqueAtLeafWithAnnex` recovers those arguments from an accepted
+third-party witness on the same input with identical script bytes, leaf
+version 0xc0 and the same annex. `Spend.uniqueAtLeaf` specializes this to
+the annex-free case.
+
+The provider, signature reuse and key binding checks use the leaf's signing
+context with that annex. Recovery retains the sane fragment's signature,
+non-malleability and distinct-key requirements and the round 9 disclosure
+and slot premises. The verifier authenticates the competing control block
+against the indexed output key. Its Merkle path and length can differ.
+Each execution gets 50 plus the serialized size of its own witness,
+including the control block, annex and CompactSize prefixes.
+[Framing and budget checks](../LeanMiniscript/Extraction/TaprootCompetitorExamples.lean).
 
 `competingScriptPath_iff` also covers different leaves and tagged annexes.
 Acceptance requires a valid opening for that script and version. A 0xc0
@@ -943,7 +953,8 @@ signature check. Adding an annex increases every successfully constructed
 signing preimage by 32 bytes at fixed transaction, path and hash type.
 An output can authorize several leaves, so a claim of whole-witness
 uniqueness would also require restrictions on other authorized paths and
-on alternative openings of the same leaf.
+on alternative openings of the same leaf. Argument recovery across
+different annexes remains outside this result.
 [Competitor theorems](../LeanMiniscript/Extraction/TaprootCompetitorProofs.lean),
 [BIP341](https://bips.dev/341/), [BIP342](https://bips.dev/342/),
 [BIP379 third-party assumptions](https://bips.dev/379/#malleability).

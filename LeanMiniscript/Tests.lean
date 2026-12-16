@@ -93,6 +93,7 @@ import LeanMiniscript.Extraction.TapscriptFrameRecoveryExamples
 import LeanMiniscript.Extraction.TapscriptResourceExamples
 import LeanMiniscript.Extraction.SignatureEncodingCoreExamples
 import LeanMiniscript.Extraction.TaprootBytesExamples
+import LeanMiniscript.Extraction.TaprootCompetitorExamples
 import LeanMiniscript.Extraction.TaprootExamples
 import LeanMiniscript.Extraction.TaprootTransactionExamples
 import LeanMiniscript.Psbt.CodecExamples

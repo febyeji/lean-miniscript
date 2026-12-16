@@ -28,7 +28,8 @@ run_cmd do
   let env ← getEnv
   let mut seen : Std.HashSet Name := {}
   let mut pending := [``Spend.satisfaction, ``Spend.dissatisfaction, ``Spend.resources, ``Spend.unique,
-    ``Spend.uniqueAtLeaf, ``Spend.competingScriptPath_iff, ``Spend.competingKeyPath_iff,
+    ``Spend.satisfactionAtLeaf, ``Spend.uniqueAtLeafWithAnnex, ``Spend.uniqueAtLeaf,
+    ``Spend.competingScriptPath_iff, ``Spend.competingKeyPath_iff,
     ``Spend.emptyCompetitor_rejected].map ([·])
   while let path :: rest := pending do
     pending := rest
