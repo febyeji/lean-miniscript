@@ -4,6 +4,7 @@ import LeanMiniscript.Extraction.PolicyCoreProofs
 import LeanMiniscript.Extraction.TransactionVerificationProofs
 import LeanMiniscript.Psbt.FinalizeAndExtractProofs
 import LeanMiniscript.Psbt.TaprootTransactionProofs
+import LeanMiniscript.Psbt.WitnessObservation
 
 /-! Check each end-to-end theorem against its specified proposition and audit
 its transitive axioms. With `--list`, print each theorem's status. -/
@@ -89,6 +90,12 @@ private def obligations : List Name := [
       hashSequences tx, ⟨#[if ctx.annex.isSome then 1 else 0]⟩, SighashFields.uintLE 4 ctx.inputIndex] ++
       ctx.annex.toList.map (fun a => LeanHash160.SHA256.hash (serializeByteVector a)) ++
       [LeanHash160.SHA256.hash (serializeTxOutput out)]))),
+  (contract% LeanMiniscript.Psbt.WitnessObservation.finalizeInput_same_witness :
+    ∀ (s : WitnessObservation.Spend) (_checks : WitnessObservation.Checks s),
+    (serializeByteVector s.x).size ≤ (serializeByteVector s.z).size →
+    (serializeByteVector s.y).size ≤ (serializeByteVector s.z).size →
+    (s.pending false).finalizeInput {} 0 s.descriptor = .ok s.published ∧
+    (s.pending true).finalizeInput {} 0 s.descriptor = .ok s.published),
   (contract% LeanMiniscript.Psbt.finalizeWitnessV0_verified :
     ∀ {config decoded index input descriptor fragment final}
       (_result : finalizeWitnessV0 config decoded index input descriptor fragment = .ok final),
@@ -318,7 +325,8 @@ def main (args : List String) : IO UInt32 := do
     { module := `LeanMiniscript.Extraction.TransactionVerificationProofs },
     { module := `LeanMiniscript.Extraction.PolicyCoreProofs },
     { module := `LeanMiniscript.Psbt.FinalizeAndExtractProofs },
-    { module := `LeanMiniscript.Psbt.TaprootTransactionProofs }] {}
+    { module := `LeanMiniscript.Psbt.TaprootTransactionProofs },
+    { module := `LeanMiniscript.Psbt.WitnessObservation }] {}
   let (statuses, _) ← (obligations.mapM status).toIO
     { fileName := "end_to_end_obligations", fileMap := default } { env }
   for (name, result) in obligations.zip statuses do
