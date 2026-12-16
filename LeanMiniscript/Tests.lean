@@ -67,6 +67,7 @@ import LeanMiniscript.Miniscript.TypeInferenceExamples
 import LeanMiniscript.Policy.CompilerExamples
 import LeanMiniscript.Policy.CliExamples
 import LeanMiniscript.Policy.TextExamples
+import LeanMiniscript.Policy.WitnessObservationExamples
 import LeanMiniscript.Properties.ResourceBoundsExamples
 import LeanMiniscript.Extraction.BitcoinCoreAuditExamples
 import LeanMiniscript.Extraction.BitcoinCoreCompleteExamples

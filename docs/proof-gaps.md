@@ -996,6 +996,36 @@ change the second sequence from 8 to 9 while signing input zero. They check
 distinct Taproot digests for this pair. The proofs assume no hash injectivity
 and make no claim about general digest inequality or transaction acceptance.
 
+## Two-key policy witness observation
+
+[twoKey_wire_iff](../LeanMiniscript/Policy/WitnessObservation.lean) covers
+`or(p@pk(A),q@pk(B))` when `compilePolicy .p2wsh` returns a sane
+`or_b(pk(A),s:pk(B))` and the concrete script serializes successfully.
+The weights guide compilation. The theorem leaves the compiler shape as
+a premise because other weights can produce a different script, such as
+`or_d(pk(A),pkh(B))` for the [99-to-1 example](../LeanMiniscript/Policy/CompilerExamples.lean).
+
+Both environments return X for A. Only the second returns Y for B, which
+forces A and B to be distinct. These two lookups suffice even if other
+environment fields differ. Both calls generate a final witness. Their
+serialized bytes agree exactly when X costs at most as much as Y, counting
+each signature's CompactSize length prefix. The left row wins ties. The
+two-signature row is marked DONTUSE. A cheaper Y changes the witness from
+`[empty, X, script]` to `[Y, empty, script]` and shortens it. With the
+policy and X fixed, observing the former witness cannot distinguish an
+absent B signature from an available one of equal or higher cost.
+
+`twoKey_verified` proves that the shared witness passes `coreVerifyScript`
+for the same native P2WSH spend under `CompiledScriptSpend` and
+`CompiledScriptRun` for the original environment. This uses the modeled
+flags, context, material soundness, encodings and oracle agreement.
+Acceptance of the published witness says nothing about the unused Y.
+[Signed examples](../LeanMiniscript/Policy/WitnessObservationExamples.lean)
+check the equal-weight compiler result, default BIP143/ECDSA filtering
+of X and both choices of Y, and transaction-backed verification for the
+original, tied and cheaper cases. The observation excludes signing requests,
+partial signatures and timing.
+
 ## PSBT witness observation
 
 [WitnessObservation.finalizeInput_same_witness](../LeanMiniscript/Psbt/WitnessObservation.lean)

@@ -1,16 +1,10 @@
+import LeanMiniscript.Miniscript.SatisfactionCandidateProofs
 import LeanMiniscript.Psbt.FieldsProofs
 import LeanMiniscript.Psbt.FinalizerBoundsProofs
 
 namespace LeanMiniscript.Psbt.WitnessObservation
 
 open LeanMiniscript.Bitcoin LeanMiniscript.Miniscript LeanMiniscript.Script
-
-private theorem select_signed (xs ys : Witness) :
-    CandidateResult.select (.usable xs true) (.usable ys true) =
-      if xs.candidateCost ≤ ys.candidateCost then .usable xs true else .usable ys true := by
-  change CandidateResult.candidate (if xs.candidateCost ≤ ys.candidateCost then
-    { witness := xs, hasSig := true } else { witness := ys, hasSig := true }) = _
-  split <;> rfl
 
 /-- The third key can replace the more expensive of the first two only
 when it strictly reduces the cost of the two-signature row. -/
@@ -33,15 +27,15 @@ theorem multi_two_of_three {env : SatEnv} {a b c : PubKey} {x y z : ByteArray}
   change (Miniscript.finalizeLegacyMulti (CandidateResult.select (.usable [y, x] true)
     ((CandidateResult.select (.usable [x] true) (.usable [y] true)).combine
       (.usable [z] true)))).finalWitness? = _
-  rw [select_signed [x]]
+  rw [CandidateResult.select_signed [x]]
   split
   · change (Miniscript.finalizeLegacyMulti (CandidateResult.select (.usable [y, x] true)
       (.usable [z, x] true))).finalWitness? = _
-    rw [select_signed, if_pos (by simp [Witness.candidateCost, yz])]
+    rw [CandidateResult.select_signed, if_pos (by simp [Witness.candidateCost, yz])]
     rfl
   · change (Miniscript.finalizeLegacyMulti (CandidateResult.select (.usable [y, x] true)
       (.usable [z, y] true))).finalWitness? = _
-    rw [select_signed, if_pos (by simp [Witness.candidateCost]; omega)]
+    rw [CandidateResult.select_signed, if_pos (by simp [Witness.candidateCost]; omega)]
     rfl
 
 /-- One native P2WSH input in a v0 PSBT. The two runs share every byte

@@ -2,6 +2,7 @@ import Lean
 import LeanMiniscript.Bitcoin.SighashInvariance
 import LeanMiniscript.Extraction.PolicyCoreProofs
 import LeanMiniscript.Extraction.TransactionVerificationProofs
+import LeanMiniscript.Policy.WitnessObservation
 import LeanMiniscript.Psbt.FinalizeAndExtractProofs
 import LeanMiniscript.Psbt.TaprootTransactionProofs
 import LeanMiniscript.Psbt.WitnessObservation
@@ -12,6 +13,7 @@ its transitive axioms. With `--list`, print each theorem's status. -/
 open Lean Lean.Elab Lean.Elab.Term
 open LeanMiniscript.Psbt LeanMiniscript.Bitcoin LeanMiniscript.Script
 open LeanMiniscript.Miniscript LeanMiniscript.Extraction LeanMiniscript.Policy LeanMiniscript.Properties
+open LeanMiniscript.Policy.WitnessObservation (witness)
 
 /-- Check the independently stated type while elaborating the manifest.
 Missing declarations remain in the list for the status report. -/
@@ -255,6 +257,33 @@ private def obligations : List Name := [
     ∀ {ctx} (sane : SaneFragment ctx) (env : SatEnv)
       (_possible : (satisfactionCandidates sane.checked.fragment env).sat.Possible),
     ∃ witness, satisfyFinal sane.checked.fragment env = some witness),
+  (contract% LeanMiniscript.Policy.WitnessObservation.twoKey_wire_iff :
+    ∀ {a b : PubKey} {x y bytes : ByteArray} {p q : Nat} {sane : SaneFragment .p2wsh}
+      {before after : SatEnv},
+    compilePolicy .p2wsh (.or p (.key a) q (.key b)) = .ok sane →
+    sane.checked.fragment = .or_b (.c (.pk_k a)) (.s (.c (.pk_k b))) →
+    serializeScript (compileConcrete sane.checked.fragment) = .ok bytes →
+    before.signatureFor a = some x → before.signatureFor b = none →
+    after.signatureFor a = some x → after.signatureFor b = some y →
+    ∃ u v, witness (.or p (.key a) q (.key b)) before = some u ∧
+      witness (.or p (.key a) q (.key b)) after = some v ∧
+      (serializeWitness u = serializeWitness v ↔
+        (serializeByteVector x).size ≤ (serializeByteVector y).size)),
+  (contract% LeanMiniscript.Policy.WitnessObservation.twoKey_verified :
+    ∀ {a b : PubKey} {x y bytes : ByteArray} {p q : Nat} {sane : SaneFragment .p2wsh}
+      {before after : SatEnv} [PrimitiveModel],
+    compilePolicy .p2wsh (.or p (.key a) q (.key b)) = .ok sane →
+    sane.checked.fragment = .or_b (.c (.pk_k a)) (.s (.c (.pk_k b))) →
+    serializeScript (compileConcrete sane.checked.fragment) = .ok bytes →
+    before.signatureFor a = some x → before.signatureFor b = none →
+    after.signatureFor a = some x → after.signatureFor b = some y →
+    (serializeByteVector x).size ≤ (serializeByteVector y).size →
+    ∀ {scriptPubKey flags ctx oracles} (keyPath : CoreKeyPathChecker),
+    CompiledScriptSpend .p2wsh bytes scriptPubKey [bytes] →
+    CompiledScriptRun .p2wsh before flags ctx oracles bytes →
+    ∃ w, witness (.or p (.key a) q (.key b)) before = some w ∧
+      witness (.or p (.key a) q (.key b)) after = some w ∧
+      coreVerifyScript flags ctx oracles keyPath ByteArray.empty scriptPubKey w = .ok ()),
   (contract% LeanMiniscript.Extraction.compilePolicyChecked_core_satisfy_sound :
     ∀ {context policy} {sane : SaneFragment context}
       (_compiled : compilePolicyChecked context policy = some sane.checked)
@@ -324,6 +353,7 @@ def main (args : List String) : IO UInt32 := do
     { module := `LeanMiniscript.Bitcoin.SighashInvariance },
     { module := `LeanMiniscript.Extraction.TransactionVerificationProofs },
     { module := `LeanMiniscript.Extraction.PolicyCoreProofs },
+    { module := `LeanMiniscript.Policy.WitnessObservation },
     { module := `LeanMiniscript.Psbt.FinalizeAndExtractProofs },
     { module := `LeanMiniscript.Psbt.TaprootTransactionProofs },
     { module := `LeanMiniscript.Psbt.WitnessObservation }] {}
