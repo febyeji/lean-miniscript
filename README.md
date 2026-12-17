@@ -5,10 +5,11 @@
 # lean-miniscript
 
 Lean models of Bitcoin Miniscript, Script, Taproot, descriptors, transactions, and PSBT, with proofs and checks against pinned fixtures.
+Use the CLIs to compile spending policies, inspect and finalize PSBTs, and extract transactions.
 
 ## Build
 
-Install the Lean version in [lean-toolchain](lean-toolchain), then run from the repository root:
+Install the Lean version in [lean-toolchain](lean-toolchain), then build from the repository root.
 
 ```sh
 lake build
@@ -18,14 +19,14 @@ This checks the library, proofs, and tests, and builds the CLIs below.
 
 ## Policy CLI
 
-Parse a policy and print its canonical form:
+Parse a policy and print its canonical form.
 
 ```sh
 lake exe policy_cli -- \
   'and(pk(0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798),older(100))'
 ```
 
-Compile it for Tapscript, or use `--context p2wsh` for P2WSH:
+Compile it for Tapscript. The default is P2WSH (`--context p2wsh`).
 
 ```sh
 lake exe policy_cli -- compile --context tapscript \
@@ -34,7 +35,7 @@ lake exe policy_cli -- compile --context tapscript \
 
 Output includes Miniscript, Script hex, script size, static opcode count, and stack bounds.
 
-Print a descriptor's scriptPubKeys. `combo()` prints each output; `--index N` resolves `*` wildcards:
+Print a descriptor's scriptPubKeys. `combo()` prints one per output. Use `--index N` to resolve `*` wildcards.
 
 ```sh
 lake exe policy_cli -- descriptor \
@@ -44,7 +45,8 @@ lake exe policy_cli -- --help
 
 ## PSBT CLI
 
-Set the variables to your PSBT text and a descriptor with resolved keys. Bindings use zero-based `INDEX=DESCRIPTOR`; include each input that needs finalization before extraction:
+Set the variables to your PSBT text and a descriptor with resolved keys.
+Pass one zero-based `INDEX=DESCRIPTOR` for each input that still needs finalization.
 
 ```sh
 lake exe psbt_cli -- inspect --encoding hex "$PSBT_HEX"
@@ -52,9 +54,12 @@ lake exe psbt_cli -- finalize "$SIGNED_PSBT_BASE64" "0=$DESCRIPTOR" \
   | lake exe psbt_cli -- extract -
 ```
 
-`inspect` reports input finalization status. Input defaults to Base64; `--encoding hex` selects hex and `-` reads stdin. `finalize` prints a Base64 PSBT; `extract` requires all inputs finalized and prints transaction hex.
+The CLI reads Base64 by default. Use `--encoding hex` for hex input and `-` to read from stdin.
 
-After the build, run the CLI checks with Python 3:
+`inspect` shows which inputs are finalized. `finalize` prints a Base64 PSBT.
+`extract` requires all inputs to be finalized and prints the transaction in hex.
+
+After building, run the CLI checks with Python 3.
 
 ```sh
 python3 scripts/test_psbt_cli.py
@@ -62,7 +67,7 @@ python3 scripts/test_psbt_cli.py
 
 ## Bitcoin Core fixture audit
 
-Download the fixture pinned in [CI](.github/workflows/ci.yml), then compare its expected results with the model:
+Compare the model against the Bitcoin Core test cases pinned in [CI](.github/workflows/ci.yml).
 
 ```sh
 curl --fail --location \
@@ -71,18 +76,23 @@ curl --fail --location \
 lake exe core_fixture_audit -- --show-details /tmp/script_tests.json
 ```
 
-Check `mismatched` and `unsupported` in the summary. Unsupported rows are excluded from comparison; the command succeeds when all compared rows match. Add `--show-unsupported` to inspect excluded rows.
+The command skips unsupported rows and succeeds if all compared rows match. CI requires all 1,258 tests to match.
+Check `mismatched` and `unsupported` in the summary. Add `--show-unsupported` to inspect skipped rows.
 
 ## Equivalence checks
 
-The [proof coverage audit](docs/proof-gaps.md) records theorem hypotheses,
-remaining gaps and their dependencies.
+In Lean, the typed executor and the model of Core's VerifyScript return the same result.
+If the compiler returns a sane fragment and the serialization, spend, and execution assumptions hold,
+material satisfying the policy produces a final witness that passes the modeled verifier.
+The [proof coverage audit](docs/proof-gaps.md) lists theorem hypotheses, remaining gaps, and their dependencies.
 
-Run `bash scripts/recheck_proofs.sh` after building to replay the proof
-library in a fresh kernel environment and check its transitive axioms. CI
-runs the axiom audit on every PR.
+Fixture matches and obligation counts do not establish general Bitcoin consensus equivalence or cryptographic correctness.
+Transaction-backed APIs assume valid transactions and correct prevout data. Private-key derivation uses variable-time arithmetic.
 
-After `lake build`, run:
+After `lake build`, run `bash scripts/recheck_proofs.sh` to replay the proof library in a fresh kernel environment and check its transitive axioms.
+CI runs the axiom audit on every PR. See [AI_USAGE.md](AI_USAGE.md) for proof verification rules.
+
+CI requires all five counts to be zero. Check the count even when the command succeeds.
 
 ```sh
 lake env lean --run scripts/equivalence_obligations.lean
@@ -92,15 +102,19 @@ lake env lean --run scripts/miniscript_obligations.lean
 lake env lean --run scripts/end_to_end_obligations.lean
 ```
 
-- `equivalence_obligations.lean` counts unproved opcode/version obligations.
-- `script_equivalence_obligations.lean` counts unproved Script and VerifyScript obligations.
-- `core_loop_fallbacks.lean` counts instruction kinds whose representative scripts have no typed reading. `decodeTypedScript?_isSome` proves that every script has one, so the typed executor never runs the modeled Core raw loop.
-- `miniscript_obligations.lean` counts unproved satisfaction, dissatisfaction, non-malleability, and resource-limit obligations of compiled P2WSH and Tapscript Miniscript, stated with Core's VerifyScript.
-- `end_to_end_obligations.lean` checks the propositions and transitive axioms of the BIP143, [sighash invariance](docs/proof-gaps.md#sighash-invariance-across-two-transactions), transaction-input VerifyScript, PSBT finalization, native Taproot and policy-to-VerifyScript theorems. For sane compiler results, material satisfying the policy produces a final witness that passes the modeled Core verifier. CI requires zero from all five scripts.
+The four scripts below count unproved obligations. Zero means every listed theorem has the expected type and uses only standard Lean axioms.
+Add `--list` for individual results (`proved`, `missing`, or `sorry`). The end-to-end check names unexpected axioms directly.
 
-A zero obligation count means every listed theorem has the expected type and uses only standard Lean axioms. Read the count even when the command succeeds. Add `--list` for `proved`/`missing`/`sorry` or `typed`/`fallback` entries. The fallback check fails if a Script or VerifyScript obligation is unproved.
+| Script | Proof obligations |
+| --- | --- |
+| `equivalence_obligations.lean` | Agreement for each opcode and signature version |
+| `script_equivalence_obligations.lean` | Script execution and VerifyScript agreement |
+| `miniscript_obligations.lean` | Satisfaction, dissatisfaction, non-malleability, and resource limits for compiled P2WSH and Tapscript Miniscript under the modeled Core VerifyScript |
+| `end_to_end_obligations.lean` | BIP143, [sighash invariance](docs/proof-gaps.md#sighash-invariance-across-two-transactions), transaction-input VerifyScript, PSBT finalization, native Taproot, and policy-to-VerifyScript theorems |
 
-Proofs concern the Lean models and their stated assumptions. Fixture matches and obligation counts do not establish general Bitcoin consensus equivalence or cryptographic correctness. Transaction-backed APIs assume valid transactions and correct prevout data; private-key derivation uses variable-time arithmetic. See [AI_USAGE.md](AI_USAGE.md) for proof verification rules.
+`core_loop_fallbacks.lean` counts instruction kinds whose representative scripts have no typed reading. Add `--list` to see `typed` or `fallback` for each kind.
+`decodeTypedScript?_isSome` proves that every script has a typed reading, so the typed executor never runs the modeled Core raw loop.
+The fallback check fails if a Script or VerifyScript obligation is unproved.
 
 ## Source
 
