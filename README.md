@@ -17,6 +17,8 @@ lake build
 
 This checks the library, proofs, and tests, and builds the CLIs below.
 
+Import `LeanMiniscript` for the stable API or `LeanMiniscript.Experimental` for work in progress.
+
 ## Policy CLI
 
 Parse a policy and print its canonical form.
@@ -115,13 +117,6 @@ Add `--list` for individual results (`proved`, `missing`, or `sorry`). The end-t
 `core_loop_fallbacks.lean` counts instruction kinds whose representative scripts have no typed reading. Add `--list` to see `typed` or `fallback` for each kind.
 `decodeTypedScript?_isSome` proves that every script has a typed reading, so the typed executor never runs the modeled Core raw loop.
 The fallback check fails if a Script or VerifyScript obligation is unproved.
-
-## Source
-
-- [LeanMiniscript.lean](LeanMiniscript.lean) — stable library exports
-- [LeanMiniscript/Experimental.lean](LeanMiniscript/Experimental.lean) — extraction and proof modules under active development
-- [LeanMiniscript/Conformance/](LeanMiniscript/Conformance/) — cross-module checks
-- [scripts/](scripts/) — fixture generators and CLI checks
 
 ## License
 
