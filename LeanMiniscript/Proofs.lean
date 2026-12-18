@@ -108,7 +108,7 @@ import LeanMiniscript.Bitcoin.LaxDerProofs
 import LeanMiniscript.Bitcoin.Ripemd160Proofs
 import LeanMiniscript.Bitcoin.WirePrimitiveProofs
 import LeanMiniscript.Extraction.TransactionVerificationProofs
-import LeanMiniscript.Extraction.UtxoTrace
+import LeanMiniscript.Extraction.UtxoDependencyOrder
 import LeanMiniscript.Extraction.TapscriptFrameRecovery
 import LeanMiniscript.Extraction.TapscriptThresholdRecovery
 import LeanMiniscript.Extraction.TapscriptMultiAWitnessProofs

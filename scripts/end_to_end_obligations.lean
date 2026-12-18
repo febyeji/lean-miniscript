@@ -2,7 +2,7 @@ import Lean
 import LeanMiniscript.Bitcoin.SighashInvariance
 import LeanMiniscript.Extraction.PolicyCoreProofs
 import LeanMiniscript.Extraction.TransactionVerificationProofs
-import LeanMiniscript.Extraction.UtxoTrace
+import LeanMiniscript.Extraction.UtxoDependencyOrder
 import LeanMiniscript.Policy.WitnessObservation
 import LeanMiniscript.Psbt.FinalizeAndExtractProofs
 import LeanMiniscript.Psbt.TaprootTransactionProofs
@@ -86,6 +86,24 @@ private def obligations : List Name := [
     Utxo.run u rs = some (final, trace) → Utxo.reorder Utxo.Request.tx moves rs = some rs' →
     ∃ trace', Utxo.reorder (fun o : Utxo.Observation => o.request.tx) moves trace = some trace' ∧
       Utxo.run u rs' = some (final, trace')),
+  (contract% LeanMiniscript.Extraction.Utxo.checkDependencyOrder_eq_some_iff :
+    ∀ {rs rs' : List Utxo.Request} {order : List Nat},
+    Utxo.checkDependencyOrder rs order = some rs' ↔
+      Utxo.DependencyOrder (rs.map Utxo.Request.tx) order ∧ Utxo.inOrder rs order = rs'),
+  (contract% LeanMiniscript.Extraction.Utxo.inOrder_map_some :
+    ∀ {α : Type} {xs : List α} {order : List Nat}, (∀ i ∈ order, i < xs.length) →
+    (Utxo.inOrder xs order).map some = order.map fun i => xs[i]?),
+  (contract% LeanMiniscript.Extraction.Utxo.DependencyOrder.reorder_exists :
+    ∀ {txs : List Transaction} {order : List Nat},
+    (order.Perm (List.range txs.length) ∧
+      order.Pairwise fun i j => i < j ∨ ∀ a ∈ txs[i]?, ∀ b ∈ txs[j]?, Utxo.Independent b a) →
+    ∃ moves, ∀ {α : Type} (tx : α → Transaction) (xs : List α), xs.map tx = txs →
+      Utxo.reorder tx moves xs = some (Utxo.inOrder xs order)),
+  (contract% LeanMiniscript.Extraction.Utxo.run_dependencyOrder :
+    ∀ {u final : Utxo.View} {rs : List Utxo.Request} {trace : List Utxo.Observation}
+      {order : List Nat},
+    Utxo.run u rs = some (final, trace) → Utxo.DependencyOrder (rs.map Utxo.Request.tx) order →
+    Utxo.run u (Utxo.inOrder rs order) = some (final, Utxo.inOrder trace order)),
   (contract% LeanMiniscript.Bitcoin.Bip143.witnessV0SignatureHash_eq :
     ∀ (tx : Transaction) (index : Nat) (scriptCode : ByteArray) (amount : UInt64) (hashType : UInt32),
       witnessV0SignatureHash tx index scriptCode amount hashType =
@@ -388,7 +406,7 @@ def main (args : List String) : IO UInt32 := do
   let env ← importModules #[
     { module := `LeanMiniscript.Bitcoin.SighashInvariance },
     { module := `LeanMiniscript.Extraction.TransactionVerificationProofs },
-    { module := `LeanMiniscript.Extraction.UtxoTrace },
+    { module := `LeanMiniscript.Extraction.UtxoDependencyOrder },
     { module := `LeanMiniscript.Extraction.PolicyCoreProofs },
     { module := `LeanMiniscript.Policy.WitnessObservation },
     { module := `LeanMiniscript.Psbt.FinalizeAndExtractProofs },

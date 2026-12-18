@@ -1,4 +1,4 @@
-import LeanMiniscript.Extraction.UtxoTrace
+import LeanMiniscript.Extraction.UtxoDependencyOrder
 
 namespace LeanMiniscript.Extraction.Utxo.Examples
 
@@ -92,5 +92,32 @@ private def checkTrace (parent : Request) (second : Except TransactionVerificati
 #guard (reorder Request.tx [1, 0, 1] (family (plain a))).isNone
 #guard (reorder Request.tx [0] [plain a, plain rival]).isNone
 #guard (reorder Request.tx [2] (family (plain a))).isNone
+
+-- Insert b between the parent and child without supplying any swap positions.
+private def checkInterleaved (parent : Request) (second : Except TransactionVerificationError Unit) :
+    Bool := Id.run do
+  let some moved := checkDependencyOrder (family parent) [0, 2, 1] | return false
+  let some (_, [p, t, c]) := run initial moved | return false
+  return decide (p.spent.map TxOutput.amount = #[40, 20] ∧ p.results = #[.ok (), second] ∧
+    t.spent.map TxOutput.amount = #[30] ∧ t.results = #[.ok ()] ∧
+    c.spent.map TxOutput.amount = #[49] ∧ c.results = #[.ok ()])
+
+#guard checkInterleaved (plain a) (.ok ())
+#guard checkInterleaved withWitness (.error (.verification .witnessUnexpected))
+#guard (checkDependencyOrder (family withWitness) [2, 0, 1]).isSome
+#guard (checkDependencyOrder (family withWitness) [1, 2, 0]).isNone
+#guard (checkDependencyOrder [plain a, plain rival] [1, 0]).isNone
+-- Preserving a shared spend's order does not make the source traversal succeed.
+#guard (checkDependencyOrder [plain a, plain rival] [0, 1]).isSome
+-- The same transaction can occur with different witnesses. Check both positions.
+#guard match checkDependencyOrder [plain a, withWitness] [0, 1] with
+  | some [p, q] => (List.ofFn p.witness).map List.length == [0, 0] &&
+      (List.ofFn q.witness).map List.length == [0, 1]
+  | _ => false
+#guard (checkDependencyOrder [plain a, withWitness] [0, 0]).isNone
+#guard (checkDependencyOrder [] []).isSome
+#guard (checkDependencyOrder (family withWitness) [0, 0, 2]).isNone
+#guard (checkDependencyOrder (family withWitness) [0, 1]).isNone
+#guard (checkDependencyOrder (family withWitness) [0, 1, 3]).isNone
 
 end LeanMiniscript.Extraction.Utxo.Examples
