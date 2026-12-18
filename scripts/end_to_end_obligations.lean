@@ -2,7 +2,7 @@ import Lean
 import LeanMiniscript.Bitcoin.SighashInvariance
 import LeanMiniscript.Extraction.PolicyCoreProofs
 import LeanMiniscript.Extraction.TransactionVerificationProofs
-import LeanMiniscript.Extraction.UtxoOrder
+import LeanMiniscript.Extraction.UtxoTrace
 import LeanMiniscript.Policy.WitnessObservation
 import LeanMiniscript.Psbt.FinalizeAndExtractProofs
 import LeanMiniscript.Psbt.TaprootTransactionProofs
@@ -69,6 +69,23 @@ private def obligations : List Name := [
         some (verifyTransactionInput flags a spent index.val witness) ∧
       Utxo.verifyAt (Utxo.update u b) a flags index witness =
         some (verifyTransactionInput flags a spent index.val witness)),
+  (contract% LeanMiniscript.Extraction.Utxo.observe_result :
+    ∀ {u : Utxo.View} {r : Utxo.Request} {spent : Array TxOutput},
+    Utxo.prevouts u r.tx = some spent → ∀ i : Fin r.tx.inputs.size,
+    (Utxo.observe r spent).results[i.val]? = Utxo.verifyAt u r.tx r.flags i (r.witness i)),
+  (contract% LeanMiniscript.Extraction.Utxo.run_cons :
+    ∀ {u final : Utxo.View} {r : Utxo.Request} {rs : List Utxo.Request}
+      {trace : List Utxo.Observation},
+    Utxo.run u (r :: rs) = some (final, trace) ↔
+      Utxo.Ready u r.tx ∧ ∃ spent tail, Utxo.prevouts u r.tx = some spent ∧
+        Utxo.run (Utxo.update u r.tx) rs = some (final, tail) ∧
+        trace = Utxo.observe r spent :: tail),
+  (contract% LeanMiniscript.Extraction.Utxo.run_reorder :
+    ∀ {u final : Utxo.View} {rs rs' : List Utxo.Request} {trace : List Utxo.Observation}
+      {moves : List Nat},
+    Utxo.run u rs = some (final, trace) → Utxo.reorder Utxo.Request.tx moves rs = some rs' →
+    ∃ trace', Utxo.reorder (fun o : Utxo.Observation => o.request.tx) moves trace = some trace' ∧
+      Utxo.run u rs' = some (final, trace')),
   (contract% LeanMiniscript.Bitcoin.Bip143.witnessV0SignatureHash_eq :
     ∀ (tx : Transaction) (index : Nat) (scriptCode : ByteArray) (amount : UInt64) (hashType : UInt32),
       witnessV0SignatureHash tx index scriptCode amount hashType =
@@ -371,7 +388,7 @@ def main (args : List String) : IO UInt32 := do
   let env ← importModules #[
     { module := `LeanMiniscript.Bitcoin.SighashInvariance },
     { module := `LeanMiniscript.Extraction.TransactionVerificationProofs },
-    { module := `LeanMiniscript.Extraction.UtxoOrder },
+    { module := `LeanMiniscript.Extraction.UtxoTrace },
     { module := `LeanMiniscript.Extraction.PolicyCoreProofs },
     { module := `LeanMiniscript.Policy.WitnessObservation },
     { module := `LeanMiniscript.Psbt.FinalizeAndExtractProofs },
