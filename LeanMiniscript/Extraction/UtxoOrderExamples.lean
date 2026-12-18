@@ -1,4 +1,4 @@
-import LeanMiniscript.Extraction.UtxoOrder
+import LeanMiniscript.Extraction.UtxoTrace
 
 namespace LeanMiniscript.Extraction.Utxo.Examples
 
@@ -62,5 +62,35 @@ private def rival : Transaction := ⟨2, #[input (old 0)], #[coin 19], 0⟩
 #guard (step initial rival).isSome
 #guard ((step initial a).bind (step · rival)).isNone
 #guard ((step initial rival).bind (step · a)).isNone
+
+private def plain (tx : Transaction) : Request := ⟨tx, {}, fun _ => []⟩
+
+-- Only the second input has an unexpected witness. This error stays with
+-- the parent while its output is available to the child.
+private def withWitness : Request :=
+  ⟨a, { p2sh := true, witness := true }, fun i => if i.val = 0 then [] else [ByteArray.empty]⟩
+
+private def family (parent : Request) := [parent, plain child, plain b]
+
+private def checkTrace (parent : Request) (second : Except TransactionVerificationError Unit) :
+    Bool := Id.run do
+  let some (u, [p, c, t]) := run initial (family parent) | return false
+  let some moved := reorder Request.tx [1, 0] (family parent) | return false
+  let some (v, [t', p', c']) := run initial moved | return false
+  let summary := fun o : Observation => (o.spent.map TxOutput.amount, o.results)
+  let balances := fun view : View =>
+    [old 0, old 1, old 2, old 3, outputKey a 0, outputKey a 1, outputKey b 0, outputKey child 0].map
+      (fun k => (view k).map TxOutput.amount)
+  return decide ([p, c, t].map summary =
+      [(#[40, 20], #[.ok (), second]), (#[49], #[.ok ()]), (#[30], #[.ok ()])]) &&
+    decide ([t', p', c'].map summary = [t, p, c].map summary) &&
+    balances u == [none, none, none, some 50, some 10, none, some 29, some 48] &&
+    balances v == balances u
+
+#guard checkTrace (plain a) (.ok ())
+#guard checkTrace withWitness (.error (.verification .witnessUnexpected))
+#guard (reorder Request.tx [1, 0, 1] (family (plain a))).isNone
+#guard (reorder Request.tx [0] [plain a, plain rival]).isNone
+#guard (reorder Request.tx [2] (family (plain a))).isNone
 
 end LeanMiniscript.Extraction.Utxo.Examples
