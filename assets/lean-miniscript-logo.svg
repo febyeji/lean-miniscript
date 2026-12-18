@@ -1,7 +1,218 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 224 108" role="img" aria-labelledby="title desc">
   <title id="title">lean-miniscript</title>
-  <desc id="desc">Two square blocks: black for Miniscript and orange for Bitcoin Script.</desc>
-  <rect width="256" height="256" fill="#fff"/>
-  <rect x="40" y="88" width="80" height="80" rx="6" fill="#202124"/>
-  <rect x="136" y="88" width="80" height="80" rx="6" fill="#f7931a"/>
+  <desc id="desc">A Lean proof wraps around λ and two Miniscript expressions wrap around ₿. Read each square clockwise from the top, starting with the outer line.</desc>
+  <style>
+    @media (prefers-color-scheme: dark) { #lean { stroke: #e6edf3 } }
+  </style>
+  <defs>
+    <path id="g-0" d="M4 0Q7 0 7 3V7Q7 10 4 10T1 7V3Q1 0 4 0Z"/>
+    <path id="g-1" d="M1.5 2L4 0V10M1 10H7"/>
+    <path id="g-2" d="M1 2Q1 0 4 0T7 2.5Q7 4 5 5.5L1 8.5V10H7"/>
+    <path id="g-4" d="M6 10V0H5L1 6V7H7.5"/>
+    <path id="g-6" d="M6 0H5Q1 0 1 5V7Q1 10 4 10T7 7T4 4H1"/>
+    <path id="g-9" d="M2 10H3Q7 10 7 5V3Q7 0 4 0T1 3T4 6H7"/>
+    <path id="g-A" d="M1 10V3L3 0H5L7 3V10M1 6H7"/>
+    <path id="g-B" d="M1 0H5Q7 0 7 2.5T5 5Q7 5 7 7.5T5 10H1ZM1 5H5"/>
+    <path id="g-E" d="M7 0H1V10H7M1 5H6"/>
+    <path id="g-a" d="M1 3H5Q7 3 7 5V10M7 6H3Q1 6 1 8Q1 10 3 10H7"/>
+    <path id="g-b" d="M1 0V10H5Q7 10 7 8V5Q7 3 5 3H1"/>
+    <path id="g-c" d="M7 3H3Q1 3 1 5V8Q1 10 3 10H7"/>
+    <path id="g-close" d="M1 0Q4.5 1.5 4.5 5T1 10"/>
+    <path id="g-colon" d="M2 3V3.4M2 9V9.4"/>
+    <path id="g-comma" d="M3 9V10L1 11"/>
+    <path id="g-d" d="M7 0V10H3Q1 10 1 8V5Q1 3 3 3H7"/>
+    <path id="g-dot" d="M2 9V9.4"/>
+    <path id="g-e" d="M7 10H3Q1 10 1 8V5Q1 3 3 3H5Q7 3 7 5V6.5H1"/>
+    <path id="g-eq" d="M1 4H7M1 8H7"/>
+    <path id="g-f" d="M3 10V2Q3 0 5 0H7M1 4H7"/>
+    <path id="g-i" d="M2 3.5H4V10M1.5 10H6.5M4 0V.1"/>
+    <path id="g-k" d="M1 0V10M6.6 3.4L1.5 7M3.8 5.5L6.6 9.6"/>
+    <path id="g-l" d="M1.5 0H4V8Q4 10 6 10H7"/>
+    <path id="g-lb" d="M5 0H1V10H5"/>
+    <path id="g-line" d="M1 10H7"/>
+    <path id="g-m" d="M1 10V3H8Q10 3 10 5V10M5.5 3V10"/>
+    <path id="g-n" d="M1 10V3H5Q7 3 7 5V10"/>
+    <path id="g-o" d="M3 3H5Q7 3 7 5V8Q7 10 5 10H3Q1 10 1 8V5Q1 3 3 3Z"/>
+    <path id="g-open" d="M5 0Q1.5 1.5 1.5 5T5 10"/>
+    <path id="g-p" d="M1 11.6V2.6H5Q7 2.6 7 4.6V6.1Q7 8.1 5 8.1H1"/>
+    <path id="g-r" d="M1 10V3H5Q7 3 7 5"/>
+    <path id="g-rb" d="M1 0H5V10H1"/>
+    <path id="g-s" d="M7 3H3Q1 3 1 4.75T3 6.5H5Q7 6.5 7 8.25T5 10H1"/>
+    <path id="g-t" d="M3 0V8Q3 10 5 10H7M1 3H7"/>
+    <path id="g-u" d="M1 3V8Q1 10 3 10H7V3"/>
+    <path id="g-v" d="M1 3V5L4 10L7 5V3"/>
+    <path id="g-x" d="M1 3L7 10M7 3L1 10"/>
+    <path id="g-y" d="M1 2.6V6Q1 8 3 8H7M7 2.6V9.4Q7 11.6 5 11.6H1"/>
+  </defs>
+  <!-- example : satisfy (.older 40) unavailableEnv = some [] := by native_decide -->
+  <g id="lean" transform="translate(4 4)" stroke="#24292f">
+    <g fill="none" stroke-width="2.25" stroke-linecap="square" stroke-linejoin="round">
+      <g transform="rotate(0 50 50) translate(1 1) scale(1.044 .82)">
+        <use xlink:href="#g-e" x="0"/>
+        <use xlink:href="#g-x" x="10"/>
+        <use xlink:href="#g-a" x="20"/>
+        <use xlink:href="#g-m" x="30"/>
+        <use xlink:href="#g-p" x="43"/>
+        <use xlink:href="#g-l" x="53"/>
+        <use xlink:href="#g-e" x="63"/>
+        <use xlink:href="#g-colon" x="78"/>
+      </g>
+      <g transform="rotate(90 50 50) translate(1 1) scale(1.250 .82)">
+        <use xlink:href="#g-s" x="0"/>
+        <use xlink:href="#g-a" x="10"/>
+        <use xlink:href="#g-t" x="20"/>
+        <use xlink:href="#g-i" x="30"/>
+        <use xlink:href="#g-s" x="40"/>
+        <use xlink:href="#g-f" x="50"/>
+        <use xlink:href="#g-y" x="60"/>
+      </g>
+      <g transform="rotate(180 50 50) translate(1 1) scale(0.897 .82)">
+        <use xlink:href="#g-open" x="0"/>
+        <use xlink:href="#g-dot" x="8"/>
+        <use xlink:href="#g-o" x="13"/>
+        <use xlink:href="#g-l" x="23"/>
+        <use xlink:href="#g-d" x="33"/>
+        <use xlink:href="#g-e" x="43"/>
+        <use xlink:href="#g-r" x="53"/>
+        <use xlink:href="#g-4" x="68"/>
+        <use xlink:href="#g-0" x="78"/>
+        <use xlink:href="#g-close" x="88"/>
+      </g>
+      <g transform="rotate(270 50 50) translate(1 1) scale(0.607 .82)">
+        <use xlink:href="#g-u" x="0"/>
+        <use xlink:href="#g-n" x="10"/>
+        <use xlink:href="#g-a" x="20"/>
+        <use xlink:href="#g-v" x="30"/>
+        <use xlink:href="#g-a" x="40"/>
+        <use xlink:href="#g-i" x="50"/>
+        <use xlink:href="#g-l" x="60"/>
+        <use xlink:href="#g-a" x="70"/>
+        <use xlink:href="#g-b" x="80"/>
+        <use xlink:href="#g-l" x="90"/>
+        <use xlink:href="#g-e" x="100"/>
+        <use xlink:href="#g-E" x="110"/>
+        <use xlink:href="#g-n" x="120"/>
+        <use xlink:href="#g-v" x="130"/>
+      </g>
+      <g transform="rotate(0 50 50) translate(15 15) scale(1.009 .82)">
+        <use xlink:href="#g-eq" x="0"/>
+        <use xlink:href="#g-s" x="15"/>
+        <use xlink:href="#g-o" x="25"/>
+        <use xlink:href="#g-m" x="35"/>
+        <use xlink:href="#g-e" x="48"/>
+      </g>
+      <g transform="rotate(90 50 50) translate(15 15) scale(0.956 .82)">
+        <use xlink:href="#g-lb" x="0"/>
+        <use xlink:href="#g-rb" x="8"/>
+        <use xlink:href="#g-colon" x="21"/>
+        <use xlink:href="#g-eq" x="26"/>
+        <use xlink:href="#g-b" x="41"/>
+        <use xlink:href="#g-y" x="51"/>
+      </g>
+      <g transform="rotate(180 50 50) translate(15 15) scale(0.826 .82)">
+        <use xlink:href="#g-n" x="0"/>
+        <use xlink:href="#g-a" x="10"/>
+        <use xlink:href="#g-t" x="20"/>
+        <use xlink:href="#g-i" x="30"/>
+        <use xlink:href="#g-v" x="40"/>
+        <use xlink:href="#g-e" x="50"/>
+        <use xlink:href="#g-line" x="60"/>
+      </g>
+      <g transform="rotate(270 50 50) translate(15 15) scale(0.973 .82)">
+        <use xlink:href="#g-d" x="0"/>
+        <use xlink:href="#g-e" x="10"/>
+        <use xlink:href="#g-c" x="20"/>
+        <use xlink:href="#g-i" x="30"/>
+        <use xlink:href="#g-d" x="40"/>
+        <use xlink:href="#g-e" x="50"/>
+      </g>
+    </g>
+    <path fill="none" stroke-width="9" d="M32 34H36Q41 34 44 40L56 60Q59 66 64 66H68M49 49L36 68"/>
+  </g>
+  <!-- and_v(v:pk(A),or_d(pk(B),older(12960))) and_v(v:pk(A),older(10)) -->
+  <g transform="translate(120 4)" stroke="#f58b0b">
+    <g fill="none" stroke-width="2.25" stroke-linecap="square" stroke-linejoin="round">
+      <g transform="rotate(0 50 50) translate(1 1) scale(0.927 .82)">
+        <use xlink:href="#g-a" x="0"/>
+        <use xlink:href="#g-n" x="10"/>
+        <use xlink:href="#g-d" x="20"/>
+        <use xlink:href="#g-line" x="30"/>
+        <use xlink:href="#g-v" x="40"/>
+        <use xlink:href="#g-open" x="50"/>
+        <use xlink:href="#g-v" x="58"/>
+        <use xlink:href="#g-colon" x="68"/>
+        <use xlink:href="#g-p" x="73"/>
+        <use xlink:href="#g-k" x="83"/>
+      </g>
+      <g transform="rotate(90 50 50) translate(1 1) scale(1.071 .82)">
+        <use xlink:href="#g-open" x="0"/>
+        <use xlink:href="#g-A" x="8"/>
+        <use xlink:href="#g-close" x="18"/>
+        <use xlink:href="#g-comma" x="26"/>
+        <use xlink:href="#g-o" x="33"/>
+        <use xlink:href="#g-r" x="43"/>
+        <use xlink:href="#g-line" x="53"/>
+        <use xlink:href="#g-d" x="63"/>
+        <use xlink:href="#g-open" x="73"/>
+      </g>
+      <g transform="rotate(180 50 50) translate(1 1) scale(0.833 .82)">
+        <use xlink:href="#g-p" x="0"/>
+        <use xlink:href="#g-k" x="10"/>
+        <use xlink:href="#g-open" x="20"/>
+        <use xlink:href="#g-B" x="28"/>
+        <use xlink:href="#g-close" x="38"/>
+        <use xlink:href="#g-comma" x="46"/>
+        <use xlink:href="#g-o" x="53"/>
+        <use xlink:href="#g-l" x="63"/>
+        <use xlink:href="#g-d" x="73"/>
+        <use xlink:href="#g-e" x="83"/>
+        <use xlink:href="#g-r" x="93"/>
+      </g>
+      <g transform="rotate(270 50 50) translate(1 1) scale(1.058 .82)">
+        <use xlink:href="#g-open" x="0"/>
+        <use xlink:href="#g-1" x="8"/>
+        <use xlink:href="#g-2" x="18"/>
+        <use xlink:href="#g-9" x="28"/>
+        <use xlink:href="#g-6" x="38"/>
+        <use xlink:href="#g-0" x="48"/>
+        <use xlink:href="#g-close" x="58"/>
+        <use xlink:href="#g-close" x="66"/>
+        <use xlink:href="#g-close" x="74"/>
+      </g>
+      <g transform="rotate(0 50 50) translate(15 15) scale(1.009 .82)">
+        <use xlink:href="#g-a" x="0"/>
+        <use xlink:href="#g-n" x="10"/>
+        <use xlink:href="#g-d" x="20"/>
+        <use xlink:href="#g-line" x="30"/>
+        <use xlink:href="#g-v" x="40"/>
+        <use xlink:href="#g-open" x="50"/>
+      </g>
+      <g transform="rotate(90 50 50) translate(15 15) scale(1.112 .82)">
+        <use xlink:href="#g-v" x="0"/>
+        <use xlink:href="#g-colon" x="10"/>
+        <use xlink:href="#g-p" x="15"/>
+        <use xlink:href="#g-k" x="25"/>
+        <use xlink:href="#g-open" x="35"/>
+        <use xlink:href="#g-A" x="43"/>
+      </g>
+      <g transform="rotate(180 50 50) translate(15 15) scale(0.893 .82)">
+        <use xlink:href="#g-close" x="0"/>
+        <use xlink:href="#g-comma" x="8"/>
+        <use xlink:href="#g-o" x="15"/>
+        <use xlink:href="#g-l" x="25"/>
+        <use xlink:href="#g-d" x="35"/>
+        <use xlink:href="#g-e" x="45"/>
+        <use xlink:href="#g-r" x="55"/>
+      </g>
+      <g transform="rotate(270 50 50) translate(15 15) scale(1.363 .82)">
+        <use xlink:href="#g-open" x="0"/>
+        <use xlink:href="#g-1" x="8"/>
+        <use xlink:href="#g-0" x="18"/>
+        <use xlink:href="#g-close" x="28"/>
+        <use xlink:href="#g-close" x="36"/>
+      </g>
+    </g>
+    <path fill="none" stroke-width="6.8" d="M33 37H54C67 37 67 49.5 54 49.5H55C70 49.5 70 63 55 63H33M41 37V63M41 49.5H55"/>
+    <path fill="none" stroke-width="5" d="M45 28.5V37M55 28.5V37M45 63V71.5M55 63V71.5"/>
+  </g>
 </svg>
