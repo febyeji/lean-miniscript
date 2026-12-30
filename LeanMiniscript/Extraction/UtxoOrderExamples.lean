@@ -55,6 +55,14 @@ private def child : Transaction := ⟨2, #[input (outputKey a 1)], #[coin 48], 0
 #guard (step initial child).isNone
 #guard ((step initial a).bind (step · child)).isSome
 
+-- Mix the parent's second output with an untouched initial coin. A
+-- different script on each prevout makes a reversed lookup observable.
+private def mixed : Transaction :=
+  ⟨2, #[input (outputKey a 1), input (old 3)], #[coin 97], 0⟩
+
+private def mixedView : View := fun k =>
+  if k.txid = (old 3).txid ∧ k.index = 3 then some ⟨50, ⟨#[0x00]⟩⟩ else initial k
+
 -- Both spends are possible initially. Either one rules out the other.
 private def rival : Transaction := ⟨2, #[input (old 0)], #[coin 19], 0⟩
 
@@ -64,6 +72,24 @@ private def rival : Transaction := ⟨2, #[input (old 0)], #[coin 19], 0⟩
 #guard ((step initial rival).bind (step · a)).isNone
 
 private def plain (tx : Transaction) : Request := ⟨tx, {}, fun _ => []⟩
+
+#guard match run mixedView [plain a, plain mixed] with
+  | some (_, [_, o]) =>
+    decide (o.spent.map TxOutput.amount = #[49, 50] ∧
+      o.results = #[.ok (), .error (.verification (.script .evalFalse))])
+  | _ => false
+#guard (run mixedView [plain mixed, plain a]).isNone
+
+-- The direct API checks the index, vector length and all outpoint widths
+-- before executing the selected input. The checked traversal rejects this
+-- malformed second outpoint before recording either verdict.
+private def malformed : Transaction :=
+  { a with inputs := #[input (old 2), input ⟨ByteArray.empty, 0⟩] }
+
+#guard verifyTransactionInput {} malformed #[] 2 [] == .error (.context .inputIndex)
+#guard verifyTransactionInput {} malformed #[] 0 [] == .error (.context .spentOutputCount)
+#guard verifyTransactionInput {} malformed #[coin 40, coin 20] 0 [] == .error (.context .outpointHashSize)
+#guard (run (fun k => if k.txid.size = 0 then some (coin 20) else initial k) [plain malformed]).isNone
 
 -- Only the second input has an unexpected witness. This error stays with
 -- the parent while its output is available to the child.

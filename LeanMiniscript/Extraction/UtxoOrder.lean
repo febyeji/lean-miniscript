@@ -125,6 +125,14 @@ private theorem collect (keys : List OutPoint) (v : View)
     refine ⟨x :: xs, ?_⟩
     simp [List.mapM_cons, same key (by simp), hx, hu, hv, order]
 
+/-- Every ready transaction resolves its inputs in order, including when
+later transactions depend on its outputs. -/
+theorem Ready.resolve (ha : Ready u a) :
+    ∃ spent, prevouts u a = some spent ∧
+      spent.toList.map some = a.inputs.toList.map (fun i => u i.previousOutput) := by
+  obtain ⟨xs, found, _, order⟩ := collect (consumed a) u ha.2.1 (fun _ _ => rfl)
+  exact ⟨xs.toArray, by simp [prevouts, found], by simpa [consumed, Function.comp_def] using order⟩
+
 /-- A single array works before and after the other transaction. The list
 identity specifies every position, including the length, in input order. -/
 theorem prevouts_preserved (ha : Ready u a) (h : Independent a b) :

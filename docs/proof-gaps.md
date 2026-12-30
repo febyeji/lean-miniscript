@@ -1077,14 +1077,38 @@ output and checks availability separately from scripts. It does not
 establish amounts in range, value conservation, maturity, finality,
 block limits or consensus acceptance.
 
+## Transaction input verdicts and prevout sources
+
+For Core-admissible flags,
+[VerifyBoundary.transaction_decides](../LeanMiniscript/Extraction/TransactionBoundaryProofs.lean)
+characterizes every result of `verifyTransactionInput`. The Lean API checks
+the input index, spent output count and all outpoint hash widths in that
+order. Once setup succeeds, the independent byte and witness rules select
+the first error or success for BASE, native and wrapped witness v0, and
+both native Taproot paths. Script requests use the transaction primitive
+specifications. The key-path rule distinguishes signature size, hash type
+or message failure, and signature failure.
+[transaction_supported](../LeanMiniscript/Extraction/VerificationErrorProofs.lean)
+excludes the model-only `unsupported` error for all flags.
+
+Given a successful `Utxo.run`,
+[run_lookup and run_resolves](../LeanMiniscript/Extraction/UtxoProvenance.lean)
+identify each prevout with an initial coin or a specific output of an
+earlier request. No intervening request touches its key.
+[run_setup and run_verdict](../LeanMiniscript/Extraction/UtxoVerificationProofs.lean)
+derive context construction and a script verdict for every recorded input.
+For admissible flags, `run_decides` recovers the exact result from the
+initial view, request prefix and current request. The prefix can contain
+script failures because the traversal records those failures and continues.
+
 ## Next proof steps
 
-The general per-input equality compares two Lean programs. The independent
-boundary judgment assumes Core-admissible flags and composes the GetOp,
-script execution, control-block and key-path interfaces. Translation of
-the pinned C++ program itself and the provenance of supplied prevouts are
-separate trust boundaries. The cryptographic disclosure and binding
-assumptions describe the permitted competing witnesses at a compiled leaf.
+The Lean judgment still uses GetOp, raw Script execution and control-block
+verification. The pinned C++ comparison tests the translation on concrete
+inputs. A proof of the C++ implementation itself remains open. Provenance
+starts at the initial view, and callers of the direct input API still supply
+the spent vector. The cryptographic disclosure and binding assumptions
+describe the permitted competing witnesses at a compiled leaf.
 
 **Outside per-input VerifyScript (rank 10).** Transaction and block sigop
 cost aggregates scriptPubKey, redeem-script and witness-program counts
