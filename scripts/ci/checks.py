@@ -53,12 +53,12 @@ def declarations(base, head):
     # Import executable modules separately: each declares its own main.
     modules = modules or ["LeanMiniscript.Policy.Cli"]
     subprocess.run(["lake", "build", *["+" + mod for mod in modules]], check=True)
-    count = subprocess.check_output(
-        ["lake", "env", "lean", "--run", "scripts/new_declaration_axioms.lean", *modules],
-        text=True,
-    ).strip()
+    # Release each imported Lean environment before loading the next one.
+    # Several proof modules together can exceed the runner's memory.
+    audit = ["lake", "env", "lean", "--run", "scripts/new_declaration_axioms.lean"]
+    count = sum(int(subprocess.check_output([*audit, mod], text=True)) for mod in modules)
     print(count)
-    if count != "0":
+    if count != 0:
         raise SystemExit(1)
 
 
