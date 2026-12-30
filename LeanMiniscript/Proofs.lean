@@ -113,6 +113,8 @@ import LeanMiniscript.Extraction.VerificationErrorProofs
 import LeanMiniscript.Extraction.UtxoDependencyOrder
 import LeanMiniscript.Extraction.UtxoProvenance
 import LeanMiniscript.Extraction.UtxoVerificationProofs
+import LeanMiniscript.Extraction.UtxoHistory
+import LeanMiniscript.Extraction.UtxoAcceptance
 import LeanMiniscript.Extraction.TapscriptFrameRecovery
 import LeanMiniscript.Extraction.TapscriptThresholdRecovery
 import LeanMiniscript.Extraction.TapscriptMultiAWitnessProofs

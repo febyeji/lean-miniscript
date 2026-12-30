@@ -96,6 +96,37 @@ private def malformed : Transaction :=
 private def withWitness : Request :=
   ⟨a, { p2sh := true, witness := true }, fun i => if i.val = 0 then [] else [ByteArray.empty]⟩
 
+-- Three sources in input order: the first traversal, the initial view,
+-- and the second traversal. The final input still runs after EVAL_FALSE.
+private def joined : Transaction :=
+  ⟨2, #[input (outputKey a 1), input (old 3), input (outputKey b 0)], #[coin 127], 0⟩
+
+private def checkContinuation (u : View) (parent : Request)
+    (firstOK secondOK : Bool) : Bool := Id.run do
+  let some (mid, [p]) := run u [parent] | return false
+  let some (final, [q, c]) := run mid [plain b, plain joined] | return false
+  let some (_, whole) := run u [parent, plain b, plain joined] | return false
+  let allOK := fun (entries : List Observation) =>
+    entries.all fun o => o.results.all fun v => decide (v = .ok ())
+  let middle : Except TransactionVerificationError Unit :=
+    if secondOK then .ok () else .error (.verification (.script .evalFalse))
+  return allOK [p] == firstOK && allOK [q, c] == secondOK &&
+    allOK whole == (firstOK && secondOK) &&
+    decide (whole.map Observation.results = [p.results, q.results, c.results] ∧
+      c.spent.map TxOutput.amount = #[49, 50, 29] ∧ c.results = #[.ok (), middle, .ok ()]) &&
+    (final (outputKey joined 0)).isSome
+
+#guard checkContinuation initial (plain a) true true
+#guard checkContinuation initial withWitness false true
+#guard checkContinuation mixedView (plain a) true false
+#guard checkContinuation mixedView withWitness false false
+
+-- Each lookup succeeds in isolation, but repeating a key fails Ready.
+private def duplicate : Transaction := { a with inputs := #[input (old 2), input (old 2)] }
+
+#guard accepted initial duplicate ⟨0, by decide⟩ && accepted initial duplicate ⟨1, by decide⟩
+#guard (run initial [plain duplicate]).isNone
+
 private def family (parent : Request) := [parent, plain child, plain b]
 
 private def checkTrace (parent : Request) (second : Except TransactionVerificationError Unit) :
