@@ -3,6 +3,7 @@ import LeanMiniscript.Bitcoin.Bip143Proofs
 import LeanMiniscript.Bitcoin.SighashInvariance
 import LeanMiniscript.Bitcoin.LegacySigningProofs
 import LeanMiniscript.Bitcoin.DeserializationProofs
+import LeanMiniscript.Bitcoin.SigOpCostProofs
 import LeanMiniscript.Script.BigStepProofs
 import LeanMiniscript.Script.Codec.Proofs
 import LeanMiniscript.Script.Codec.VerificationProofs
