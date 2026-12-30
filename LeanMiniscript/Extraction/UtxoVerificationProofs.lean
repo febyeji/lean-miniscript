@@ -1,4 +1,4 @@
-import LeanMiniscript.Extraction.TransactionBoundaryProofs
+import LeanMiniscript.Extraction.VerificationErrorProofs
 import LeanMiniscript.Extraction.UtxoProvenance
 
 namespace LeanMiniscript.Extraction.Utxo
@@ -56,7 +56,22 @@ theorem run_setup (exec : run u (before ++ r :: after) = some (final, trace)) :
   obtain ⟨xs, atPos, ordinary, count, _⟩ := run_resolves exec
   exact ⟨xs, atPos, (run_spent_iff exec).mp atPos, ordinary.setup count⟩
 
-/-- The reference side uses only the prefix, transaction, flags and witness.
+/-- Each recorded slot contains a script verdict even for non-admissible
+flags. Neither context construction nor a model-only error can occupy it. -/
+theorem run_verdict (exec : run u (before ++ r :: after) = some (final, trace))
+    (i : Fin r.tx.inputs.size) :
+    ∃ v : Verdict, ((trace)[before.length]?.bind fun o => o.results[i.val]?) =
+      some (v.mapError .verification) ∧ ∀ reason, v ≠ .error (.unsupported reason) := by
+  obtain ⟨xs, atPos, _, setup⟩ := run_setup exec
+  rw [atPos]
+  simp only [Option.bind_some, observe, Array.getElem?_ofFn, i.isLt, ↓reduceDIte, Option.some.injEq]
+  have result := verifyTransactionInput_eq_core r.flags r.tx xs i.val (r.witness i)
+  simp only [setup i] at result
+  refine ⟨_, result, ?_⟩
+  intro reason unsupported
+  exact transaction_supported r.flags r.tx xs i.val (r.witness i) reason (by rw [result, unsupported]; rfl)
+
+/-- The reference side uses only the initial view, prefix, transaction, flags and witness.
 No setup failure is possible. Script errors still occupy their input slots. -/
 theorem run_decides (exec : run u (before ++ r :: after) = some (final, trace))
     (valid : r.flags.Admissible) (i : Fin r.tx.inputs.size) (result : InputResult) :
