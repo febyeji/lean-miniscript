@@ -1101,6 +1101,31 @@ For admissible flags, `run_decides` recovers the exact result from the
 initial view, request prefix and current request. The prefix can contain
 script failures because the traversal records those failures and continues.
 
+## Consecutive UTXO traversals and input acceptance
+
+[source_append_iff](../LeanMiniscript/Extraction/UtxoHistory.lean) replaces
+the view produced by a successful traversal with its initial view and
+request history. The equivalence holds for any later prefix. When the
+second traversal succeeds, `run_resolves_from` identifies every input of
+every request in that traversal with its source in the combined history.
+
+[run_all_ok_iff](../LeanMiniscript/Extraction/UtxoAcceptance.lean) characterizes
+the existence of a trace with a given final view and only successful
+results. The updates must produce that view, each transaction must be
+`Ready` in its pre-step view, and every input must pass `verifyAt` there.
+For example, two inputs spending the same coin can pass their individual
+script checks while the duplicate prevents a trace.
+
+Given both traversals, `run_request_ok_iff_core` equates success of all
+inputs at one position with Lean's `coreVerifyScript` accepting them on
+one ordered prevout vector from the combined history. For Core-admissible
+flags in the second traversal, `run_all_decide_iff` gives the independent
+script judgment for every input there. Neither theorem requires earlier
+scripts to pass. The [examples](../LeanMiniscript/Extraction/UtxoOrderExamples.lean)
+include a failed parent whose output is spent in a later traversal. These
+claims cover the model's UTXO checks and input scripts. Full transaction
+consensus validation remains outside this model.
+
 ## Next proof steps
 
 The Lean judgment still uses GetOp, raw Script execution and control-block
