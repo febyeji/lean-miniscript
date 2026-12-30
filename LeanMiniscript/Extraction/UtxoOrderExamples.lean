@@ -80,6 +80,17 @@ private def plain (tx : Transaction) : Request := ⟨tx, {}, fun _ => []⟩
   | _ => false
 #guard (run mixedView [plain mixed, plain a]).isNone
 
+-- The direct API checks the index, vector length and all outpoint widths
+-- before executing the selected input. The checked traversal rejects this
+-- malformed second outpoint before recording either verdict.
+private def malformed : Transaction :=
+  { a with inputs := #[input (old 2), input ⟨ByteArray.empty, 0⟩] }
+
+#guard verifyTransactionInput {} malformed #[] 2 [] == .error (.context .inputIndex)
+#guard verifyTransactionInput {} malformed #[] 0 [] == .error (.context .spentOutputCount)
+#guard verifyTransactionInput {} malformed #[coin 40, coin 20] 0 [] == .error (.context .outpointHashSize)
+#guard (run (fun k => if k.txid.size = 0 then some (coin 20) else initial k) [plain malformed]).isNone
+
 -- Only the second input has an unexpected witness. This error stays with
 -- the parent while its output is available to the child.
 private def withWitness : Request :=
